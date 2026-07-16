@@ -1,0 +1,267 @@
+# MigrationGuard — EF Core Migration Safety Analyzer
+
+> **Spec for implementation.** This document is the single source of truth for the project.
+> Written in English because it lives in the repo (`docs/SPEC.md`) of a public portfolio project.
+> Work in phases. Do not skip Phase 0. Do not scaffold everything upfront.
+
+---
+
+## 1. What we are building
+
+A tool that analyzes EF Core migrations **before they are merged** and fails the build
+when a migration contains an operation that is dangerous on a production database:
+long locks, table rewrites, rolling-deploy breakage, irreversible data loss.
+
+Equivalent of Ruby's `strong_migrations`, which does not exist in the .NET ecosystem.
+
+Two consumption modes:
+
+1. **Test-assertion package** (`MigrationGuard.Testing`) — one line inside the user's
+   existing test project: `MigrationGuard.Assert<AppDbContext>()`. This is the
+   **primary, guaranteed-to-work path**, because the migrations assembly is already
+   loaded in the test process.
+2. **Global tool** (`dotnet migration-check`) — standalone CLI for CI pipelines.
+   Loads the user's compiled migrations assembly via `AssemblyLoadContext`.
+   This is the risky path — hence Phase 0.
+
+## 2. Core technical approach
+
+We analyze the **semantic model**, not source code and not SQL:
+
+```csharp
+Migration migration = (Migration)Activator.CreateInstance(migrationType)!;
+migration.ActiveProvider = config.Provider;          // e.g. "Npgsql.EntityFrameworkCore.PostgreSQL"
+IReadOnlyList<MigrationOperation> ops = migration.UpOperations;   // public API, lazily built
+```
+
+`MigrationOperation` subtypes we care about: `AddColumnOperation`, `DropColumnOperation`,
+`RenameColumnOperation`, `RenameTableOperation`, `AlterColumnOperation`,
+`CreateIndexOperation`, `AddForeignKeyOperation`, `SqlOperation`, `UpdateDataOperation`,
+`DeleteDataOperation`, `DropTableOperation`.
+
+No Roslyn. No SQL parsing. The rationale is recorded in ADR-001 (you will write it).
+
+## 3. Solution layout
+
+```
+MigrationGuard.sln
+Directory.Build.props            # LangVersion latest, Nullable enable, TreatWarningsAsErrors,
+                                 # deterministic build, SourceLink, package metadata
+src/
+  MigrationGuard.Annotations/    # netstandard2.0. ONLY [SafeToRun] attribute. Zero deps.
+  MigrationGuard.Core/           # net8.0. Analysis engine, rules, provider profiles, config,
+                                 # baseline. Depends on Microsoft.EntityFrameworkCore.Relational.
+  MigrationGuard.Testing/        # net8.0. MigrationGuard.Assert<TContext>() + xUnit-friendly output.
+  MigrationGuard.Tool/           # net8.0. Global tool (PackAsTool, ToolCommandName=migration-check).
+                                 # System.CommandLine. ALC-based assembly loading.
+tests/
+  MigrationGuard.Core.Tests/     # xUnit. Unit tests: rules against hand-built operations.
+  MigrationGuard.Fixtures/       # A real DbContext + ~12 real migrations (safe and unsafe ones),
+                                 # generated with dotnet-ef, used as an end-to-end fixture.
+  MigrationGuard.Tool.Tests/     # Integration: run the tool against Fixtures' compiled assembly.
+docs/
+  SPEC.md                        # this file
+  adr/ADR-001-analysis-layer.md
+  rules/MC0001.md ... MC0010.md
+README.md
+.github/workflows/ci.yml         # build + test on push/PR
+```
+
+Code, comments, docs, commit messages: **English** (public portfolio repo).
+
+## 4. Public API sketch
+
+```csharp
+// Testing package — primary UX
+MigrationGuard.Assert<AppDbContext>();                     // throws with a report on violations
+MigrationGuard.Assert<AppDbContext>(o =>
+{
+    o.Provider       = DbProvider.PostgreSql(version: 16);
+    o.LargeTables    = ["users", "events"];                // stricter rules apply
+    o.Baseline       = "migrationguard.baseline.json";
+    o.Severity("MC0009", Severity.Warning);
+});
+
+// CLI
+// dotnet migration-check --assembly bin/Debug/net8.0/MyApp.dll \
+//     --context AppDbContext --config migrationguard.json
+```
+
+Rule abstraction:
+
+```csharp
+public interface IMigrationRule
+{
+    string Id { get; }                 // "MC0003"
+    IEnumerable<Diagnostic> Analyze(MigrationInfo migration, AnalysisContext ctx);
+}
+// MigrationInfo: migration id, type, UpOperations, DownOperations, [SafeToRun] attributes
+// AnalysisContext: ProviderProfile, config, large-table list
+// Diagnostic: RuleId, Severity, MigrationId, Message, SafeAlternative (short text), DocsLink
+```
+
+Escape hatch (in Annotations package):
+
+```csharp
+[SafeToRun("MC0003", "table has 200 rows, verified 2026-07-12")]
+public partial class AddUserIndex : Migration { }
+```
+
+Baseline file: JSON list of migration IDs that existed before the tool was adopted —
+they are skipped entirely.
+
+Config file `migrationguard.json`:
+
+```json
+{
+  "provider": "postgresql",
+  "providerVersion": 16,
+  "largeTables": ["users", "events"],
+  "severity": { "MC0009": "warning" },
+  "baseline": "migrationguard.baseline.json"
+}
+```
+
+Exit codes: 0 = clean, 1 = violations at Error severity, 2 = tool failure (bad args,
+assembly load failure). Console output: plain text with ANSI colors, no heavy UI deps.
+Format modeled on compiler diagnostics: `MC0003 error: <migration id>: <message>`.
+
+## 5. Rule catalog (v1)
+
+Severity defaults in parentheses. **Every rule is provider-aware** — a rule that does
+not apply to the configured provider stays silent.
+
+### Rolling-deploy safety
+- **MC0001** (Error) `DropColumnOperation` / `DropTableOperation` — old app instances
+  still reference the column/table during a rolling deploy. Safe path: expand → migrate
+  → contract across two releases.
+- **MC0002** (Error) `RenameColumnOperation` / `RenameTableOperation` — a rename is
+  drop+add from the perspective of the running old version. Safe path: add new column,
+  dual-write, backfill, switch reads, drop old (separate release).
+
+### Locking
+- **MC0003** (Error) `CreateIndexOperation`:
+  - PostgreSQL: plain `CREATE INDEX` blocks writes for the duration of the build.
+    Safe path: `migrationBuilder.Sql("CREATE INDEX CONCURRENTLY ...", suppressTransaction: true)`
+    — `CONCURRENTLY` cannot run inside a transaction.
+  - SQL Server: recommend `ONLINE = ON` (note the edition requirement).
+- **MC0004** (Error, PostgreSQL) `AlterColumnOperation` making a column `NOT NULL`:
+  full table scan under `ACCESS EXCLUSIVE`. Safe path: `ADD CONSTRAINT ... CHECK (col IS NOT NULL) NOT VALID`
+  → `VALIDATE CONSTRAINT` (weaker lock) → `SET NOT NULL` (PG 12+ uses the valid check
+  to skip the scan) → drop the check.
+- **MC0005** (Error) `AlterColumnOperation` changing the column type — table rewrite,
+  except binary-compatible changes (e.g. widening `varchar` length on PostgreSQL is safe;
+  `int` → `bigint` is a rewrite). Encode the known-safe list per provider conservatively.
+- **MC0006** (Warning, PostgreSQL) `AddForeignKeyOperation` — validation of existing
+  rows under lock. Safe path: `NOT VALID` + `VALIDATE CONSTRAINT`.
+- **MC0011** (Warning) `AddColumnOperation` with `NOT NULL` + default on a large table —
+  safe on PostgreSQL 11+ (non-volatile default, metadata-only), a rewrite before that.
+  SQL Server behavior is edition-dependent — **research and cite before encoding**.
+
+### Long transactions
+- **MC0007** (Warning) `UpdateDataOperation` / `DeleteDataOperation` / `SqlOperation`
+  containing `UPDATE`/`DELETE` mixed with schema changes in one migration — long
+  transaction holding schema locks. Safe path: separate, batched, out-of-band data migration.
+- **MC0008** (Info) No `lock_timeout` set in a migration touching a large table
+  (PostgreSQL: recommend `SET lock_timeout = '5s'` as first op; document the SQL Server
+  equivalent `SET LOCK_TIMEOUT`).
+
+### Reversibility & analyzability
+- **MC0009** (Warning) `Down()` destroys data relative to `Up()` (e.g. Up adds a column,
+  Down drops it — acceptable but flag when Up ran a data backfill).
+- **MC0010** (Info) Raw `SqlOperation` the tool cannot analyze — emit a notice so the
+  human knows this migration was not fully checked. Do NOT attempt SQL parsing;
+  a case-insensitive scan for `CREATE INDEX` without `CONCURRENTLY` inside SqlOperation
+  text is allowed as a best-effort hint (Info only).
+
+### Rule facts policy — IMPORTANT
+Every rule doc in `docs/rules/MCxxxx.md` must contain: what EF generates, why it hurts,
+the safe alternative with a code sample, and **links to official documentation**
+(postgresql.org / learn.microsoft.com). **If you cannot verify a fact from official
+docs, mark it `> ⚠️ TODO: verify` and set the rule to Warning instead of Error.
+Never encode invented database behavior.**
+
+## 6. Provider profiles
+
+```csharp
+public abstract class ProviderProfile
+{
+    public abstract bool IndexCreationBlocksWrites { get; }
+    public abstract bool SetNotNullRequiresScan(int version);
+    public abstract bool AddNotNullColumnWithDefaultIsMetadataOnly(int version);
+    // ... grow as rules need
+}
+// Implementations: PostgreSqlProfile(version), SqlServerProfile(version)
+// Unknown provider => run only provider-agnostic rules (MC0001, MC0002, MC0007, MC0009, MC0010)
+```
+
+## 7. Phases — work strictly in this order
+
+### Phase 0 — SPIKE (do this first, throwaway code allowed)
+**Goal: prove the ALC loading path works.** In a scratch console project:
+1. Create a minimal EF Core app with 2 migrations (PostgreSQL provider), build it.
+2. From a separate process, load its DLL with `AssemblyLoadContext` +
+   `AssemblyDependencyResolver` (pointed at the target's `.deps.json`).
+3. Find `Migration` subclasses, instantiate, set `ActiveProvider`, read `UpOperations`,
+   print operation types.
+4. Document findings (EF version mismatches between host and target? shared framework
+   issues?) in `docs/adr/ADR-002-assembly-loading.md`.
+
+**Gate:** if this proves fragile, the Tool ships later and `MigrationGuard.Testing`
+becomes the only v1 entry point. The rest of the spec is unchanged — the Core engine
+is identical in both modes. Do not proceed to Phase 1 until this decision is written down.
+
+### Phase 1 — Core engine + 3 rules
+- `MigrationGuard.Core`: rule engine, `Diagnostic`, `AnalysisContext`, provider profiles
+  (PostgreSQL only for now), config loading.
+- Rules: MC0001, MC0002, MC0003.
+- `MigrationGuard.Annotations` with `[SafeToRun]`, honored by the engine.
+- Unit tests: build `MigrationOperation` lists by hand, assert diagnostics. Aim for
+  every rule having: triggering case, non-triggering case, suppressed-by-SafeToRun case.
+- ADR-001 (why semantic model, not Roslyn / SQL parsing).
+
+### Phase 2 — Testing package + fixtures
+- `MigrationGuard.Testing` with `MigrationGuard.Assert<TContext>()` — resolves the
+  migrations assembly from the context's assembly, runs the engine, throws an
+  exception whose message is the full formatted report.
+- `MigrationGuard.Fixtures`: real DbContext, real `dotnet ef` generated migrations —
+  at least one violating each Phase 1 rule and several clean ones.
+- End-to-end test: `Assert<FixturesContext>()` reports exactly the expected diagnostics.
+- Baseline file support.
+
+### Phase 3 — Remaining rules + docs
+- MC0004–MC0011, SQL Server profile.
+- `docs/rules/*.md` for every rule (see facts policy).
+- Config file: severity overrides, largeTables.
+
+### Phase 4 — CLI tool + CI
+- `MigrationGuard.Tool` using the Phase 0 loading approach (if the gate passed).
+- `System.CommandLine`: `--assembly`, `--context`, `--config`, `--format text|sarif`.
+- SARIF output (drives GitHub PR annotations).
+- GitHub Actions workflow: build, test, pack; `dotnet pack` produces all 4 packages.
+
+## 8. Working agreements
+
+- Initialize git at the start. **Commit at least once per phase**, conventional commits
+  (`feat:`, `test:`, `docs:`, `chore:`).
+- `dotnet build` and `dotnet test` must pass before every commit.
+- TreatWarningsAsErrors everywhere.
+- No dependencies beyond: EF Core Relational (Core), System.CommandLine (Tool),
+  xUnit + FluentAssertions-free asserts (tests; use plain xUnit `Assert` —
+  FluentAssertions is commercially licensed now).
+- Keep the engine synchronous — there is no I/O in analysis.
+- Do not implement SQL parsing anywhere. MC0010's text scan is a `Contains` check, max.
+- README last (Phase 4), but keep a running `docs/NOTES.md` with decisions as you go.
+- If NuGet.org is reachable, check that the `MigrationGuard` package ID is free
+  (`dotnet package search MigrationGuard --exact-match`); if taken or unreachable,
+  proceed with the name anyway and note it in NOTES.md — renaming is a find/replace later.
+
+## 9. Definition of done (v1)
+
+1. `MigrationGuard.Assert<FixturesContext>()` fails the fixture test suite with
+   exactly the expected diagnostics, and passes after adding `[SafeToRun]` / baseline.
+2. All rules MC0001–MC0011 implemented, each with unit tests and a docs page.
+3. ADR-001 and ADR-002 written.
+4. CI green; `dotnet pack` produces 4 packages with SourceLink and deterministic build.
+5. The tool (if Phase 0 gate passed) analyzes the Fixtures assembly from the command
+   line and returns exit code 1 with readable output.

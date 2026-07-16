@@ -1,0 +1,209 @@
+# ADR-002 — Loading the user's migrations assembly out-of-process
+
+- **Status**: Accepted
+- **Date**: 2026-07-16
+- **Phase**: 0 (spike / decision gate)
+- **Related**: ADR-001 (analysis layer — semantic model, not Roslyn/SQL), SPEC §2, §7 (Phase 0), §9
+
+## Context
+
+MigrationGuard has two consumption modes (SPEC §1):
+
+1. **`MigrationGuard.Testing`** — runs inside the user's own test process. The migrations
+   assembly and its exact EF Core version are already loaded. No custom loading. This is the
+   guaranteed path.
+2. **`dotnet migration-check`** (the global Tool) — a standalone process that must load the
+   user's *compiled* migrations assembly, which it does not reference at build time and whose
+   EF Core version it does not control.
+
+Phase 0 exists to answer one question before any engine code is written:
+
+> Can a host process reliably load an arbitrary compiled migrations assembly via
+> `AssemblyLoadContext`, instantiate `Migration` subclasses, and read `UpOperations` **as the
+> host's own `MigrationOperation` types**, so that the analysis (`op is AddColumnOperation`)
+> works — and how does it behave when the target's EF Core version differs from the host's?
+
+If this is fragile, the Tool ships later and Testing becomes the only v1 entry point (SPEC §7 gate).
+
+### Why a custom loader is needed at all
+
+The target's build output (`TargetApp.deps.json`) lists EF Core and the provider as
+`"type": "package"` — they are ordinary NuGet packages copied next to the DLL, **not** part of
+the `Microsoft.NETCore.App` shared framework:
+
+```json
+"Microsoft.EntityFrameworkCore.Relational/8.0.10": { "type": "package", ... }
+```
+
+So the runtime will not find them on its own; the host must resolve them from the target's
+`deps.json`. That is exactly what `AssemblyDependencyResolver` does. The BCL (`System.*`) *is*
+in the shared framework and unifies automatically — no version concern there.
+
+### The type-identity problem (the crux)
+
+`Migration.UpOperations` is built lazily: reading the property runs the migration's `Up(MigrationBuilder)`
+IL, which constructs `MigrationOperation` objects. For the engine to analyze them, those objects
+must be the **host's** `Microsoft.EntityFrameworkCore.Migrations.Operations.*` types. If EF Core is
+loaded a second time inside an isolated context, the target produces *different* `Type` instances and
+every `op is AddColumnOperation` check in the host returns `false` — the whole approach collapses.
+
+Therefore the EF Core contract assemblies must be **unified** with the host, while the target's own
+assembly and its private, provider-specific dependencies (e.g. Npgsql) are **isolated**.
+
+## What was spiked
+
+Throwaway console projects (session scratchpad, not committed):
+
+| Project | TFM | EF Core | Purpose |
+|---|---|---|---|
+| `target`  | net8.0 | Npgsql EF **8.0.10** | user app + 2 real `dotnet ef` migrations (PostgreSQL) |
+| `target9` | net8.0 | Npgsql EF **9.0.11** | same model, migrations compiled against a newer EF Core |
+| `host`    | net8.0 | EF Relational **8.0.10** | loader; references *only* EF Core Relational, exactly like `MigrationGuard.Core` will |
+
+The `target` migrations contain the operations the engine cares about: `CreateTable`, `CreateIndex`,
+`AddColumn`, `DropColumn`, `DropIndex`, `DropTable`. Notably `InitialCreate.Up` references
+`NpgsqlValueGenerationStrategy.IdentityByDefaultColumn` — an **Npgsql** type — so reading `UpOperations`
+genuinely forces the provider assembly to load.
+
+### The loader
+
+```csharp
+internal sealed class MigrationsLoadContext : AssemblyLoadContext
+{
+    private static readonly HashSet<string> UnifiedWithHost = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Microsoft.EntityFrameworkCore",
+        "Microsoft.EntityFrameworkCore.Relational",
+        "Microsoft.EntityFrameworkCore.Abstractions",
+    };
+
+    private readonly AssemblyDependencyResolver _resolver;
+
+    public MigrationsLoadContext(string targetAssemblyPath)
+        : base("MigrationsLoadContext", isCollectible: false)
+        => _resolver = new AssemblyDependencyResolver(targetAssemblyPath);
+
+    protected override Assembly? Load(AssemblyName name)
+    {
+        // Redirect EF Core contract assemblies to the host's copy, IGNORING the requested
+        // version -> single type identity across host and target even when the target was
+        // compiled against a newer EF Core.
+        if (name.Name is not null && UnifiedWithHost.Contains(name.Name))
+            return Default.LoadFromAssemblyName(new AssemblyName(name.Name));
+
+        // Everything private to the target (its own dll, Npgsql, ...) is isolated and located
+        // from the target's deps.json.
+        string? path = _resolver.ResolveAssemblyToPath(name);
+        return path is not null ? LoadFromAssemblyPath(path) : null; // else defer to shared framework
+    }
+}
+```
+
+Usage: `alc.LoadFromAssemblyPath(targetDll)` → find non-abstract subclasses of the host's `Migration`
+type → `Activator.CreateInstance` → set `ActiveProvider` → read `UpOperations` / `DownOperations`.
+
+## Findings (tested)
+
+### 1. Matched versions (host EF 8.0.10, target EF 8.0.10) — works cleanly
+
+Both migrations found via the host's `Migration` type; all operations read successfully. Every
+operation reports `host-type-identity=True` and its runtime type resolves to the **host's**
+`Microsoft.EntityFrameworkCore.Relational.dll`, not the target's copy. Example (verbatim):
+
+```
+# TargetApp.Migrations.AddDescriptionAndRatingIndex
+  Up (2):
+    - AddColumnOperation(table=Blogs, name=Description, nullable=True)  [host-type-identity=True]
+    - CreateIndexOperation(table=Posts, name=IX_Posts_Rating)          [host-type-identity=True]
+```
+
+**Conclusion:** the semantic-model approach is sound. `op is AddColumnOperation` against the host's
+types works, and the Npgsql provider loaded transparently from the target's `deps.json`.
+
+### 2. Reading `UpOperations` needs the provider assembly, but **not** a database
+
+`InitialCreate.Up` references an Npgsql enum. `AssemblyDependencyResolver` located
+`Npgsql.EntityFrameworkCore.PostgreSQL.dll` (+ `Npgsql.dll`) from the target's `deps.json` and loaded
+them into the isolated context; they interoperated with the unified host EF Core with no database
+connection. `ActiveProvider` is only a string; no provider services are resolved to read the model.
+
+### 3. Version mismatch, version-EXACT unification (host EF 8, target EF 9) — hard failure
+
+The first loader variant returned `null` for the EF Core names (defer to Default, which binds
+version-exact and never downgrades). Result:
+
+```
+SPIKE RESULT: FAILURE — System.Reflection.ReflectionTypeLoadException
+Could not load file or assembly 'Microsoft.EntityFrameworkCore, Version=9.0.11.0 ...'.
+```
+
+The failure is at `GetTypes()` — resolving the migration's `Migration` base type. The host has 8.0.10;
+the target references 9.0.11.0; the default binder will not substitute a lower version. **A newer target
+against version-exact unification fails deterministically and loudly.**
+
+### 4. Version mismatch, version-AGNOSTIC redirect (host EF 8, target EF 9) — works
+
+Redirecting the EF Core contract assemblies to the host's copy by *simple name* (dropping the version,
+the `Load` shown above) makes the EF 9-compiled migration run against the host's EF 8 Relational and
+produce host-typed operations:
+
+```
+# TargetApp.Migrations.InitialCreate   (compiled against EF Core 9.0.11)
+  Up (4):
+    - CreateTableOperation(name=Blogs, columns=4)             [host-type-identity=True]
+    - CreateIndexOperation(table=Posts, name=IX_Posts_Rating) [host-type-identity=True]
+  ...
+SPIKE RESULT: SUCCESS
+```
+
+Npgsql **9.0.4** loaded in the isolated context, and its own reference to EF Core was redirected to the
+host's EF 8 as well. The matched EF 8 case still passes with the same loader (no regression).
+
+This works because the `MigrationOperation` / `MigrationBuilder` surface used by generated migrations
+(`CreateTable`, `AddColumn`, `CreateIndex`, `DropColumn`, …) has been stable across EF Core major
+versions. That is an empirical property, not a guarantee — see residual risk below.
+
+## Residual risks (reasoned, not separately spiked)
+
+- **Target uses an EF Core API newer than the host's bundled version.** Forcing the target's IL onto a
+  lower assembly version is standard .NET behaviour: a call to a member absent in the loaded version
+  throws `MissingMethodException` / `MissingFieldException` at the moment `UpOperations` is read. Generated
+  migrations rarely touch bleeding-edge `MigrationBuilder` APIs, so this is narrow — but real. The tool
+  must catch it per-migration and report "could not analyze" rather than crash or silently pass.
+- **Host newer than target (tool bundles a recent EF Core, user on older).** Expected to work by EF Core's
+  backward compatibility and by the same version-agnostic redirect; not separately spiked. This is the
+  safer direction and the recommended posture (bundle a recent EF Core, redirect versions).
+- **Strong-named identity.** EF Core assemblies are strong-named; redirect-by-simple-name deliberately
+  ignores the public-key-token/version. Acceptable here because the host controls which copy wins.
+- **A future, more robust option** (not needed for v1, noted for Phase 4): instead of unifying EF Core to
+  the *host's* version, load the *target's* EF Core from its `deps.json` into the isolated context **and**
+  load `MigrationGuard.Core` into that same context, so the engine binds to the target's exact EF Core
+  version and no cross-version redirect is ever required. More moving parts; revisit only if the redirect
+  approach produces `MissingMethodException` reports in the field.
+
+## Decision
+
+**The ALC loading path is viable, not fragile. Proceed to Phase 1.**
+
+Concretely for v1:
+
+1. **`MigrationGuard.Testing` is the guaranteed, primary entry point** (SPEC §1, §9.1). It needs none of
+   this machinery — same process, same EF Core, type identity for free.
+2. **The Tool (Phase 4) ships**, using this loader with **version-agnostic redirect** of the EF Core
+   contract trio to its own bundled copy. It is best-effort by contract:
+   - bundle a recent EF Core Relational and rely on the redirect;
+   - wrap each migration's `UpOperations` read in try/catch; on `MissingMethodException` /
+     `TypeLoadException` / `ReflectionTypeLoadException`, emit a diagnostic that the migration could not be
+     analyzed and **fail safe** (surface it; never let an unanalyzable migration read as "clean") — exit
+     code 2 (tool failure) as per SPEC §4;
+   - document the compatibility contract in the Tool's README.
+3. **The Core engine is identical in both modes** (SPEC §7). Nothing in Phases 1–3 depends on the Tool;
+   the loader is isolated to `MigrationGuard.Tool`.
+
+## Consequences
+
+- Phase 1 can start immediately; the engine consumes `IReadOnlyList<MigrationOperation>` from a
+  `MigrationInfo`, indifferent to how the migration instance was produced.
+- `MigrationGuard.Tool` carries a documented compatibility caveat and defensive load code; it is not on
+  the critical path for the v1 Definition of Done except DoD §5 (which is explicitly gated on Phase 0).
+- The loader lives entirely in the Tool. Core/Testing never reference `AssemblyLoadContext`.

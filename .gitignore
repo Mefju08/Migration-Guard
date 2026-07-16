@@ -1,0 +1,26 @@
+# Build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+artifacts/
+*.user
+
+# Rider / VS
+.idea/
+.vs/
+*.suo
+
+# Test results
+[Tt]est[Rr]esults/
+coverage/
+*.trx
+
+# NuGet
+*.nupkg
+*.snupkg
+.packages/
+
+# OS
+.DS_Store
+Thumbs.db
