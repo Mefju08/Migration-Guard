@@ -8,6 +8,9 @@ public static class ConfigLoader
     /// <summary>PostgreSQL major version assumed when the config names the provider but omits a version.</summary>
     public const int DefaultPostgreSqlVersion = 16;
 
+    /// <summary>SQL Server major version assumed when the config names the provider but omits a version.</summary>
+    public const int DefaultSqlServerVersion = 2022;
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         ReadCommentHandling = JsonCommentHandling.Skip,
@@ -51,6 +54,7 @@ public static class ConfigLoader
         dto.Provider?.Trim().ToLowerInvariant() switch
         {
             "postgresql" or "postgres" or "npgsql" => DbProvider.PostgreSql(dto.ProviderVersion ?? DefaultPostgreSqlVersion),
+            "sqlserver" or "mssql" or "sql-server" => DbProvider.SqlServer(dto.ProviderVersion ?? DefaultSqlServerVersion),
             null or "" => DbProvider.Unknown(),
             _ => DbProvider.Unknown(dto.Provider),
         };

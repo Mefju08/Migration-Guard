@@ -16,6 +16,9 @@ internal static class Build
     public static AnalysisContext PostgreSql(int version = 16, params string[] largeTables) =>
         new(DbProvider.PostgreSql(version), largeTables);
 
+    public static AnalysisContext SqlServer(int version = 2022, params string[] largeTables) =>
+        new(DbProvider.SqlServer(version), largeTables);
+
     public static AnalysisContext UnknownProvider() => new(DbProvider.Unknown());
 
     // Operation factories -------------------------------------------------
@@ -36,5 +39,48 @@ internal static class Build
         new() { Table = table, Name = name, Columns = columns.Length == 0 ? ["Col"] : columns };
 
     public static AddColumnOperation AddColumn(string table, string name) =>
-        new() { Table = table, Name = name, ClrType = typeof(string) };
+        new() { Table = table, Name = name, ClrType = typeof(string), IsNullable = true };
+
+    public static AddColumnOperation AddNotNullColumnWithDefault(
+        string table, string name, object? constant = null, string? sqlDefault = null) =>
+        new()
+        {
+            Table = table,
+            Name = name,
+            ClrType = typeof(int),
+            IsNullable = false,
+            DefaultValue = constant,
+            DefaultValueSql = sqlDefault,
+        };
+
+    public static AlterColumnOperation SetNotNull(string table, string name) =>
+        new()
+        {
+            Table = table,
+            Name = name,
+            ClrType = typeof(string),
+            IsNullable = false,
+            OldColumn = new AddColumnOperation { Table = table, Name = name, ClrType = typeof(string), IsNullable = true },
+        };
+
+    public static AlterColumnOperation AlterColumnType(
+        string table, string name, Type oldClr, Type newClr, string? oldType = null, string? newType = null) =>
+        new()
+        {
+            Table = table,
+            Name = name,
+            ClrType = newClr,
+            ColumnType = newType,
+            IsNullable = false,
+            OldColumn = new AddColumnOperation { Table = table, Name = name, ClrType = oldClr, ColumnType = oldType, IsNullable = false },
+        };
+
+    public static AddForeignKeyOperation AddForeignKey(string table, string name) =>
+        new() { Table = table, Name = name };
+
+    public static UpdateDataOperation UpdateData(string table) => new() { Table = table };
+
+    public static DeleteDataOperation DeleteData(string table) => new() { Table = table };
+
+    public static SqlOperation Sql(string sql) => new() { Sql = sql };
 }

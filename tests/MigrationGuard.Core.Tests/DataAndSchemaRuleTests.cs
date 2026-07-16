@@ -1,0 +1,57 @@
+using MigrationGuard.Core.Tests.Support;
+
+namespace MigrationGuard.Core.Tests;
+
+public class DataAndSchemaRuleTests
+{
+    private readonly DataAndSchemaRule _rule = new();
+
+    [Fact]
+    public void Analyze_UpdateDataMixedWithSchemaChange_ReportsWarning()
+    {
+        MigrationInfo migration = Build.Migration(
+            "001_Mixed",
+            [Build.AddColumn("Users", "Age"), Build.UpdateData("Users")]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+
+        Assert.Equal(RuleIds.MC0007, diagnostic.RuleId);
+        Assert.Equal(Severity.Warning, diagnostic.Severity);
+    }
+
+    [Fact]
+    public void Analyze_SqlUpdateMixedWithSchemaChange_ReportsWarning()
+    {
+        MigrationInfo migration = Build.Migration(
+            "002_Mixed",
+            [Build.AddColumn("Users", "Age"), Build.Sql("UPDATE \"Users\" SET \"Age\" = 0")]);
+
+        Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+    }
+
+    [Fact]
+    public void Analyze_IsProviderAgnostic_FiresOnUnknownProvider()
+    {
+        MigrationInfo migration = Build.Migration(
+            "003_Mixed",
+            [Build.AddColumn("Users", "Age"), Build.UpdateData("Users")]);
+
+        Assert.Single(_rule.Analyze(migration, Build.UnknownProvider()));
+    }
+
+    [Fact]
+    public void Analyze_OnlySchemaChanges_IsSilent()
+    {
+        MigrationInfo migration = Build.Migration("004_Schema", [Build.AddColumn("Users", "Age")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
+    }
+
+    [Fact]
+    public void Analyze_OnlyDataChange_IsSilent()
+    {
+        MigrationInfo migration = Build.Migration("005_Data", [Build.UpdateData("Users")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
+    }
+}

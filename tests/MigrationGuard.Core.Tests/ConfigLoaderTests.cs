@@ -45,12 +45,21 @@ public class ConfigLoaderTests
     }
 
     [Fact]
+    public void Parse_SqlServerProvider_ResolvesToSqlServerProfile()
+    {
+        MigrationGuardConfiguration config = ConfigLoader.Parse("""{ "provider": "sqlserver", "providerVersion": 2019 }""");
+
+        SqlServerProfile provider = Assert.IsType<SqlServerProfile>(config.Provider);
+        Assert.Equal(2019, provider.Version);
+    }
+
+    [Fact]
     public void Parse_UnsupportedProvider_ResolvesToUnknownCarryingItsName()
     {
-        MigrationGuardConfiguration config = ConfigLoader.Parse("""{ "provider": "sqlserver" }""");
+        MigrationGuardConfiguration config = ConfigLoader.Parse("""{ "provider": "oracle" }""");
 
         UnknownProviderProfile provider = Assert.IsType<UnknownProviderProfile>(config.Provider);
-        Assert.Equal("sqlserver", provider.ActiveProvider);
+        Assert.Equal("oracle", provider.ActiveProvider);
     }
 
     [Fact]

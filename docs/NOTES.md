@@ -34,7 +34,15 @@ Chronological decision log kept during implementation (per SPEC §8). Newest ent
 
 ## Phase 3 — Remaining rules + docs
 
-_(pending)_
+- **Rules MC0004–MC0011** implemented; `MigrationAnalyzer.DefaultRules()` now wires all 11.
+- **Provider profiles** reworked to virtual-with-conservative-defaults: base `ProviderProfile` returns silent/no-op for every capability, so unknown providers run only agnostic rules without guessing. `PostgreSqlProfile` overrides verified behaviors; new `SqlServerProfile` overrides only what's documented; `DbProvider.SqlServer` + config `"sqlserver"` mapping added.
+- **Facts research (official docs)**:
+  - PostgreSQL (postgresql.org `sql-altertable`/`sql-createindex`): confirmed CREATE INDEX write-lock, SET NOT NULL full scan + valid-CHECK skip, ALTER TYPE rewrite + binary-coercible exception (varchar↔text/widening), ADD FK SHARE ROW EXCLUSIVE + NOT VALID/VALIDATE, non-volatile ADD COLUMN default = metadata-only (PG 11+). All quoted in `docs/rules/*.md`.
+  - SQL Server (learn.microsoft.com `create-index`): `ONLINE=OFF` applies table locks; online index ops are **edition-limited**; nonclustered offline nuance. Per facts policy → **MC0003 on SQL Server = Warning** (not Error). The add-NOT-NULL-column metadata behavior could **not** be cleanly verified → **MC0011 SQL Server = Warning + `⚠️ TODO: verify`**, never claims safe. PG-specific mitigations (MC0004/5/6) intentionally **not** reused for SQL Server (stay silent) rather than invent equivalents.
+- **Severity per facts policy**: MC0001/2 (Error, deployment-safety), MC0003 (Error PG / Warning SQL Server), MC0004/5 (Error PG-only), MC0006 (Warning PG-only), MC0007 (Warning agnostic), MC0008 (Info), MC0009 (Warning agnostic), MC0010 (Info), MC0011 (Warning). MC0005 conservative no-rewrite allow-list = only clearly-documented varchar cases.
+- **Tests**: 60 Core (+34 for the new rules incl. trigger/non-trigger/provider-silence) + 6 e2e = **66 green**. Fixed stale ConfigLoader test (`"sqlserver"` is now a supported provider).
+- **Docs**: `docs/rules/MC0001.md`…`MC0011.md`, each with what EF generates, why it hurts, safe alternative + code, and official links (or an honest note where a rule is a deployment pattern, not a DB-behavior fact).
+- **Default PG/SQL Server versions** (`ConfigLoader`): 16 / 2022 when omitted. PG version default TODO from Phase 1 now matters for MC0011 — 16 assumes modern PG (metadata-only path); documented in MC0011.
 
 ## Phase 4 — CLI tool + CI
 

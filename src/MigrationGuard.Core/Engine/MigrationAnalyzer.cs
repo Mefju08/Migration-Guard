@@ -21,9 +21,17 @@ public sealed class MigrationAnalyzer
     /// <summary>The built-in rule set, in id order.</summary>
     public static IReadOnlyList<IMigrationRule> DefaultRules() =>
     [
-        new DropColumnOrTableRule(),
-        new RenameRule(),
-        new CreateIndexRule(),
+        new DropColumnOrTableRule(),   // MC0001
+        new RenameRule(),              // MC0002
+        new CreateIndexRule(),         // MC0003
+        new SetNotNullRule(),          // MC0004
+        new AlterColumnTypeRule(),     // MC0005
+        new AddForeignKeyRule(),       // MC0006
+        new DataAndSchemaRule(),       // MC0007
+        new LockTimeoutRule(),         // MC0008
+        new IrreversibleDownRule(),    // MC0009
+        new RawSqlRule(),              // MC0010
+        new AddNotNullColumnRule(),    // MC0011
     ];
 
     public AnalysisResult Analyze(

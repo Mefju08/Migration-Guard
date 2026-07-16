@@ -24,9 +24,9 @@ public sealed class CreateIndexRule : IMigrationRule
             {
                 yield return new Diagnostic(
                     Id,
-                    Severity.Error,
+                    ctx.Provider.IndexCreationSeverity,
                     migration.Id,
-                    $"Creates index \"{index.Name}\" on \"{index.Table}\". On {ctx.Provider.DisplayName} a plain CREATE INDEX blocks writes for the duration of the build.",
+                    $"Creates index \"{index.Name}\" on \"{index.Table}\". On {ctx.Provider.DisplayName} a plain index build holds table locks for the duration of the build.",
                     ctx.Provider.ConcurrentIndexSafeAlternative,
                     RuleDocs.Link(Id));
             }

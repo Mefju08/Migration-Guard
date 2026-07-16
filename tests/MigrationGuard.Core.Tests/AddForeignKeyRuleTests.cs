@@ -1,0 +1,29 @@
+using MigrationGuard.Core.Tests.Support;
+
+namespace MigrationGuard.Core.Tests;
+
+public class AddForeignKeyRuleTests
+{
+    private readonly AddForeignKeyRule _rule = new();
+
+    [Fact]
+    public void Analyze_AddForeignKey_OnPostgreSql_ReportsWarning()
+    {
+        MigrationInfo migration = Build.Migration("001_Fk", [Build.AddForeignKey("Orders", "FK_Orders_Customers")]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+
+        Assert.Equal(RuleIds.MC0006, diagnostic.RuleId);
+        Assert.Equal(Severity.Warning, diagnostic.Severity);
+        Assert.Contains("FK_Orders_Customers", diagnostic.Message);
+        Assert.NotNull(diagnostic.SafeAlternative);
+    }
+
+    [Fact]
+    public void Analyze_OnUnknownProvider_IsSilent()
+    {
+        MigrationInfo migration = Build.Migration("002_Fk", [Build.AddForeignKey("Orders", "FK_Orders_Customers")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.UnknownProvider()));
+    }
+}

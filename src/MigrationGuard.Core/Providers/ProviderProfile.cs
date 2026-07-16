@@ -2,27 +2,41 @@ namespace MigrationGuard.Core;
 
 /// <summary>
 /// Provider-specific knowledge that rules consult so their advice matches the target database.
-/// Members are added only as rules need them (SPEC §6). Unknown providers use conservative values
-/// (see <see cref="UnknownProviderProfile"/>) so that provider-specific rules stay silent rather
-/// than guessing.
+/// Every capability has a conservative virtual default (silent / no-op), so an unmodeled provider
+/// runs only provider-agnostic rules and never guesses (SPEC §6, rule facts policy). Concrete
+/// profiles override only the capabilities whose behavior is verified against official docs.
 /// </summary>
 public abstract class ProviderProfile
 {
     /// <summary>Short provider name for messages, e.g. <c>"PostgreSQL"</c>.</summary>
     public abstract string DisplayName { get; }
 
-    /// <summary>
-    /// The EF Core <c>Migration.ActiveProvider</c> string, e.g.
-    /// <c>"Npgsql.EntityFrameworkCore.PostgreSQL"</c>. Used to build the operation model.
-    /// </summary>
+    /// <summary>The EF Core <c>Migration.ActiveProvider</c> string used to build the operation model.</summary>
     public abstract string ActiveProvider { get; }
 
-    /// <summary>
-    /// Whether a plain <c>CREATE INDEX</c> blocks writes on the table for the build's duration
-    /// (drives MC0003). Conservative default for unknown providers is <c>false</c>.
-    /// </summary>
-    public abstract bool IndexCreationBlocksWrites { get; }
+    // MC0003 — CREATE INDEX ------------------------------------------------
+    public virtual bool IndexCreationBlocksWrites => false;
+    public virtual Severity IndexCreationSeverity => Severity.Error;
+    public virtual string? ConcurrentIndexSafeAlternative => null;
 
-    /// <summary>Provider-specific safe alternative text for MC0003, or null if not applicable.</summary>
-    public abstract string? ConcurrentIndexSafeAlternative { get; }
+    // MC0004 — ALTER COLUMN ... SET NOT NULL -------------------------------
+    public virtual bool SetNotNullScansTable => false;
+    public virtual string? SetNotNullSafeAlternative => null;
+
+    // MC0005 — ALTER COLUMN ... TYPE ---------------------------------------
+    public virtual bool AnalyzesColumnTypeChange => false;
+    public virtual bool ColumnTypeChangeRequiresRewrite(string? oldColumnType, string? newColumnType) => true;
+    public virtual string? ColumnTypeChangeSafeAlternative => null;
+
+    // MC0006 — ADD FOREIGN KEY ---------------------------------------------
+    public virtual bool AddForeignKeyValidatesUnderLock => false;
+    public virtual string? AddForeignKeySafeAlternative => null;
+
+    // MC0008 — lock_timeout ------------------------------------------------
+    public virtual string? LockTimeoutRecommendation => null;
+
+    // MC0011 — ADD NOT NULL column with a default --------------------------
+    public virtual bool AnalyzesAddNotNullColumnWithDefault => false;
+    public virtual bool AddNotNullColumnWithDefaultRewrites(bool defaultIsConstant) => true;
+    public virtual string? AddNotNullColumnWithDefaultSafeAlternative => null;
 }

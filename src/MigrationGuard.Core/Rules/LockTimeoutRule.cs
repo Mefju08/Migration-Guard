@@ -1,0 +1,36 @@
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
+
+namespace MigrationGuard.Core;
+
+/// <summary>
+/// MC0008 — a migration touches a table declared large but sets no lock_timeout, so a blocked
+/// statement can queue behind it indefinitely. Provider-aware (needs a recommendation snippet).
+/// Default severity: Info.
+/// </summary>
+public sealed class LockTimeoutRule : IMigrationRule
+{
+    public string Id => RuleIds.MC0008;
+
+    public IEnumerable<Diagnostic> Analyze(MigrationInfo migration, AnalysisContext ctx)
+    {
+        string? recommendation = ctx.Provider.LockTimeoutRecommendation;
+        if (recommendation is null)
+            yield break;
+
+        bool touchesLargeTable = migration.UpOperations.Any(op => ctx.IsLargeTable(Ops.TableOf(op)));
+        if (!touchesLargeTable)
+            yield break;
+
+        bool setsLockTimeout = migration.UpOperations.Any(op => op is SqlOperation sql && Ops.MentionsLockTimeout(sql.Sql));
+        if (setsLockTimeout)
+            yield break;
+
+        yield return new Diagnostic(
+            Id,
+            Severity.Info,
+            migration.Id,
+            "Migration touches a large table but sets no lock_timeout; a blocked statement can queue behind it.",
+            recommendation,
+            RuleDocs.Link(Id));
+    }
+}

@@ -8,9 +8,9 @@ public class MigrationAnalyzerTests
     private readonly AnalysisContext _pg = Build.PostgreSql();
 
     [Fact]
-    public void CreateDefault_WiresAllThreePhaseOneRules()
+    public void CreateDefault_WiresEveryRule()
     {
-        Assert.Equal(3, MigrationAnalyzer.DefaultRules().Count);
+        Assert.Equal(11, MigrationAnalyzer.DefaultRules().Count);
     }
 
     [Fact]
