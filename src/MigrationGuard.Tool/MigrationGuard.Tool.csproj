@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <PackageId>MigrationGuard.Tool</PackageId>
+    <Description>Global tool (dotnet migration-check) that analyzes a compiled EF Core migrations assembly for production-dangerous operations.</Description>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>migration-check</ToolCommandName>
+    <!-- A net8.0 global tool that can run on a machine with only a newer runtime. -->
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" Version="2.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MigrationGuard.Tool.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MigrationGuard.Core\MigrationGuard.Core.csproj" />
+  </ItemGroup>
+
+</Project>

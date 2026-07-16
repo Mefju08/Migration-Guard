@@ -5,6 +5,9 @@
     <IsPackable>false</IsPackable>
     <!-- Fixture migrations are hand-verified end-to-end assets; keep analyzers quiet on generated code. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- Copy NuGet dependencies (Npgsql, EF Core) next to the output dll so the Tool's ALC loader can
+         resolve them, mimicking a real application's deployable output rather than a bare class library. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
 
   <ItemGroup>

@@ -46,4 +46,24 @@ Chronological decision log kept during implementation (per SPEC §8). Newest ent
 
 ## Phase 4 — CLI tool + CI
 
-_(pending)_
+- **`MigrationGuard.Tool`** (`dotnet migration-check`, `PackAsTool`): `System.CommandLine` 2.0.0 (GA), options `--assembly --context --config --format text|sarif`. `ToolRunner` (internal, `InternalsVisibleTo` the tests) is the testable pipeline; `Program.cs` is thin wiring. Exit codes 0/1/2 per SPEC §4; **any unanalyzable migration → exit 2** (ADR-002 fail-safe), read defensively per-migration via new `MigrationLoader.DiscoverMigrationTypes` + `Read`.
+- **ALC loader** (`MigrationsLoadContext`): the Phase 0 mechanism, version-agnostic redirect of the EF Core trio **and** `MigrationGuard.Core`/`.Annotations` to the host (so `[SafeToRun]` reads as host's type). Added a **fallback probe next to the target assembly** for app-local deps whose `deps.json` doesn't drive the resolver.
+- **Fixtures fix discovered by running the tool**: a classlib doesn't copy NuGet deps to output (`CopyLocalLockFileAssemblies` off by default), so Npgsql wasn't next to `Fixtures.dll` and `InitialCreate` (which references an Npgsql type) failed to load. Set `CopyLocalLockFileAssemblies=true` on Fixtures to mimic a real deployable app. The Phase 0 spike used an exe (which copies deps), masking this.
+- **Output**: `ConsoleReport` (compiler-style text + optional ANSI, honors `NO_COLOR`/redirect); `SarifReport` (SARIF 2.1.0 via `JsonNode` for the `$schema` key; levels error/warning/note; helpUri per rule). Verified valid against the real Fixtures run.
+- **`MigrationGuard.Tool.Tests`** (6 integration tests): drive `ToolRunner` against the compiled Fixtures assembly through the isolated ALC — analyzes every migration (0 unanalyzable, exit 1), valid SARIF, and exit-2 paths (missing/absent assembly, missing context, bad format). Fixtures referenced with `ReferenceOutputAssembly=false` so it's built but **not** loaded into the test's default ALC (keeps the isolation test honest).
+- **CI** (`.github/workflows/ci.yml`): restore → build (Release) → test → `dotnet pack` → upload. `fetch-depth: 0` for SourceLink; `GITHUB_ACTIONS=true` turns on `ContinuousIntegrationBuild` (deterministic).
+- **Packaging**: `dotnet pack` produces exactly **4 packages** (+ 4 `.snupkg`) — Annotations, Core, Testing, Tool; test/fixture projects excluded (`IsPackable=false`). Tool nupkg verified as a global tool (`DotnetToolSettings.xml`, `migration-check`). SourceLink emits URLs on CI (remote present); locally it warns (no remote) but pack succeeds.
+- **README.md** written (two usage modes, rule catalog, config, providers, packages, exit codes).
+- **Full suite: 72 tests green** (60 Core + 6 Testing + 6 Tool).
+
+## Definition of Done — status
+
+1. ✅ `MigrationCheck.Assert<FixturesContext>()` fails with exactly the expected diagnostics; passes after `[SafeToRun]`/baseline/severity (Testing.Tests).
+2. ✅ MC0001–MC0011 implemented, each with unit tests and a docs page.
+3. ✅ ADR-001, ADR-002 (and ADR-003 for the entry-point decision) written.
+4. ✅ `dotnet pack` produces 4 packages with SourceLink + deterministic build; CI workflow present (green pending first push — a human pushes/enables it).
+5. ✅ The tool analyzes the Fixtures assembly from the command line and returns exit code 1 with readable output (verified manually + Tool.Tests).
+
+### Follow-ups for the human (not code-side)
+- Add the GitHub `origin` remote and push (git policy: human-only) — this clears the local SourceLink "no remote" warnings and activates CI.
+- Optional: confirm SQL Server behaviors flagged `⚠️ TODO` in MC0005/MC0011 and lift them from conservative Warning if verified.

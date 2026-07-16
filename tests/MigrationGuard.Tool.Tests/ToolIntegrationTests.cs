@@ -1,0 +1,119 @@
+using System.Text.Json;
+using MigrationGuard.Tool;
+
+namespace MigrationGuard.Tool.Tests;
+
+/// <summary>
+/// Integration: drive <see cref="ToolRunner"/> against the real, compiled Fixtures assembly. This
+/// exercises the Phase 0 AssemblyLoadContext path end-to-end — loading a migrations assembly (and its
+/// Npgsql dependency) in isolation and reading the operation model as the host's own types.
+/// </summary>
+public class ToolIntegrationTests
+{
+    private static string FixturesAssemblyPath()
+    {
+        string testDir = Path.GetDirectoryName(typeof(ToolIntegrationTests).Assembly.Location)!;
+        string configuration = Directory.GetParent(testDir)!.Name; // Debug / Release
+        return Path.GetFullPath(Path.Combine(
+            testDir, "..", "..", "..", "..",
+            "MigrationGuard.Fixtures", "bin", configuration, "net8.0", "MigrationGuard.Fixtures.dll"));
+    }
+
+    private static string WritePostgresConfig()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"mg-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, """{ "provider": "postgresql", "providerVersion": 16 }""");
+        return path;
+    }
+
+    private static (int Exit, string Output, string Error) Run(RunOptions options)
+    {
+        var output = new StringWriter();
+        var error = new StringWriter();
+        int exit = ToolRunner.Run(options, output, error);
+        return (exit, output.ToString(), error.ToString());
+    }
+
+    [Fact]
+    public void Run_AgainstFixtures_AnalyzesEveryMigrationAndReportsErrors()
+    {
+        (int exit, string output, _) = Run(new RunOptions
+        {
+            AssemblyPath = FixturesAssemblyPath(),
+            ContextName = "FixturesContext",
+            ConfigPath = WritePostgresConfig(),
+        });
+
+        // Exit 1 (Error violations) proves nothing was "not analyzed" (that would force exit 2, ADR-002).
+        Assert.Equal(1, exit);
+        Assert.DoesNotContain("could not analyze", output);
+        Assert.Contains("0 not analyzed", output);
+        Assert.Contains("MC0001", output);
+        Assert.Contains("MC0002", output);
+        Assert.Contains("MC0003", output);
+    }
+
+    [Fact]
+    public void Run_SarifFormat_ProducesValidSarif()
+    {
+        (int exit, string output, _) = Run(new RunOptions
+        {
+            AssemblyPath = FixturesAssemblyPath(),
+            ContextName = "FixturesContext",
+            ConfigPath = WritePostgresConfig(),
+            Format = "sarif",
+        });
+
+        Assert.Equal(1, exit);
+        using JsonDocument doc = JsonDocument.Parse(output);
+        Assert.Equal("2.1.0", doc.RootElement.GetProperty("version").GetString());
+        JsonElement results = doc.RootElement.GetProperty("runs")[0].GetProperty("results");
+        Assert.True(results.GetArrayLength() >= 3);
+    }
+
+    [Fact]
+    public void Run_MissingAssembly_ReturnsToolFailure()
+    {
+        (int exit, _, string error) = Run(new RunOptions { AssemblyPath = null, ContextName = "FixturesContext" });
+
+        Assert.Equal(2, exit);
+        Assert.Contains("--assembly", error);
+    }
+
+    [Fact]
+    public void Run_AssemblyNotFound_ReturnsToolFailure()
+    {
+        (int exit, _, string error) = Run(new RunOptions { AssemblyPath = "does-not-exist.dll", ContextName = "FixturesContext" });
+
+        Assert.Equal(2, exit);
+        Assert.Contains("not found", error);
+    }
+
+    [Fact]
+    public void Run_ContextNotFound_ReturnsToolFailure()
+    {
+        (int exit, _, string error) = Run(new RunOptions
+        {
+            AssemblyPath = FixturesAssemblyPath(),
+            ContextName = "NoSuchContext",
+            ConfigPath = WritePostgresConfig(),
+        });
+
+        Assert.Equal(2, exit);
+        Assert.Contains("not found", error);
+    }
+
+    [Fact]
+    public void Run_UnknownFormat_ReturnsToolFailure()
+    {
+        (int exit, _, string error) = Run(new RunOptions
+        {
+            AssemblyPath = FixturesAssemblyPath(),
+            ContextName = "FixturesContext",
+            Format = "xml",
+        });
+
+        Assert.Equal(2, exit);
+        Assert.Contains("format", error);
+    }
+}

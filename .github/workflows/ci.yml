@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build-test-pack:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history for SourceLink
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore MigrationGuard.sln
+
+      - name: Build
+        run: dotnet build MigrationGuard.sln --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test MigrationGuard.sln --configuration Release --no-build --verbosity normal
+
+      - name: Pack
+        run: dotnet pack MigrationGuard.sln --configuration Release --no-build --output ./artifacts
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-packages
+          path: ./artifacts/*.nupkg

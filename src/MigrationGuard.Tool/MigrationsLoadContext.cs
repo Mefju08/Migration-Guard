@@ -1,0 +1,53 @@
+using System.Reflection;
+using System.Runtime.Loader;
+
+namespace MigrationGuard.Tool;
+
+/// <summary>
+/// Loads the user's compiled migrations assembly and its private dependencies (e.g. the provider) in
+/// isolation, while redirecting the EF Core contract assemblies and MigrationGuard's own contract
+/// assemblies to the host's copy — version-agnostically. See ADR-002: unification is what makes the
+/// migration operations (and <c>[SafeToRun]</c>) read back as the host's own types.
+/// </summary>
+internal sealed class MigrationsLoadContext : AssemblyLoadContext
+{
+    private static readonly HashSet<string> UnifiedWithHost = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Microsoft.EntityFrameworkCore",
+        "Microsoft.EntityFrameworkCore.Relational",
+        "Microsoft.EntityFrameworkCore.Abstractions",
+        "MigrationGuard.Core",
+        "MigrationGuard.Annotations",
+    };
+
+    private readonly AssemblyDependencyResolver _resolver;
+    private readonly string _targetDirectory;
+
+    public MigrationsLoadContext(string targetAssemblyPath)
+        : base("MigrationGuard.MigrationsLoadContext", isCollectible: false)
+    {
+        _resolver = new AssemblyDependencyResolver(targetAssemblyPath);
+        _targetDirectory = Path.GetDirectoryName(Path.GetFullPath(targetAssemblyPath)) ?? ".";
+    }
+
+    protected override Assembly? Load(AssemblyName assemblyName)
+    {
+        if (assemblyName.Name is not null && UnifiedWithHost.Contains(assemblyName.Name))
+            return Default.LoadFromAssemblyName(new AssemblyName(assemblyName.Name));
+
+        string? path = _resolver.ResolveAssemblyToPath(assemblyName);
+        if (path is not null)
+            return LoadFromAssemblyPath(path);
+
+        // Fallback: probe next to the target assembly. Handles app-local dependencies whose deps.json
+        // does not drive the resolver (e.g. a class library target, as in the fixtures).
+        if (assemblyName.Name is not null)
+        {
+            string candidate = Path.Combine(_targetDirectory, assemblyName.Name + ".dll");
+            if (File.Exists(candidate))
+                return LoadFromAssemblyPath(candidate);
+        }
+
+        return null; // BCL / shared framework -> Default context
+    }
+}

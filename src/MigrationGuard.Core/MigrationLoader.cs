@@ -18,12 +18,24 @@ public static class MigrationLoader
     /// </summary>
     public static IReadOnlyList<MigrationInfo> Load(Assembly assembly, Type contextType, string activeProvider)
     {
-        ArgumentNullException.ThrowIfNull(assembly);
-        ArgumentNullException.ThrowIfNull(contextType);
         ArgumentNullException.ThrowIfNull(activeProvider);
 
-        var migrations = new List<MigrationInfo>();
+        return DiscoverMigrationTypes(assembly, contextType)
+            .Select(type => Read(type, activeProvider))
+            .OrderBy(m => m.Id, StringComparer.Ordinal)
+            .ToArray();
+    }
 
+    /// <summary>
+    /// Finds the (unordered) migration types for <paramref name="contextType"/> without instantiating
+    /// them — lets the Tool read each one defensively (ADR-002) instead of failing the whole batch.
+    /// </summary>
+    public static IReadOnlyList<Type> DiscoverMigrationTypes(Assembly assembly, Type contextType)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        ArgumentNullException.ThrowIfNull(contextType);
+
+        var types = new List<Type>();
         foreach (Type type in assembly.GetTypes())
         {
             if (type.IsAbstract || !typeof(Migration).IsAssignableFrom(type))
@@ -33,16 +45,18 @@ public static class MigrationLoader
             if (dbContext is not null && dbContext.ContextType != contextType)
                 continue;
 
-            migrations.Add(Read(type, activeProvider));
+            types.Add(type);
         }
 
-        return migrations
-            .OrderBy(m => m.Id, StringComparer.Ordinal)
-            .ToArray();
+        return types;
     }
 
-    private static MigrationInfo Read(Type migrationType, string activeProvider)
+    /// <summary>Instantiates one migration and reads its operation model via <paramref name="activeProvider"/>.</summary>
+    public static MigrationInfo Read(Type migrationType, string activeProvider)
     {
+        ArgumentNullException.ThrowIfNull(migrationType);
+        ArgumentNullException.ThrowIfNull(activeProvider);
+
         var migration = (Migration)Activator.CreateInstance(migrationType)!;
         migration.ActiveProvider = activeProvider;
 

@@ -1,0 +1,142 @@
+using System.Reflection;
+using Microsoft.EntityFrameworkCore;
+using MigrationGuard.Core;
+
+namespace MigrationGuard.Tool;
+
+/// <summary>
+/// The Tool's analysis pipeline, decoupled from System.CommandLine so it is directly testable.
+/// Exit codes (SPEC §4): 0 = clean, 1 = Error-severity violations, 2 = tool failure (bad args,
+/// assembly/context load failure, or any migration that could not be analyzed — ADR-002 fail-safe).
+/// </summary>
+internal static class ToolRunner
+{
+    public static int Run(RunOptions options, TextWriter output, TextWriter error)
+    {
+        if (string.IsNullOrWhiteSpace(options.AssemblyPath))
+            return Fail(error, "--assembly is required.");
+        if (string.IsNullOrWhiteSpace(options.ContextName))
+            return Fail(error, "--context is required.");
+
+        string format = options.Format.ToLowerInvariant();
+        if (format is not ("text" or "sarif"))
+            return Fail(error, $"unknown --format '{options.Format}' (expected text|sarif).");
+
+        string assemblyPath = Path.GetFullPath(options.AssemblyPath);
+        if (!File.Exists(assemblyPath))
+            return Fail(error, $"assembly not found: {assemblyPath}");
+
+        MigrationGuardConfiguration config;
+        try
+        {
+            config = options.ConfigPath is { Length: > 0 } configPath
+                ? ConfigLoader.Load(configPath)
+                : new MigrationGuardConfiguration();
+        }
+        catch (Exception ex)
+        {
+            return Fail(error, ex.Message);
+        }
+
+        Assembly targetAssembly;
+        try
+        {
+            var context = new MigrationsLoadContext(assemblyPath);
+            targetAssembly = context.LoadFromAssemblyPath(assemblyPath);
+        }
+        catch (Exception ex)
+        {
+            return Fail(error, $"failed to load assembly: {ex.Message}");
+        }
+
+        Type? contextType = ResolveContextType(targetAssembly, options.ContextName!);
+        if (contextType is null)
+            return Fail(error, $"DbContext '{options.ContextName}' not found in {Path.GetFileName(assemblyPath)}.");
+
+        IReadOnlyList<Type> migrationTypes;
+        try
+        {
+            migrationTypes = MigrationLoader.DiscoverMigrationTypes(targetAssembly, contextType);
+        }
+        catch (Exception ex)
+        {
+            return Fail(error, $"failed to enumerate migrations: {ex.Message}");
+        }
+
+        var migrations = new List<MigrationInfo>();
+        var failures = new List<string>();
+        foreach (Type type in migrationTypes)
+        {
+            try
+            {
+                migrations.Add(MigrationLoader.Read(type, config.Provider.ActiveProvider));
+            }
+            catch (Exception ex)
+            {
+                failures.Add($"{type.FullName}: {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        migrations.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+
+        IReadOnlySet<string> baseline;
+        try
+        {
+            baseline = config.BaselinePath is { Length: > 0 } baselinePath
+                ? BaselineLoader.Load(ResolveBaselinePath(baselinePath, assemblyPath))
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception ex)
+        {
+            return Fail(error, ex.Message);
+        }
+
+        AnalysisResult result = MigrationAnalyzer
+            .CreateDefault()
+            .Analyze(migrations, config.CreateContext(), config.CreateOptions(baseline));
+
+        if (format == "sarif")
+            output.WriteLine(SarifReport.Render(result.Diagnostics));
+        else
+            ConsoleReport.Write(output, result.Diagnostics, failures, options.UseColor);
+
+        if (failures.Count > 0)
+            return 2; // could not fully analyze — never report an unanalyzable migration as clean
+
+        return result.HasErrors ? 1 : 0;
+    }
+
+    private static Type? ResolveContextType(Assembly assembly, string name)
+    {
+        Type[] types;
+        try
+        {
+            types = assembly.GetTypes();
+        }
+        catch (ReflectionTypeLoadException ex)
+        {
+            types = ex.Types.Where(t => t is not null).ToArray()!;
+        }
+
+        bool IsContext(Type t) => !t.IsAbstract && typeof(DbContext).IsAssignableFrom(t);
+
+        return types.FirstOrDefault(t => IsContext(t) && t.FullName == name)
+            ?? types.FirstOrDefault(t => IsContext(t) && t.Name == name);
+    }
+
+    private static string ResolveBaselinePath(string baselinePath, string assemblyPath)
+    {
+        if (Path.IsPathRooted(baselinePath) || File.Exists(baselinePath))
+            return baselinePath;
+
+        string? assemblyDir = Path.GetDirectoryName(assemblyPath);
+        string candidate = assemblyDir is null ? baselinePath : Path.Combine(assemblyDir, baselinePath);
+        return File.Exists(candidate) ? candidate : baselinePath;
+    }
+
+    private static int Fail(TextWriter error, string message)
+    {
+        error.WriteLine($"migration-check error: {message}");
+        return 2;
+    }
+}
