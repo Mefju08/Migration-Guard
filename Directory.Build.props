@@ -1,0 +1,37 @@
+<Project>
+
+  <!-- Language / correctness — applies to every project in the repo (SPEC §3, §8). -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <!-- Package metadata (only consumed by packable projects; harmless elsewhere). -->
+  <PropertyGroup>
+    <Product>MigrationGuard</Product>
+    <Authors>Mateusz Górny</Authors>
+    <Company>Mateusz Górny</Company>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageTags>efcore;migrations;safety;zero-downtime;ci</PackageTags>
+    <Description>Analyzes EF Core migrations and fails the build on operations that are dangerous on a production database.</Description>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/Mefju08/MigrationGuard</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/Mefju08/MigrationGuard</PackageProjectUrl>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <!-- Reproducible builds: embed sources not tracked by git and enable CI-deterministic paths on CI. -->
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <!-- SourceLink: emits source control metadata into the packages. Inert during plain build. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0" PrivateAssets="All" />
+  </ItemGroup>
+
+</Project>

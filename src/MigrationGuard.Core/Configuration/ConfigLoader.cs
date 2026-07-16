@@ -1,0 +1,74 @@
+using System.Text.Json;
+
+namespace MigrationGuard.Core;
+
+/// <summary>Loads and resolves <c>migrationguard.json</c> into a <see cref="MigrationGuardConfiguration"/>.</summary>
+public static class ConfigLoader
+{
+    /// <summary>PostgreSQL major version assumed when the config names the provider but omits a version.</summary>
+    public const int DefaultPostgreSqlVersion = 16;
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
+
+    public static MigrationGuardConfiguration Load(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return Parse(File.ReadAllText(path));
+    }
+
+    public static MigrationGuardConfiguration Parse(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+
+        ConfigFileDto dto = Deserialize(json);
+
+        return new MigrationGuardConfiguration
+        {
+            Provider = ResolveProvider(dto),
+            LargeTables = dto.LargeTables ?? Array.Empty<string>(),
+            SeverityOverrides = ResolveSeverityOverrides(dto.Severity),
+            BaselinePath = string.IsNullOrWhiteSpace(dto.Baseline) ? null : dto.Baseline,
+        };
+    }
+
+    private static ConfigFileDto Deserialize(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<ConfigFileDto>(json, JsonOptions) ?? new ConfigFileDto();
+        }
+        catch (JsonException ex)
+        {
+            throw new FormatException($"migrationguard.json is not valid JSON: {ex.Message}", ex);
+        }
+    }
+
+    private static ProviderProfile ResolveProvider(ConfigFileDto dto) =>
+        dto.Provider?.Trim().ToLowerInvariant() switch
+        {
+            "postgresql" or "postgres" or "npgsql" => DbProvider.PostgreSql(dto.ProviderVersion ?? DefaultPostgreSqlVersion),
+            null or "" => DbProvider.Unknown(),
+            _ => DbProvider.Unknown(dto.Provider),
+        };
+
+    private static IReadOnlyDictionary<string, Severity> ResolveSeverityOverrides(Dictionary<string, string>? severity)
+    {
+        var overrides = new Dictionary<string, Severity>(StringComparer.OrdinalIgnoreCase);
+        if (severity is null)
+            return overrides;
+
+        foreach ((string ruleId, string value) in severity)
+        {
+            if (!Enum.TryParse(value, ignoreCase: true, out Severity parsed))
+                throw new FormatException($"Invalid severity \"{value}\" for rule \"{ruleId}\" in migrationguard.json. Expected Error, Warning or Info.");
+
+            overrides[ruleId] = parsed;
+        }
+
+        return overrides;
+    }
+}

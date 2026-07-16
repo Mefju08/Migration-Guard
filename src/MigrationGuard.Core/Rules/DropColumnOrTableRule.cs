@@ -1,0 +1,41 @@
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
+
+namespace MigrationGuard.Core;
+
+/// <summary>
+/// MC0001 — dropping a column or table. During a rolling deploy the previous app version is still
+/// running and still references the dropped object. Provider-agnostic. Default severity: Error.
+/// </summary>
+public sealed class DropColumnOrTableRule : IMigrationRule
+{
+    public string Id => RuleIds.MC0001;
+
+    public IEnumerable<Diagnostic> Analyze(MigrationInfo migration, AnalysisContext ctx)
+    {
+        foreach (MigrationOperation op in migration.UpOperations)
+        {
+            switch (op)
+            {
+                case DropColumnOperation drop:
+                    yield return new Diagnostic(
+                        Id,
+                        Severity.Error,
+                        migration.Id,
+                        $"Drops column \"{drop.Name}\" from \"{drop.Table}\". During a rolling deploy, old app instances still read/write this column.",
+                        "Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.",
+                        RuleDocs.Link(Id));
+                    break;
+
+                case DropTableOperation dropTable:
+                    yield return new Diagnostic(
+                        Id,
+                        Severity.Error,
+                        migration.Id,
+                        $"Drops table \"{dropTable.Name}\". During a rolling deploy, old app instances still reference this table.",
+                        "Expand → migrate → contract: stop using the table and deploy first, then drop it in a later migration.",
+                        RuleDocs.Link(Id));
+                    break;
+            }
+        }
+    }
+}

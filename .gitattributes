@@ -1,0 +1,17 @@
+# Normalize line endings: LF in the repo, checked out native.
+* text=auto eol=lf
+
+# Explicitly text
+*.cs      text eol=lf
+*.csproj  text eol=lf
+*.props   text eol=lf
+*.targets text eol=lf
+*.json    text eol=lf
+*.md      text eol=lf
+*.yml     text eol=lf
+*.sln     text eol=crlf
+
+# Binary
+*.png binary
+*.dll binary
+*.snk binary

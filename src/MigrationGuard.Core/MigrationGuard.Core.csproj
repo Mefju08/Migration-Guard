@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <PackageId>MigrationGuard.Core</PackageId>
+    <Description>Provider-aware analysis engine for EF Core migrations: rule engine, diagnostics, provider profiles, config and baseline.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="8.0.10" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MigrationGuard.Annotations\MigrationGuard.Annotations.csproj" />
+  </ItemGroup>
+
+</Project>

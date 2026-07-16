@@ -1,0 +1,66 @@
+namespace MigrationGuard.Core;
+
+/// <summary>
+/// The analysis engine. Runs each rule over each migration, drops diagnostics suppressed by
+/// <c>[SafeToRun]</c>, skips baseline migrations, and applies per-rule severity overrides. Pure and
+/// synchronous — there is no I/O in analysis (SPEC §8).
+/// </summary>
+public sealed class MigrationAnalyzer
+{
+    private readonly IReadOnlyList<IMigrationRule> _rules;
+
+    public MigrationAnalyzer(IEnumerable<IMigrationRule> rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        _rules = rules.ToArray();
+    }
+
+    /// <summary>Analyzer wired with every built-in rule.</summary>
+    public static MigrationAnalyzer CreateDefault() => new(DefaultRules());
+
+    /// <summary>The built-in rule set, in id order.</summary>
+    public static IReadOnlyList<IMigrationRule> DefaultRules() =>
+    [
+        new DropColumnOrTableRule(),
+        new RenameRule(),
+        new CreateIndexRule(),
+    ];
+
+    public AnalysisResult Analyze(
+        IReadOnlyList<MigrationInfo> migrations,
+        AnalysisContext ctx,
+        AnalysisOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(migrations);
+        ArgumentNullException.ThrowIfNull(ctx);
+        options ??= new AnalysisOptions();
+
+        var diagnostics = new List<Diagnostic>();
+
+        foreach (MigrationInfo migration in migrations)
+        {
+            if (options.Baseline.Contains(migration.Id))
+                continue;
+
+            foreach (IMigrationRule rule in _rules)
+            {
+                foreach (Diagnostic diagnostic in rule.Analyze(migration, ctx))
+                {
+                    if (migration.IsSuppressed(diagnostic.RuleId))
+                        continue;
+
+                    diagnostics.Add(ApplySeverityOverride(diagnostic, options.SeverityOverrides));
+                }
+            }
+        }
+
+        return new AnalysisResult(diagnostics);
+    }
+
+    private static Diagnostic ApplySeverityOverride(
+        Diagnostic diagnostic,
+        IReadOnlyDictionary<string, Severity> overrides) =>
+        overrides.TryGetValue(diagnostic.RuleId, out Severity severity) && severity != diagnostic.Severity
+            ? diagnostic with { Severity = severity }
+            : diagnostic;
+}
