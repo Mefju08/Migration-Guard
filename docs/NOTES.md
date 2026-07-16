@@ -25,7 +25,12 @@ Chronological decision log kept during implementation (per SPEC §8). Newest ent
 
 ## Phase 2 — Testing package + fixtures
 
-_(pending)_
+- **Entry-point decision resolved** (the Phase 1 flag): verified CS0434 empirically; maintainer chose `MigrationCheck.Assert<T>()` (namespace `MigrationGuard.Testing`), mirroring the `dotnet migration-check` CLI. Branded `MigrationGuard.*` namespaces kept. See ADR-003.
+- **`MigrationGuard.Testing`**: `MigrationCheck.Assert<TContext>()` (throws `MigrationGuardException` with the formatted report iff any Error-severity diagnostic) + `MigrationCheck.Analyze<TContext>()` (non-throwing, returns `AnalysisResult`). Throw gate = `HasErrors` (mirrors CLI exit code 1); warnings/info are advisory in the assertion path. `MigrationLoader` (Core) reflects `Migration` types → `MigrationInfo` via the semantic model, filtered by `[DbContext]`, no database.
+- **Core additions**: `MigrationGuardOptions` (fluent builder), `DiagnosticFormatter` (compiler-style report), `BaselineLoader` (JSON id list).
+- **`MigrationGuard.Fixtures`**: real `dotnet ef` (EF 8) migrations — `InitialCreate` (FK index → MC0003, baselined), `AddCustomerPhone` (clean), `CreateCustomerEmailIndex` (MC0003), `DropCustomerBio` (MC0001), `RenameOrderNotes` (MC0002 — EF 8 generated a true `RenameColumn`, no hand-edit), `CreateOrderTotalIndexSafe` (MC0003 + `[SafeToRun]` → suppressed).
+- **End-to-end (`MigrationGuard.Testing.Tests`, 6 tests)**: with baseline, exactly MC0001/MC0002/MC0003 on the three expected migrations; `[SafeToRun]` suppression, baseline skip, unknown-provider silence of MC0003, severity-downgrade → no throw, and the thrown message is the formatted report. DoD §1 satisfied. Total suite: 32 tests green.
+- **Baseline file**: `migrationguard.baseline.json` copied to test output; `MigrationCheck` resolves a relative baseline path against cwd then the context assembly directory. The baselined id (`20260716160115_InitialCreate`) is hard-coded to the committed fixtures; regenerating fixtures would require updating it.
 
 ## Phase 3 — Remaining rules + docs
 
