@@ -26,6 +26,12 @@ public sealed class MigrationGuardOptions
         return this;
     }
 
+    /// <summary>
+    /// Turn a rule off completely, e.g. <c>o.Disable("MC0017")</c> — shorthand for
+    /// <c>Severity(ruleId, Severity.None)</c>. The rule is not run and reports nothing.
+    /// </summary>
+    public MigrationGuardOptions Disable(string ruleId) => Severity(ruleId, Core.Severity.None);
+
     public MigrationGuardConfiguration Build() => new()
     {
         Provider = Provider ?? DbProvider.Unknown(),

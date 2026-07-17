@@ -145,6 +145,33 @@ public class MigrationCheckEndToEndTests
     }
 
     [Fact]
+    public void Assert_DisabledRule_IsNotReportedWhileOthersStillFire()
+    {
+        AnalysisResult result = MigrationCheck.Analyze<FixturesContext>(o =>
+        {
+            o.Provider = DbProvider.PostgreSql(16);
+            o.Disable(RuleIds.MC0003);
+        });
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.RuleId == RuleIds.MC0003);
+        Assert.Contains(result.Diagnostics, d => d.RuleId == RuleIds.MC0001);
+    }
+
+    [Fact]
+    public void Assert_AllErrorRulesDisabled_DoesNotThrow()
+    {
+        Exception? thrown = Record.Exception(() =>
+            MigrationCheck.Assert<FixturesContext>(o =>
+            {
+                o.Provider = DbProvider.PostgreSql(16);
+                foreach (IMigrationRule rule in MigrationAnalyzer.DefaultRules())
+                    o.Disable(rule.Id);
+            }));
+
+        Assert.Null(thrown);
+    }
+
+    [Fact]
     public void Report_ThrownMessage_IsTheFormattedReport()
     {
         MigrationGuardException ex = Assert.Throws<MigrationGuardException>(() =>

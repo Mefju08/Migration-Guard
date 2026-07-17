@@ -31,6 +31,7 @@ public class MigrationSafetyTests
             o.LargeTables = ["users", "events"];        // stricter rules apply
             o.Baseline    = "migrationguard.baseline.json";
             o.Severity("MC0009", Severity.Warning);      // tune per rule
+            o.Disable("MC0017");                         // or turn one off entirely
         });
 }
 ```
@@ -107,7 +108,8 @@ exclusion constraints and enum renames have no EF operation — they surface as 
 3 are MySQL/MariaDB-only), **all 18 applicable checks are covered**.
 
 Feature parity: `safety_assured` → `[SafeToRun]` · `start_after` → baseline · `target_version` →
-`providerVersion` · custom checks → `IMigrationRule`.
+`providerVersion` · custom checks → `IMigrationRule` · disabling a check → `o.Disable("MC0017")` /
+`"severity": { "MC0017": "none" }`.
 
 Deliberately **out of scope**: strong_migrations' "safe by default" auto-rewriting, and its lock/statement
 timeout and retry settings — those belong to a migration *runner*. MigrationGuard is an analyzer: MC0008
@@ -122,10 +124,13 @@ advises on `lock_timeout`, it does not execute anything.
   "provider": "postgresql",
   "providerVersion": 16,
   "largeTables": ["users", "events"],
-  "severity": { "MC0009": "warning" },
+  "severity": { "MC0009": "warning", "MC0017": "none" },
   "baseline": "migrationguard.baseline.json"
 }
 ```
+
+**Severities**: `error` (fails the build) · `warning` · `info` · `none` — `none` disables the rule
+completely, the same convention `.editorconfig` uses. In code that is `o.Disable("MC0017")`.
 
 **Baseline** — a JSON array of migration ids that predate adoption; they are skipped entirely:
 

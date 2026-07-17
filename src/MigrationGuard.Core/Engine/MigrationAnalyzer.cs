@@ -58,18 +58,29 @@ public sealed class MigrationAnalyzer
 
             foreach (IMigrationRule rule in _rules)
             {
+                if (IsDisabled(rule.Id, options.SeverityOverrides))
+                    continue;
+
                 foreach (Diagnostic diagnostic in rule.Analyze(migration, ctx))
                 {
                     if (migration.IsSuppressed(diagnostic.RuleId))
                         continue;
 
-                    diagnostics.Add(ApplySeverityOverride(diagnostic, options.SeverityOverrides));
+                    Diagnostic effective = ApplySeverityOverride(diagnostic, options.SeverityOverrides);
+                    if (effective.Severity == Severity.None)
+                        continue;
+
+                    diagnostics.Add(effective);
                 }
             }
         }
 
         return new AnalysisResult(diagnostics);
     }
+
+    /// <summary>A rule overridden to <see cref="Severity.None"/> is skipped without being run.</summary>
+    private static bool IsDisabled(string ruleId, IReadOnlyDictionary<string, Severity> overrides) =>
+        overrides.TryGetValue(ruleId, out Severity severity) && severity == Severity.None;
 
     private static Diagnostic ApplySeverityOverride(
         Diagnostic diagnostic,

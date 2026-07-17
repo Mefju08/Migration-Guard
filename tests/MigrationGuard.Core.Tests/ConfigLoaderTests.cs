@@ -63,9 +63,26 @@ public class ConfigLoaderTests
     }
 
     [Fact]
+    public void Parse_SeverityNone_DisablesTheRule()
+    {
+        MigrationGuardConfiguration config = ConfigLoader.Parse("""{ "severity": { "MC0017": "none" } }""");
+
+        Assert.Equal(Severity.None, config.SeverityOverrides["MC0017"]);
+    }
+
+    [Fact]
     public void Parse_InvalidSeverity_ThrowsFormatException()
     {
         const string json = """{ "provider": "postgresql", "severity": { "MC0003": "banana" } }""";
+
+        Assert.Throws<FormatException>(() => ConfigLoader.Parse(json));
+    }
+
+    [Fact]
+    public void Parse_NumericSeverity_ThrowsFormatException()
+    {
+        // Enum.TryParse happily accepts "99"; only Enum.IsDefined rejects it.
+        const string json = """{ "provider": "postgresql", "severity": { "MC0003": "99" } }""";
 
         Assert.Throws<FormatException>(() => ConfigLoader.Parse(json));
     }

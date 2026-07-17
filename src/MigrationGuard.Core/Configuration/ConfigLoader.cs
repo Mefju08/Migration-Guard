@@ -67,8 +67,8 @@ public static class ConfigLoader
 
         foreach ((string ruleId, string value) in severity)
         {
-            if (!Enum.TryParse(value, ignoreCase: true, out Severity parsed))
-                throw new FormatException($"Invalid severity \"{value}\" for rule \"{ruleId}\" in migrationguard.json. Expected Error, Warning or Info.");
+            if (!Enum.TryParse(value, ignoreCase: true, out Severity parsed) || !Enum.IsDefined(parsed))
+                throw new FormatException($"Invalid severity \"{value}\" for rule \"{ruleId}\" in migrationguard.json. Expected Error, Warning, Info or None (None disables the rule).");
 
             overrides[ruleId] = parsed;
         }

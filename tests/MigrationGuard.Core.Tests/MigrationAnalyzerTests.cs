@@ -83,6 +83,39 @@ public class MigrationAnalyzerTests
     }
 
     [Fact]
+    public void Analyze_RuleDisabledWithSeverityNone_ReportsNothingForThatRule()
+    {
+        MigrationInfo migration = Build.Migration(
+            "001_All",
+            [Build.CreateIndex("Users", "IX_Users_Name", "Name"), Build.DropColumn("Users", "Email")]);
+        var options = new AnalysisOptions
+        {
+            SeverityOverrides = new Dictionary<string, Severity> { [RuleIds.MC0003] = Severity.None },
+        };
+
+        AnalysisResult result = _analyzer.Analyze([migration], _pg, options);
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.RuleId == RuleIds.MC0003);
+        Assert.Contains(result.Diagnostics, d => d.RuleId == RuleIds.MC0001);
+    }
+
+    [Fact]
+    public void Analyze_EveryRuleDisabled_ProducesNoDiagnostics()
+    {
+        MigrationInfo migration = Build.Migration("001_Index", [Build.CreateIndex("Users", "IX_Users_Name", "Name")]);
+        var options = new AnalysisOptions
+        {
+            SeverityOverrides = MigrationAnalyzer.DefaultRules()
+                .ToDictionary(r => r.Id, _ => Severity.None, StringComparer.OrdinalIgnoreCase),
+        };
+
+        AnalysisResult result = _analyzer.Analyze([migration], _pg, options);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.False(result.HasErrors);
+    }
+
+    [Fact]
     public void Analyze_CleanMigration_ProducesNoDiagnostics()
     {
         MigrationInfo migration = Build.Migration("001_AddAge", [Build.AddColumn("Users", "Age")]);

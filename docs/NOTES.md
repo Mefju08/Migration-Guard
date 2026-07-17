@@ -132,12 +132,21 @@ confirmed on PostgreSQL's official *JSON Types* page, and arguing from the docs'
 verification — so MC0016 asserts only the documented *recommendation*, sits at Warning, and carries a
 `⚠️ TODO: verify` for the stronger claim. Same posture for SQL Server: MC0012–MC0016 stay silent there.
 
+**Disabling a rule** (the last feature delta) is now closed: `Severity.None` was added to the enum
+(`None = 0`, Info/Warning/Error renumbered — nothing persists severities as ints, and no code compares
+them by order, so the renumber is safe). A rule overridden to `None` is **skipped without being run**,
+and any diagnostic that resolves to `None` is dropped defensively. Surfaces:
+`o.Disable("MC0017")` (sugar over `Severity(id, Severity.None)`) and `"severity": { "MC0017": "none" }`
+— deliberately reusing the existing `severity` key rather than inventing a `disabled` array, since
+`severity = none` is the same convention `.editorconfig` uses for diagnostics. `ConfigLoader` also
+gained an `Enum.IsDefined` guard: `Enum.TryParse` accepts `"99"` and would otherwise yield an
+undefined severity.
+
 Remaining conscious deltas: EF has no operation for exclusion constraints / enum renames / schema
-renames (MC0010 surfaces them as unanalyzable raw SQL); MySQL is unsupported; and severity can be
-downgraded but not fully disabled (strong_migrations can disable a check outright).
+renames (MC0010 surfaces them as unanalyzable raw SQL), and MySQL is unsupported.
 
 Totals after this extension: **17 rules**, **18 PostgreSQL + 7 SQL Server fixture migrations**,
-**136 tests** (87 Core · 42 Testing · 7 Tool).
+**145 tests** (94 Core · 44 Testing · 7 Tool).
 
 ## Definition of Done — status
 
