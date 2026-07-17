@@ -51,12 +51,12 @@ MigrationGuard found 5 issues in 4 of 19 migrations:
 20260716160205_CreateCustomerEmailIndex
   MC0003 error: Creates index "IX_Customers_Email" on "Customers". On PostgreSQL a plain index build holds table locks for the duration of the build.
       safe: Build the index without holding a write lock: migrationBuilder.Sql("CREATE INDEX CONCURRENTLY ...", suppressTransaction: true). CONCURRENTLY cannot run inside a transaction.
-      docs: https://github.com/Mefju08/Migration-Analyzer/blob/v0.1.2/docs/rules/MC0003.md
+      docs: https://github.com/Mefju08/Migration-Analyzer/blob/v0.2.0/docs/rules/MC0003.md
 
 20260716160227_DropCustomerBio
   MC0001 error: Drops column "Bio" from "Customers". During a rolling deploy, old app instances still read/write this column.
       safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
-      docs: https://github.com/Mefju08/Migration-Analyzer/blob/v0.1.2/docs/rules/MC0001.md
+      docs: https://github.com/Mefju08/Migration-Analyzer/blob/v0.2.0/docs/rules/MC0001.md
 
 …
 
@@ -204,7 +204,7 @@ MigrationGuard found 3 issues in 2 of 19 migrations:
 20260716160227_DropCustomerBio
   MC0001 error: Drops column "Bio" from "Customers". …
       safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
-      docs: https://github.com/Mefju08/Migration-Analyzer/blob/v0.1.2/docs/rules/MC0001.md
+      docs: https://github.com/Mefju08/Migration-Analyzer/blob/v0.2.0/docs/rules/MC0001.md
 
 20260717063332_AddOrderSummaryWithBackfill
   MC0007 warning: Mixes a data change (UPDATE/DELETE) with schema changes …
