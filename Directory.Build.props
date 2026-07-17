@@ -12,11 +12,16 @@
 
   <!-- Package metadata (only consumed by packable projects; harmless elsewhere). -->
   <PropertyGroup>
+    <!-- Pre-1.0 on purpose: the public API (notably the Severity enum) is still free to move.
+         Release builds override this from the git tag — see .github/workflows/release.yml. -->
+    <Version>0.1.0</Version>
     <Product>MigrationGuard</Product>
     <Authors>Mateusz Górny</Authors>
     <Company>Mateusz Górny</Company>
+    <Copyright>Copyright (c) 2026 Mateusz Górny</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageTags>efcore;migrations;safety;zero-downtime;ci</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>efcore;entity-framework-core;migrations;safety;zero-downtime;postgresql;sqlserver;ci;strong-migrations</PackageTags>
     <Description>Analyzes EF Core migrations and fails the build on operations that are dangerous on a production database.</Description>
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/Mefju08/Migration-Analyzer</RepositoryUrl>

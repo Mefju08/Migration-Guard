@@ -1,0 +1,60 @@
+name: Release
+
+# Publishing is driven by a tag, so the released version is whatever you tagged —
+# never whatever happened to be in Directory.Build.props:
+#   git tag v0.1.0 && git push origin v0.1.0
+on:
+  push:
+    tags: [ 'v*' ]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history for SourceLink
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Derive version from tag
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore
+        run: dotnet restore MigrationGuard.sln
+
+      - name: Build
+        run: dotnet build MigrationGuard.sln -c Release --no-restore -p:Version=${{ steps.version.outputs.version }}
+
+      # Never publish something that is not green.
+      - name: Test
+        run: dotnet test MigrationGuard.sln -c Release --no-build
+
+      - name: Pack
+        run: dotnet pack MigrationGuard.sln -c Release --no-build -o artifacts -p:Version=${{ steps.version.outputs.version }}
+
+      - name: Publish to NuGet
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          if [ -z "$NUGET_API_KEY" ]; then
+            echo "::error::NUGET_API_KEY secret is not set — add it in Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          # Matching .snupkg symbol packages next to each .nupkg are pushed automatically.
+          dotnet nuget push "artifacts/*.nupkg" \
+            --api-key "$NUGET_API_KEY" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-packages-${{ steps.version.outputs.version }}
+          path: artifacts/*

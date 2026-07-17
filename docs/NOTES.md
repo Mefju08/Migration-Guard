@@ -214,6 +214,34 @@ built-in set, so custom rules mean composing `MigrationLoader` + `MigrationAnaly
 
 Totals: **168 tests** (112 Core · 48 Testing · 8 Tool).
 
+## Publishing setup (pre-release)
+
+Prepared the repo for the first nuget.org push. All four ids (`MigrationGuard.Core/.Testing/.Tool/
+.Annotations`) verified free.
+
+- **`LICENSE` added** (MIT, Mateusz Górny, 2026). `PackageLicenseExpression=MIT` was already declared —
+  the package asserted a license the repo did not contain.
+- **Version pinned to `0.1.0`, deliberately pre-1.0.** Publishing is a one-way door: nuget.org never
+  lets a version be deleted (only unlisted) and the same number can never be re-uploaded. The public API
+  just moved twice (the `MigrationCheck` naming, the `Severity` renumber caught in review), so 1.0.0
+  would freeze it — including the enum values — before anyone has used it.
+- **`PackageReadmeFile`** + `Directory.Build.targets` packing `README.md` into every package (in
+  `.targets`, not `.props`, so `IsPackable` from the test projects is already known). Without it the
+  nuget.org pages would render empty.
+- **README links made absolute** — nuget.org does not resolve relative links, so every `docs/rules/*.md`
+  link would have 404'd on the package pages. Absolute URLs behave identically on GitHub.
+- **`.github/workflows/release.yml`** — tag-driven (`v*`); version comes from the tag via
+  `-p:Version=`, not from the props, so a release is always what was tagged. Tests run before the push;
+  the key comes from the `NUGET_API_KEY` secret and the workflow fails loudly if it is missing.
+
+Verified on the real artifacts: version `0.1.0`, `<license type="expression">MIT</license>`,
+`<readme>README.md</readme>` present in all four, per-package descriptions, `repository` carrying the
+SourceLink commit SHA, and `MigrationGuard.Testing` correctly depending on `MigrationGuard.Core 0.1.0`.
+
+Left to the human (credentials + outward-facing, by policy): create the nuget.org account and an API key
+scoped to `MigrationGuard.*`, add it as the `NUGET_API_KEY` secret, then `git tag v0.1.0 && git push
+origin v0.1.0`. Worth doing once published: reserve the `MigrationGuard.*` id prefix on nuget.org.
+
 ## Definition of Done — status
 
 1. ✅ `MigrationCheck.Assert<FixturesContext>()` fails with exactly the expected diagnostics; passes after `[SafeToRun]`/baseline/severity (Testing.Tests).

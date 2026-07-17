@@ -1,0 +1,12 @@
+<Project>
+
+  <!--
+    Ship the README inside every package so nuget.org has something to render.
+    This lives in .targets rather than .props because it is imported *after* each project file,
+    so IsPackable (set by the test/fixture projects) is already known here.
+  -->
+  <ItemGroup Condition="'$(IsPackable)' != 'false'">
+    <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
+</Project>
