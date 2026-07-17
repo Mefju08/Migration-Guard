@@ -173,6 +173,9 @@ versions. That is an empirical property, not a guarantee — see residual risk b
 - **Host newer than target (tool bundles a recent EF Core, user on older).** Expected to work by EF Core's
   backward compatibility and by the same version-agnostic redirect; not separately spiked. This is the
   safer direction and the recommended posture (bundle a recent EF Core, redirect versions).
+  *Partly answered since — see Field validation below: an EF-8-compiled engine ran against a host on
+  EF 10 with no API breakage, which is the same stability this bullet assumes (though via NuGet
+  unification, not the ALC redirect).*
 - **Strong-named identity.** EF Core assemblies are strong-named; redirect-by-simple-name deliberately
   ignores the public-key-token/version. Acceptable here because the host controls which copy wins.
 - **A future, more robust option** (not needed for v1, noted for Phase 4): instead of unifying EF Core to
@@ -180,6 +183,29 @@ versions. That is an empirical property, not a guarantee — see residual risk b
   load `MigrationGuard.Core` into that same context, so the engine binds to the target's exact EF Core
   version and no cross-version redirect is ever required. More moving parts; revisit only if the redirect
   approach produces `MissingMethodException` reports in the field.
+
+## Field validation (2026-07-17, real project)
+
+`MigrationGuard.Testing` 0.1.0 was consumed by a production service (`pr.sites.cms`: **net10.0**,
+**EF Core 10.0.8**, Npgsql, Wolverine, xunit v3, Central Package Management) — i.e. the host's EF Core is
+**two majors newer** than the 8.0.10 this library compiles against.
+
+Result: restore, compile **and runtime** all succeeded. NuGet unified EF Core to the host's 10.0.8, our
+EF-8-compiled `MigrationGuard.Core` bound to it, and all 5 of that project's real migrations were read
+(`0 not analyzed`) in ~0.5 s with no database. It correctly reported two blocking index builds and, after
+a `[SafeToRun]`, went green.
+
+What this does and does not establish:
+
+- ✅ The EF Core surface this project depends on (`Migration`, `ActiveProvider`, `UpOperations`,
+  the `MigrationOperation` subtypes, `[DbContext]`/`[Migration]`) is **unchanged across EF Core 8 → 10**.
+  That is the assumption the whole "semantic model" approach (ADR-001) rests on, now observed rather
+  than argued — and it is the same stability the ALC redirect below depends on.
+- ✅ A net8.0 package targeting EF 8 is consumable from a net10.0 / EF 10 app **through plain NuGet
+  unification** — the Testing package needs none of the ALC machinery, which is why it is the guaranteed
+  path (SPEC §1).
+- ❌ It does **not** exercise the Tool's isolated `AssemblyLoadContext` against EF 10; that path still
+  rests on the version-agnostic redirect spiked here with EF 8/9.
 
 ## Decision
 

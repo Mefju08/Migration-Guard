@@ -269,6 +269,32 @@ Caveats recorded from the docs, not assumed:
 Worth doing once published: reserve the `MigrationGuard.*` id prefix on nuget.org so nobody can squat
 `MigrationGuard.Anything`.
 
+## First real-world use (2026-07-17)
+
+Dogfooded `MigrationGuard.Testing` 0.1.0 in a production service, `pr.sites.cms` — net10.0, EF Core
+10.0.8, Npgsql, Wolverine, xunit v3, Central Package Management. Consumed from a local folder feed
+because 0.1.0 is not on nuget.org yet.
+
+**It worked and it found real issues on the first run**: two blocking unique-index builds
+(`IX_Sites_Host`, `IX_Sites_Name`) in a migration that shipped in December 2025. All 5 of the project's
+migrations were analyzed (`0 not analyzed`) in ~0.5 s with no database and no container.
+
+Resolution followed the README's own decision guide: `Sites` holds ~20 rows, so the finding is formally
+correct but practically harmless — the honest answer is `[SafeToRun("MC0003", "Sites ma ~20 wierszy …")]`
+on that migration, **not** a baseline (which would have hidden every other rule on it too) and **not** a
+severity override (which would have disabled MC0003 for future, genuinely dangerous migrations). Test
+went green.
+
+**What this validated for us** (recorded in ADR-002 § Field validation):
+- The EF Core API surface the whole approach rests on is unchanged across **EF 8 → 10**, observed at
+  runtime rather than argued.
+- A net8.0/EF8 package is consumable from net10.0/EF10 via plain NuGet unification — the Testing path
+  needs none of the ALC machinery.
+- The package split earned its keep: `Annotations` (netstandard2.0, zero deps) is what the *production*
+  Infrastructure project references for `[SafeToRun]`, while `Testing` stays in the test project.
+- Nothing about xunit v3 or CPM needed special handling — the Testing package depends on no test
+  framework, by design.
+
 ## Definition of Done — status
 
 1. ✅ `MigrationCheck.Assert<FixturesContext>()` fails with exactly the expected diagnostics; passes after `[SafeToRun]`/baseline/severity (Testing.Tests).
