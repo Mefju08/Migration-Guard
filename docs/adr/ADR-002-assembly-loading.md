@@ -206,6 +206,24 @@ What this does and does not establish:
   path (SPEC §1).
 - ❌ It does **not** exercise the Tool's isolated `AssemblyLoadContext` against EF 10; that path still
   rests on the version-agnostic redirect spiked here with EF 8/9.
+  *Closed since — see the next section.*
+
+## ALC vs EF Core 10 (2026-07-17, committed fixture)
+
+A dedicated fixture (`tests/MigrationGuard.FixturesEf10`: net10.0, EF Core 10.0.0, Npgsql 10.0.0) now
+exercises the Tool's isolated ALC against a target **two majors newer** than the bundled EF 8.0.10.
+Two findings, both pinned by `Ef10TargetTests` (which runs on both of the Tool's TFMs):
+
+1. **The gate comes before EF**: a net8 process cannot load a net10-targeted assembly at all
+   (`FileNotFoundException: System.Runtime, Version=10.0.0.0`) — the redirect never runs. The failure
+   is safe (per-migration read fails → exit 2, never "clean"), but it means the *runtime major*, not
+   the EF version, is the first compatibility boundary. **Consequence: `MigrationGuard.Tool`
+   multi-targets `net8.0;net10.0`** (like `dotnet-ef`), so the tool host picks a runtime that can load
+   the user's assembly.
+2. **On a net10 host the redirect works EF 10 → EF 8**: Npgsql 10 resolves in the isolated context, the
+   EF trio redirects to the host's 8.0.10, and both fixture migrations analyze (`0 not analyzed`,
+   MC0001 + MC0003 reported, exit 1). The `MigrationOperation` surface is unchanged across
+   8 → 9 → 10, now verified at every hop the tool supports.
 
 ## Decision
 

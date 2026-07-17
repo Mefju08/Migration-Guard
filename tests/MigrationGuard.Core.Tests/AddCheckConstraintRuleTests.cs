@@ -28,12 +28,17 @@ public class AddCheckConstraintRuleTests
     }
 
     [Fact]
-    public void Analyze_OnSqlServer_IsSilent()
+    public void Analyze_OnSqlServer_ReportsErrorWithNocheckAdvice()
     {
-        // The NOT VALID / VALIDATE safe path is PostgreSQL-specific and not modeled for SQL Server.
+        // Verified: WITH CHECK (the default for new constraints) validates existing data while ALTER
+        // TABLE holds a Sch-M lock; WITH NOCHECK is the documented escape (constraint stays untrusted).
         MigrationInfo migration = Build.Migration("003_Check", [Build.AddCheckConstraint("Orders", "CK_Orders_Qty")]);
 
-        Assert.Empty(_rule.Analyze(migration, Build.SqlServer()));
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.SqlServer()));
+
+        Assert.Equal(Severity.Error, diagnostic.Severity);
+        Assert.Contains("Sch-M", diagnostic.Message);
+        Assert.Contains("WITH NOCHECK", diagnostic.SafeAlternative);
     }
 
     [Fact]

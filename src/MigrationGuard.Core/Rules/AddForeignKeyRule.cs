@@ -7,7 +7,7 @@ namespace MigrationGuard.Core;
 /// blocks writes (SHARE ROW EXCLUSIVE on PostgreSQL). Provider-aware. Default severity: Warning.
 /// Foreign keys declared inside a CreateTable are ignored (a brand-new table has no rows to validate).
 /// </summary>
-public sealed class AddForeignKeyRule : IMigrationRule
+internal sealed class AddForeignKeyRule : IMigrationRule
 {
     public string Id => RuleIds.MC0006;
 

@@ -9,7 +9,7 @@ namespace MigrationGuard.Core;
 /// Warning — this encodes only the documented recommendation, not an unverified claim about query
 /// behavior (see docs/rules/MC0016.md).
 /// </summary>
-public sealed class JsonColumnRule : IMigrationRule
+internal sealed class JsonColumnRule : IMigrationRule
 {
     public string Id => RuleIds.MC0016;
 

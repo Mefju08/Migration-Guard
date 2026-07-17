@@ -6,7 +6,7 @@ namespace MigrationGuard.Core;
 /// MC0002 — renaming a column or table. From the perspective of the running old version a rename is
 /// a drop + add: it immediately breaks the old code. Provider-agnostic. Default severity: Error.
 /// </summary>
-public sealed class RenameRule : IMigrationRule
+internal sealed class RenameRule : IMigrationRule
 {
     public string Id => RuleIds.MC0002;
 

@@ -41,6 +41,45 @@ public class AlterColumnTypeRuleTests
         Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
     }
 
+    [Theory]
+    // Documented no-rewrite widenings (PostgreSQL 9.2 release notes): varchar/varbit length, numeric
+    // precision (same scale) or unconstraining, and the analogous interval/timestamp cases.
+    [InlineData("character varying(50)", "varchar(100)")]
+    [InlineData("varchar(50)", "character varying")]
+    [InlineData("bit varying(8)", "bit varying(16)")]
+    [InlineData("numeric(10,2)", "numeric(14,2)")]
+    [InlineData("numeric(10,2)", "numeric")]
+    [InlineData("timestamp(3) with time zone", "timestamp(6) with time zone")]
+    [InlineData("timestamptz(3)", "timestamp with time zone")]
+    [InlineData("interval(2)", "interval")]
+    [InlineData("text", "character varying")]
+    public void Analyze_DocumentedNoRewriteWidening_IsSilent(string oldType, string newType)
+    {
+        MigrationInfo migration = Build.Migration(
+            "006_Widen",
+            [Build.AlterColumnType("Users", "Col", typeof(string), typeof(string), oldType, newType)]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
+    }
+
+    [Theory]
+    // Narrowing, scale changes and cross-type changes are NOT covered by the citation -> rewrite.
+    [InlineData("character varying(100)", "character varying(50)")]   // narrowing
+    [InlineData("character varying", "character varying(50)")]        // adding a limit
+    [InlineData("numeric(10,2)", "numeric(14,4)")]                    // scale change
+    [InlineData("numeric(10,2)", "numeric(8,2)")]                     // precision decrease
+    [InlineData("timestamp(6) with time zone", "timestamp(3) with time zone")]
+    [InlineData("timestamp with time zone", "timestamp without time zone")]
+    [InlineData("integer", "bigint")]
+    public void Analyze_ChangeOutsideTheCitation_ReportsError(string oldType, string newType)
+    {
+        MigrationInfo migration = Build.Migration(
+            "007_Change",
+            [Build.AlterColumnType("Users", "Col", typeof(string), typeof(string), oldType, newType)]);
+
+        Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+    }
+
     [Fact]
     public void Analyze_OnUnknownProvider_IsSilent()
     {

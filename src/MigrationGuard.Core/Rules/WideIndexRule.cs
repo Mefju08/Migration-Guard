@@ -8,7 +8,7 @@ namespace MigrationGuard.Core;
 /// throughput and storage while rarely being used beyond their leading columns. Unique indexes are
 /// exempt — their width is dictated by the constraint. Provider-agnostic. Severity: Info.
 /// </summary>
-public sealed class WideIndexRule : IMigrationRule
+internal sealed class WideIndexRule : IMigrationRule
 {
     /// <summary>Column count above which a non-unique index is reported.</summary>
     public const int MaxRecommendedColumns = 3;

@@ -31,7 +31,10 @@ public sealed class PostgreSqlProfile : ProviderProfile
 
     // MC0004 — SET NOT NULL scans the whole table (under ACCESS EXCLUSIVE) unless a valid CHECK
     // constraint already proves no NULL exists. https://www.postgresql.org/docs/current/sql-altertable.html
-    public override bool SetNotNullScansTable => true;
+    public override bool AnalyzesSetNotNull => true;
+
+    public override string? SetNotNullRisk =>
+        "On PostgreSQL this scans the whole table under an ACCESS EXCLUSIVE lock.";
 
     public override string? SetNotNullSafeAlternative =>
         "ADD CONSTRAINT ... CHECK (col IS NOT NULL) NOT VALID, then VALIDATE CONSTRAINT (weaker lock), " +
@@ -44,26 +47,63 @@ public sealed class PostgreSqlProfile : ProviderProfile
         "Add a new column of the target type, backfill in batches, switch reads/writes, then drop the old " +
         "column across separate releases — a type change rewrites the table under ACCESS EXCLUSIVE.";
 
-    // Verified no-rewrite (binary-coercible) cases per the docs: varchar -> text, and widening/removing a
-    // varchar length limit. Everything else (e.g. int -> bigint) is treated as a rewrite.
+    // Verified no-rewrite cases only. Two sources:
+    // - ALTER TABLE docs (binary-coercible): text <-> varchar.
+    // - PostgreSQL 9.2 release notes: "Increasing the length limit for a varchar or varbit column, or
+    //   removing the limit altogether, no longer requires a table rewrite. Similarly, increasing the
+    //   allowable precision of a numeric column, or changing a column from constrained numeric to
+    //   unconstrained numeric ... Table rewrites are also avoided in similar cases involving the
+    //   interval, timestamp, and timestamptz types."
+    // Everything else (e.g. int -> bigint) is treated as a rewrite.
     public override bool ColumnTypeChangeRequiresRewrite(string? oldColumnType, string? newColumnType)
     {
-        if (oldColumnType is null || newColumnType is null)
-            return true;
-
-        PgTextType? oldType = PgTextType.TryParse(oldColumnType);
-        PgTextType? newType = PgTextType.TryParse(newColumnType);
+        PgColumnType? oldType = PgColumnType.TryParse(oldColumnType);
+        PgColumnType? newType = PgColumnType.TryParse(newColumnType);
         if (oldType is null || newType is null)
             return true;
 
-        if (oldType.IsVarchar && newType.IsText)
+        // text <-> varchar are binary-coercible; a limited varchar -> text also just drops the limit.
+        if (oldType.BaseName == "character varying" && newType.BaseName == "text")
+            return false;
+        if (oldType.BaseName == "text" && newType.BaseName is "character varying" && newType.IsUnconstrained)
             return false;
 
-        if (oldType.IsVarchar && newType.IsVarchar &&
-            (newType.Length is null || (oldType.Length is not null && newType.Length >= oldType.Length)))
+        if (oldType.BaseName != newType.BaseName)
+            return true;
+
+        return !IsDocumentedNoRewriteWidening(oldType, newType);
+    }
+
+    private static readonly HashSet<string> WideningSafeTypes = new(StringComparer.Ordinal)
+    {
+        "character varying",
+        "bit varying",
+        "numeric",
+        "interval",
+        "timestamp without time zone",
+        "timestamp with time zone",
+    };
+
+    private static bool IsDocumentedNoRewriteWidening(PgColumnType oldType, PgColumnType newType)
+    {
+        if (!WideningSafeTypes.Contains(oldType.BaseName))
             return false;
 
-        return true;
+        if (newType.IsUnconstrained)
+            return true;   // "removing the limit altogether"
+
+        if (oldType.IsUnconstrained)
+            return false;  // adding a limit narrows the type — not covered by the citation
+
+        if (oldType.BaseName == "numeric")
+        {
+            // "increasing the allowable precision of a numeric column" — scale change is not covered.
+            int oldScale = oldType.Modifiers.Count > 1 ? oldType.Modifiers[1] : 0;
+            int newScale = newType.Modifiers.Count > 1 ? newType.Modifiers[1] : 0;
+            return newScale == oldScale && newType.Modifiers[0] >= oldType.Modifiers[0];
+        }
+
+        return newType.Modifiers[0] >= oldType.Modifiers[0];
     }
 
     // MC0006 — validating a new foreign key scans existing rows under SHARE ROW EXCLUSIVE.
@@ -90,6 +130,9 @@ public sealed class PostgreSqlProfile : ProviderProfile
     // MC0012 — ADD CONSTRAINT ... CHECK scans the table; most ADD table_constraint forms take
     // ACCESS EXCLUSIVE. NOT VALID skips the scan; VALIDATE CONSTRAINT then uses SHARE UPDATE EXCLUSIVE.
     public override bool AddCheckConstraintValidatesUnderLock => true;
+
+    public override string? AddCheckConstraintRisk =>
+        "Validating existing rows scans the table under an ACCESS EXCLUSIVE lock.";
 
     public override string? AddCheckConstraintSafeAlternative =>
         "Add the constraint with NOT VALID (the scan is skipped and it commits immediately), then run " +

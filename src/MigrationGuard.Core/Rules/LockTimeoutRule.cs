@@ -7,7 +7,7 @@ namespace MigrationGuard.Core;
 /// statement can queue behind it indefinitely. Provider-aware (needs a recommendation snippet).
 /// Default severity: Info.
 /// </summary>
-public sealed class LockTimeoutRule : IMigrationRule
+internal sealed class LockTimeoutRule : IMigrationRule
 {
     public string Id => RuleIds.MC0008;
 

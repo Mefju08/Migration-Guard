@@ -7,7 +7,7 @@ namespace MigrationGuard.Core;
 /// back would irreversibly lose the backfilled data. A plain add/drop pair is fine and is not flagged.
 /// Provider-agnostic. Default severity: Warning.
 /// </summary>
-public sealed class IrreversibleDownRule : IMigrationRule
+internal sealed class IrreversibleDownRule : IMigrationRule
 {
     public string Id => RuleIds.MC0009;
 

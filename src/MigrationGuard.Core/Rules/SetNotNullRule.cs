@@ -3,17 +3,17 @@ using Microsoft.EntityFrameworkCore.Migrations.Operations;
 namespace MigrationGuard.Core;
 
 /// <summary>
-/// MC0004 — making an existing column NOT NULL. On PostgreSQL this scans the whole table under an
-/// ACCESS EXCLUSIVE lock unless a valid CHECK already proves no NULL exists. Provider-aware (fires
-/// only where <see cref="ProviderProfile.SetNotNullScansTable"/> is set). Default severity: Error.
+/// MC0004 — making an existing column NOT NULL. The risk wording, severity and safe path are
+/// provider-supplied (PostgreSQL: full scan under ACCESS EXCLUSIVE, Error; SQL Server: Sch-M lock for
+/// the operation, Warning). Fires only where <see cref="ProviderProfile.AnalyzesSetNotNull"/> is set.
 /// </summary>
-public sealed class SetNotNullRule : IMigrationRule
+internal sealed class SetNotNullRule : IMigrationRule
 {
     public string Id => RuleIds.MC0004;
 
     public IEnumerable<Diagnostic> Analyze(MigrationInfo migration, AnalysisContext ctx)
     {
-        if (!ctx.Provider.SetNotNullScansTable)
+        if (!ctx.Provider.AnalyzesSetNotNull)
             yield break;
 
         foreach (MigrationOperation op in migration.UpOperations)
@@ -22,9 +22,9 @@ public sealed class SetNotNullRule : IMigrationRule
             {
                 yield return new Diagnostic(
                     Id,
-                    Severity.Error,
+                    ctx.Provider.SetNotNullSeverity,
                     migration.Id,
-                    $"Makes column \"{alter.Name}\" on \"{alter.Table}\" NOT NULL. On {ctx.Provider.DisplayName} this scans the whole table under an ACCESS EXCLUSIVE lock.",
+                    $"Makes column \"{alter.Name}\" on \"{alter.Table}\" NOT NULL. {ctx.Provider.SetNotNullRisk}",
                     ctx.Provider.SetNotNullSafeAlternative,
                     RuleDocs.Link(Id));
             }

@@ -20,6 +20,17 @@ public class AddForeignKeyRuleTests
     }
 
     [Fact]
+    public void Analyze_OnSqlServer_ReportsWarningWithNocheckAdvice()
+    {
+        MigrationInfo migration = Build.Migration("003_Fk", [Build.AddForeignKey("Orders", "FK_Orders_Customers")]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.SqlServer()));
+
+        Assert.Equal(Severity.Warning, diagnostic.Severity);
+        Assert.Contains("WITH NOCHECK", diagnostic.SafeAlternative);
+    }
+
+    [Fact]
     public void Analyze_OnUnknownProvider_IsSilent()
     {
         MigrationInfo migration = Build.Migration("002_Fk", [Build.AddForeignKey("Orders", "FK_Orders_Customers")]);

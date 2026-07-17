@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- Copy NuGet dependencies next to the dll so the Tool's ALC loader can resolve the EF 10
+         provider from the target directory, mimicking a real application's output. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <!-- Deliberately EF Core 10 (two majors ahead of the EF 8 the Tool bundles): this assembly exists to
+       exercise the ADR-002 version-agnostic redirect against a target NEWER than the host. -->
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <!-- Transitive bump: the 9.0.0 pulled in by the EF 10 chain carries known high-severity
+         advisories (NU1903, promoted to error by TreatWarningsAsErrors). -->
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.10" />
+  </ItemGroup>
+
+</Project>

@@ -27,13 +27,13 @@ public class SqlServerEndToEndTests
             .ToArray();
 
     [Theory]
-    [InlineData("SqlInitialCreate")]                          // CreateTable only — clean
+    [InlineData("SqlInitialCreate")]                                          // CreateTable only — clean
     [InlineData("SqlCreateProductNameIndex", RuleIds.MC0003)]
-    [InlineData("SqlMakeProductCodeRequired")]                // MC0004 is PostgreSQL-only -> silent
-    [InlineData("SqlWidenProductAmount")]                     // MC0005 is PostgreSQL-only -> silent
-    [InlineData("SqlAddProductCategory", RuleIds.MC0003)]     // MC0006 is PostgreSQL-only -> only the index fires
-    [InlineData("SqlDropProductLegacy", RuleIds.MC0001)]      // provider-agnostic rule still fires
-    [InlineData("SqlAddProductVersion")]                      // MC0011 only when the table is declared large
+    [InlineData("SqlMakeProductCodeRequired", RuleIds.MC0004)]                // Sch-M lock — verified
+    [InlineData("SqlWidenProductAmount")]                                     // MC0005 unverified -> silent
+    [InlineData("SqlAddProductCategory", RuleIds.MC0003, RuleIds.MC0006)]     // FK validated WITH CHECK under Sch-M
+    [InlineData("SqlDropProductLegacy", RuleIds.MC0001)]                      // provider-agnostic rule still fires
+    [InlineData("SqlAddProductVersion")]                                      // MC0011 only when the table is declared large
     public void SqlServerMigration_ProducesExactlyTheExpectedRules(string migrationSuffix, params string[] expectedRules)
     {
         AnalysisResult result = AnalyzeSqlServer();
@@ -68,16 +68,28 @@ public class SqlServerEndToEndTests
     }
 
     [Fact]
-    public void SqlServer_PostgresSpecificRules_NeverFire()
+    public void SqlServer_UnverifiedRules_StaySilent()
     {
         AnalysisResult result = AnalyzeSqlServer(largeTables: true);
 
-        // These model PostgreSQL-specific mechanisms/facts (NOT VALID checks & FKs, rewrite rules,
-        // jsonb guidance). SQL Server equivalents are not verified, so the profile stays silent rather
-        // than inventing advice.
+        // These model facts not verified for SQL Server (type-change rewrite list, generated/identity
+        // column rewrites, unique-constraint locking, jsonb guidance) — the profile stays silent rather
+        // than inventing advice. MC0004/MC0006/MC0012 are no longer here: the Sch-M lock and WITH CHECK
+        // validation are documented, so they now fire (see the Theory above).
         Assert.DoesNotContain(result.Diagnostics, d => d.RuleId is
-            RuleIds.MC0004 or RuleIds.MC0005 or RuleIds.MC0006
-            or RuleIds.MC0012 or RuleIds.MC0013 or RuleIds.MC0014 or RuleIds.MC0015 or RuleIds.MC0016);
+            RuleIds.MC0005 or RuleIds.MC0013 or RuleIds.MC0014 or RuleIds.MC0015 or RuleIds.MC0016);
+    }
+
+    [Fact]
+    public void SqlServer_SetNotNull_IsWarningNotError()
+    {
+        AnalysisResult result = AnalyzeSqlServer();
+
+        Diagnostic diagnostic = Assert.Single(result.Diagnostics, d => d.RuleId == RuleIds.MC0004);
+
+        // Warning, not Error: the Sch-M lock is documented but the validation scan is not spelled out,
+        // and ONLINE = ON (2016+) exists as a mitigation. PostgreSQL keeps Error for the same operation.
+        Assert.Equal(Severity.Warning, diagnostic.Severity);
     }
 
     [Fact]

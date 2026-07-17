@@ -7,7 +7,7 @@ namespace MigrationGuard.Core;
 /// PostgreSQL) except for binary-coercible changes the provider profile recognizes as no-rewrite
 /// (e.g. widening a varchar). Provider-aware. Default severity: Error.
 /// </summary>
-public sealed class AlterColumnTypeRule : IMigrationRule
+internal sealed class AlterColumnTypeRule : IMigrationRule
 {
     public string Id => RuleIds.MC0005;
 

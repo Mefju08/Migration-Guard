@@ -9,7 +9,7 @@ namespace MigrationGuard.Core;
 /// Columns created as part of a CreateTable are ignored (a new table has nothing to rewrite).
 /// Default severity: Error.
 /// </summary>
-public sealed class AddIdentityColumnRule : IMigrationRule
+internal sealed class AddIdentityColumnRule : IMigrationRule
 {
     public string Id => RuleIds.MC0014;
 

@@ -28,12 +28,28 @@ public class SetNotNullRuleTests
     }
 
     [Fact]
-    public void Analyze_OnSqlServer_IsSilent()
+    public void Analyze_OnSqlServer_ReportsWarningWithSchMLockAndOnlineAdvice()
     {
-        // MC0004's safe path is PostgreSQL-specific; SQL Server behavior is intentionally not modeled.
+        // Verified: "ALTER TABLE acquires a schema modify (Sch-M) lock"; ONLINE = ON exists from 2016.
         MigrationInfo migration = Build.Migration("003_NotNull", [Build.SetNotNull("Users", "Email")]);
 
-        Assert.Empty(_rule.Analyze(migration, Build.SqlServer()));
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.SqlServer(2022)));
+
+        Assert.Equal(Severity.Warning, diagnostic.Severity);
+        Assert.Contains("Sch-M", diagnostic.Message);
+        Assert.Contains("ONLINE = ON", diagnostic.SafeAlternative);
+    }
+
+    [Fact]
+    public void Analyze_OnSqlServer2012_DoesNotAdviseOnlineAlterColumn()
+    {
+        // ONLINE = ON for ALTER COLUMN requires SQL Server 2016+ — advising it on 2012 is unactionable.
+        MigrationInfo migration = Build.Migration("005_NotNull", [Build.SetNotNull("Users", "Email")]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.SqlServer(2012)));
+
+        Assert.DoesNotContain("WITH (ONLINE = ON)", diagnostic.SafeAlternative);
+        Assert.Contains("2016+", diagnostic.SafeAlternative);
     }
 
     [Fact]

@@ -9,7 +9,7 @@ namespace MigrationGuard.Core;
 /// EF's model has no "concurrent" index (CONCURRENTLY cannot run in a transaction), so every
 /// <see cref="CreateIndexOperation"/> is a blocking build. Default severity: Error.
 /// </summary>
-public sealed class CreateIndexRule : IMigrationRule
+internal sealed class CreateIndexRule : IMigrationRule
 {
     public string Id => RuleIds.MC0003;
 

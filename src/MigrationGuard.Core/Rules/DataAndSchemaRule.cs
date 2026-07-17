@@ -7,7 +7,7 @@ namespace MigrationGuard.Core;
 /// transaction, so the data change holds locks for its whole duration; when it is mixed with schema
 /// changes it holds the schema locks too. Provider-agnostic. Default severity: Warning.
 /// </summary>
-public sealed class DataAndSchemaRule : IMigrationRule
+internal sealed class DataAndSchemaRule : IMigrationRule
 {
     public string Id => RuleIds.MC0007;
 

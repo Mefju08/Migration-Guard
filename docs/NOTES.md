@@ -295,6 +295,54 @@ went green.
 - Nothing about xunit v3 or CPM needed special handling — the Testing package depends on no test
   framework, by design.
 
+## Gap-closure batch (2026-07-17) — points 5 & 7 of the project analysis
+
+**SQL Server upgraded from sketch to verified** (research: `ALTER TABLE (Transact-SQL)` page). Verified
+and encoded: (a) "ALTER TABLE acquires a schema modify (Sch-M) lock" — enables MC0004 (Warning; scan
+not spelled out, ONLINE=ON exists from 2016) and, combined with (b) "WITH CHECK is assumed for new
+constraints", enables MC0006 (Warning) and MC0012 (Error) with the documented `WITH NOCHECK` escape and
+its documented cost ("the query optimizer doesn't consider constraints defined WITH NOCHECK");
+(c) the MC0011 TODO is **resolved**: 2012+/Enterprise/runtime-constant default = online, metadata-only —
+edition unknowable from config, so still Warning, but the advice now states the documented escape.
+Rule plumbing: `SetNotNullRisk/Severity` and `AddCheckConstraintRisk` moved to the profile (the old
+hardcoded message claimed ACCESS EXCLUSIVE, a PG fact); gate renamed `SetNotNullScansTable` →
+`AnalyzesSetNotNull` (the scan is a PG fact, not a contract). SQL Server e2e Theory updated to pin the
+new behavior. Still silent on SQL Server (unverified): MC0005, MC0013–MC0016.
+
+**MC0005 no-rewrite list extended** per the PostgreSQL **9.2 release notes** (verified, quoted in
+MC0005.md): varchar/varbit widening or limit removal, numeric precision increase with the same scale or
+unconstraining, and the analogous interval/timestamp/timestamptz cases; `varchar ↔ text` kept. New
+internal `PgColumnType` parser (base name + modifiers, aliases normalized, mods mid-string like
+`timestamp(3) with time zone`); `PgTextType` deleted. 16 new parameterized tests pin both directions —
+narrowing/scale-change/cross-type still report.
+
+**Ops.StartsStatement skips leading comments** (`--` and `/* */`) — closes the accepted false negative;
+still a scan, not a parser (SPEC §8).
+
+**API surface trimmed 40 → 22 public types**: all 17 rule classes + `SafeToRunReader` internalized
+(users compose via `DefaultRules()` + `RuleIds`), `InternalsVisibleTo` for Core.Tests. Internal→public
+later is non-breaking; the reverse is not — hence before 1.0.
+
+**ALC × EF Core 10 — the biggest technical gap, closed with a surprise** (details in ADR-002):
+a committed net10.0/EF10/Npgsql10 fixture revealed the first boundary is the **runtime TFM**, not EF —
+a net8 process cannot load a net10-targeted assembly at all (fails safe, exit 2). Consequence:
+**MigrationGuard.Tool multi-targets net8.0;net10.0** (like dotnet-ef); on the net10 host the
+version-agnostic redirect works EF 10 → EF 8 (`0 not analyzed`, MC0001+MC0003). `Ef10TargetTests` runs
+on both TFMs and pins both halves. CI/release workflows install SDK 8 + 10. NU1903 in the fixture
+(vulnerable transitive `System.Security.Cryptography.Xml` 9.0.0 via the EF10 chain) fixed by a direct
+bump to 10.0.10, not by NoWarn.
+
+**Publication debuggability**: `release.yml` reads the nuget.org profile name from `vars.NUGET_USER`
+(repository **variable**, not secret) — the name is public, and the 401 "no matching trust policy owned
+by user ***" was undebuggable with the value masked. The policy fix itself is user-side: the `user:`
+must be the **policy creator's** nuget.org profile name.
+
+Deliberately NOT closed: MC0016's stronger json claim (still not found in official PG docs — the TODO
+stands); MC0005 for SQL Server (no verified no-rewrite list).
+
+Totals: **197 test runs** (130 Core · 49 Testing · 9 Tool×net8 · 9 Tool×net10); 4 packages, Tool nupkg
+carries `tools/net8.0` + `tools/net10.0`.
+
 ## Definition of Done — status
 
 1. ✅ `MigrationCheck.Assert<FixturesContext>()` fails with exactly the expected diagnostics; passes after `[SafeToRun]`/baseline/severity (Testing.Tests).

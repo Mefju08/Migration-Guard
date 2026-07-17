@@ -20,7 +20,11 @@ public abstract class ProviderProfile
     public virtual string? ConcurrentIndexSafeAlternative => null;
 
     // MC0004 — ALTER COLUMN ... SET NOT NULL -------------------------------
-    public virtual bool SetNotNullScansTable => false;
+    public virtual bool AnalyzesSetNotNull => false;
+    public virtual Severity SetNotNullSeverity => Severity.Error;
+
+    /// <summary>Provider-specific sentence describing why tightening nullability hurts (appended to the message).</summary>
+    public virtual string? SetNotNullRisk => null;
     public virtual string? SetNotNullSafeAlternative => null;
 
     // MC0005 — ALTER COLUMN ... TYPE ---------------------------------------
@@ -42,6 +46,9 @@ public abstract class ProviderProfile
 
     // MC0012 — ADD CHECK CONSTRAINT ----------------------------------------
     public virtual bool AddCheckConstraintValidatesUnderLock => false;
+
+    /// <summary>Provider-specific sentence describing why adding a CHECK constraint hurts.</summary>
+    public virtual string? AddCheckConstraintRisk => null;
     public virtual string? AddCheckConstraintSafeAlternative => null;
 
     // MC0013 — ADD stored generated column ---------------------------------

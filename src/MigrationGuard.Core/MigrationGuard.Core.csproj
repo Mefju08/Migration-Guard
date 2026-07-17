@@ -11,6 +11,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The rule classes are internal (users compose via MigrationAnalyzer.DefaultRules() + RuleIds);
+         the unit tests exercise them directly. -->
+    <InternalsVisibleTo Include="MigrationGuard.Core.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\MigrationGuard.Annotations\MigrationGuard.Annotations.csproj" />
   </ItemGroup>
 

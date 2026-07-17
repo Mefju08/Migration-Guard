@@ -6,7 +6,7 @@ namespace MigrationGuard.Core;
 /// MC0001 — dropping a column or table. During a rolling deploy the previous app version is still
 /// running and still references the dropped object. Provider-agnostic. Default severity: Error.
 /// </summary>
-public sealed class DropColumnOrTableRule : IMigrationRule
+internal sealed class DropColumnOrTableRule : IMigrationRule
 {
     public string Id => RuleIds.MC0001;
 

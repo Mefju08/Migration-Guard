@@ -8,7 +8,7 @@ namespace MigrationGuard.Core;
 /// reads and writes. A unique index created via CreateIndex is covered by MC0003 instead.
 /// Provider-aware. Default severity: Error.
 /// </summary>
-public sealed class AddUniqueConstraintRule : IMigrationRule
+internal sealed class AddUniqueConstraintRule : IMigrationRule
 {
     public string Id => RuleIds.MC0015;
 

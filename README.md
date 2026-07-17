@@ -303,15 +303,15 @@ small table their operations are harmless: MC0011 (adding a NOT NULL column with
 | [MC0001](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0001.md) | Error | Dropping a column/table (breaks old instances during rolling deploy) |
 | [MC0002](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0002.md) | Error | Renaming a column/table (drop+add for the running old version) |
 | [MC0003](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0003.md) | Error (PG) / Warning (SQL Server) | Creating an index (blocking build) |
-| [MC0004](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0004.md) | Error (PG) | Making a column NOT NULL (full table scan under ACCESS EXCLUSIVE) |
+| [MC0004](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0004.md) | Error (PG) / Warning (SQL Server) | Making a column NOT NULL (blocking scan / Sch-M lock) |
 | [MC0005](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0005.md) | Error (PG) | Changing a column type (table rewrite) |
-| [MC0006](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0006.md) | Warning (PG) | Adding a foreign key (validation under lock) |
+| [MC0006](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0006.md) | Warning | Adding a foreign key (validation under lock) |
 | [MC0007](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0007.md) | Warning | Data change (UPDATE/DELETE) inside a migration |
 | [MC0008](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0008.md) | Info | No `lock_timeout` on a large table |
 | [MC0009](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0009.md) | Warning | `Down` would destroy data that `Up` backfilled |
 | [MC0010](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0010.md) | Info | Raw SQL that cannot be analyzed |
 | [MC0011](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0011.md) | Warning | Adding a NOT NULL column with a default to a large table |
-| [MC0012](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0012.md) | Error (PG) | Adding a check constraint (validation under ACCESS EXCLUSIVE) |
+| [MC0012](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0012.md) | Error | Adding a check constraint (validation under lock) |
 | [MC0013](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0013.md) | Error (PG) | Adding a stored generated column (table rewrite) |
 | [MC0014](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0014.md) | Error (PG) | Adding an identity/auto-incrementing column (table rewrite) |
 | [MC0015](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0015.md) | Error (PG) | Adding a unique constraint (ACCESS EXCLUSIVE) |
@@ -324,9 +324,11 @@ the official documentation the behavior came from.
 ### Providers
 
 - **PostgreSQL** — fully modeled (all 17 rules).
-- **SQL Server** — modeled conservatively: only behaviors verified against Microsoft's documentation.
-  MC0003 is Warning (online index operations are edition-limited), and MC0004/MC0005/MC0006/MC0012–MC0016
-  stay silent because their safe paths are PostgreSQL-specific mechanisms.
+- **SQL Server** — modeled from verified Microsoft documentation: the Sch-M lock taken by ALTER TABLE,
+  WITH CHECK validation of new constraints (safe path: `WITH NOCHECK` + re-check), `ONLINE = ON`
+  (2016+), and the 2012+/Enterprise metadata-only fast path for constant defaults. MC0003/MC0004 are
+  Warning rather than Error where the docs leave nuance; MC0005 and MC0013–MC0016 stay silent because
+  their facts are not verified for SQL Server.
 - **Unknown / other** — only provider-agnostic rules (MC0001, MC0002, MC0007, MC0009, MC0010) run.
 
 **MigrationGuard never claims something is safe on an unverified fact.** Where a database behavior could

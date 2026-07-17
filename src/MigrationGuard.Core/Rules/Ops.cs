@@ -49,9 +49,10 @@ internal static class Ops
 
     /// <summary>
     /// True when any <c>;</c>-separated statement in <paramref name="sql"/> begins with
-    /// <paramref name="keyword"/>. Still a naive scan rather than a parser (SPEC §8), but anchoring at
-    /// a statement start avoids matching the keyword inside DDL — "ON DELETE CASCADE", "AFTER UPDATE".
-    /// A statement preceded by a comment is not recognized; that is an accepted false negative.
+    /// <paramref name="keyword"/>, after skipping leading <c>--</c> line comments and
+    /// <c>/* ... */</c> block comments. Still a naive scan rather than a parser (SPEC §8), but
+    /// anchoring at a statement start avoids matching the keyword inside DDL — "ON DELETE CASCADE",
+    /// "AFTER UPDATE".
     /// </summary>
     public static bool StartsStatement(string? sql, string keyword)
     {
@@ -60,13 +61,47 @@ internal static class Ops
 
         foreach (string statement in sql.Split(';'))
         {
-            string trimmed = statement.TrimStart();
+            string trimmed = SkipLeadingComments(statement);
             if (trimmed.StartsWith(keyword, StringComparison.OrdinalIgnoreCase)
                 && (trimmed.Length == keyword.Length || char.IsWhiteSpace(trimmed[keyword.Length])))
                 return true;
         }
 
         return false;
+    }
+
+    /// <summary>Skips whitespace, <c>--</c> line comments and <c>/* */</c> block comments at the start
+    /// of a statement. An unterminated block comment swallows the rest — nothing to match then anyway.</summary>
+    private static string SkipLeadingComments(string statement)
+    {
+        int i = 0;
+        while (i < statement.Length)
+        {
+            if (char.IsWhiteSpace(statement[i]))
+            {
+                i++;
+            }
+            else if (i + 1 < statement.Length && statement[i] == '-' && statement[i + 1] == '-')
+            {
+                int newline = statement.IndexOf('\n', i);
+                if (newline < 0)
+                    return string.Empty;
+                i = newline + 1;
+            }
+            else if (i + 1 < statement.Length && statement[i] == '/' && statement[i + 1] == '*')
+            {
+                int close = statement.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                if (close < 0)
+                    return string.Empty;
+                i = close + 2;
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        return statement[i..];
     }
 
     public static bool MentionsLockTimeout(string? sql) => Mentions(sql, "lock_timeout");

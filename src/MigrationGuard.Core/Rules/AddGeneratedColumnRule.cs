@@ -7,7 +7,7 @@ namespace MigrationGuard.Core;
 /// table and its indexes. Provider-aware. Default severity: Error. A virtual generated column never
 /// requires a rewrite and is not flagged.
 /// </summary>
-public sealed class AddGeneratedColumnRule : IMigrationRule
+internal sealed class AddGeneratedColumnRule : IMigrationRule
 {
     public string Id => RuleIds.MC0013;
 

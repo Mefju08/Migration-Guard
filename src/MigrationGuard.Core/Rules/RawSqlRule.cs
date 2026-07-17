@@ -7,7 +7,7 @@ namespace MigrationGuard.Core;
 /// the migration was not fully checked. As a best-effort hint only, it scans the SQL text for a
 /// CREATE INDEX without CONCURRENTLY. No SQL parsing (SPEC §8). Provider-agnostic. Severity: Info.
 /// </summary>
-public sealed class RawSqlRule : IMigrationRule
+internal sealed class RawSqlRule : IMigrationRule
 {
     public string Id => RuleIds.MC0010;
 

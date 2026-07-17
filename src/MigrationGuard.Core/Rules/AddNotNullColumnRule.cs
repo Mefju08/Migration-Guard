@@ -7,7 +7,7 @@ namespace MigrationGuard.Core;
 /// (constant) default is metadata-only and safe; otherwise it rewrites the table. Only fires for tables
 /// declared large and only where the provider profile says the operation rewrites. Default severity: Warning.
 /// </summary>
-public sealed class AddNotNullColumnRule : IMigrationRule
+internal sealed class AddNotNullColumnRule : IMigrationRule
 {
     public string Id => RuleIds.MC0011;
 

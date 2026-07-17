@@ -32,7 +32,9 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: |
+            8.0.x
+            10.0.x
 
       - name: Derive version from tag
         id: version
@@ -57,9 +59,11 @@ jobs:
         id: login
         uses: NuGet/login@v1
         with:
-          # nuget.org profile name — NOT an email address. Not a credential, but kept in a secret
-          # so the workflow stays copy-pasteable.
-          user: ${{ secrets.NUGET_USER }}
+          # nuget.org profile name of the POLICY CREATOR — not an email, not the GitHub login, and
+          # (for org-owned policies) not the organization name. A repository VARIABLE, not a secret:
+          # the profile name is public, and an unmasked value makes the 401 "no matching trust policy
+          # owned by user X" actually debuggable.
+          user: ${{ vars.NUGET_USER }}
 
       - name: Publish to NuGet
         run: |

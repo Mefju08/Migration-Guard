@@ -3,11 +3,12 @@ using Microsoft.EntityFrameworkCore.Migrations.Operations;
 namespace MigrationGuard.Core;
 
 /// <summary>
-/// MC0012 — adding a CHECK constraint. Validating existing rows scans the table under an
-/// ACCESS EXCLUSIVE lock (blocking reads and writes). Provider-aware. Default severity: Error.
+/// MC0012 — adding a CHECK constraint. Validating existing rows blocks the table; the exact lock and
+/// safe path are provider-supplied (PostgreSQL: scan under ACCESS EXCLUSIVE, NOT VALID + VALIDATE;
+/// SQL Server: WITH CHECK validation under a Sch-M lock, WITH NOCHECK). Default severity: Error.
 /// Constraints declared inside a CreateTable are ignored (a brand-new table has no rows to validate).
 /// </summary>
-public sealed class AddCheckConstraintRule : IMigrationRule
+internal sealed class AddCheckConstraintRule : IMigrationRule
 {
     public string Id => RuleIds.MC0012;
 
@@ -24,7 +25,7 @@ public sealed class AddCheckConstraintRule : IMigrationRule
                     Id,
                     Severity.Error,
                     migration.Id,
-                    $"Adds check constraint \"{check.Name}\" to \"{check.Table}\". Validating existing rows scans the table under an ACCESS EXCLUSIVE lock.",
+                    $"Adds check constraint \"{check.Name}\" to \"{check.Table}\". {ctx.Provider.AddCheckConstraintRisk}",
                     ctx.Provider.AddCheckConstraintSafeAlternative,
                     RuleDocs.Link(Id));
             }
