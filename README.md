@@ -84,10 +84,14 @@ tool never claims something is safe on an unverified fact.
 
 ## Providers
 
-- **PostgreSQL** — fully modeled.
-- **SQL Server** — modeled conservatively (only documented behaviors; MC0003 is Warning because
-  online index operations are edition-limited; see the rule docs for the current TODOs).
+- **PostgreSQL** — fully modeled (all 11 rules).
+- **SQL Server** — modeled conservatively: only behaviors verified against Microsoft docs. MC0003 is
+  Warning (online index operations are edition-limited), and MC0004/MC0005/MC0006 stay silent because
+  their safe paths are PostgreSQL-specific mechanisms — MigrationGuard would rather say nothing than
+  invent an equivalent. See the rule docs for the current `⚠️ TODO`s.
 - **Unknown / other** — only provider-agnostic rules (MC0001, MC0002, MC0007, MC0009, MC0010) run.
+
+Both providers are covered end-to-end by real `dotnet ef`-generated fixture migrations.
 
 ## Configuration
 

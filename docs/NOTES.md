@@ -83,6 +83,32 @@ MC0008 fires per-migration whenever a declared large table is touched without a 
 Notable: the fixtures pin the **version-aware** MC0011 fact both ways on the *same* real migration —
 `AddOrderQuantity` is silent on PG 16 (constant default = metadata-only) and fires on PG 10.
 
+### SQL Server fixtures (second context)
+
+`SqlServerFixturesContext` + **7 migrations** generated with the SQL Server provider
+(`Migrations/SqlServer/`, `--context SqlServerFixturesContext`). Both contexts live in one assembly;
+`MigrationLoader` separates them by the `[DbContext]` attribute — itself asserted by
+`Contexts_AreIsolatedByDbContextAttribute`. This closes the "SqlServerProfile has no e2e" gap.
+
+| Migration | Rules fired (SQL Server 2022) | Proves |
+|---|---|---|
+| `SqlInitialCreate` | — | CreateTable only |
+| `SqlCreateProductNameIndex` | MC0003 (**Warning**) | index build is Warning on SQL Server, not Error |
+| `SqlMakeProductCodeRequired` | — | **MC0004 stays silent** (PG-specific mechanism) |
+| `SqlWidenProductAmount` | — | **MC0005 stays silent** (no verified no-rewrite list) |
+| `SqlAddProductCategory` | MC0003 (Warning) | **MC0006 stays silent**; only the index is flagged |
+| `SqlDropProductLegacy` | MC0001 (Error) | provider-agnostic rules still fire |
+| `SqlAddProductVersion` | MC0011* (Warning) | **constant default is flagged on SQL Server** though the same shape is silent on PG 16 |
+
+The MC0003 severity split and the MC0011 constant-default contrast are asserted directly
+(`SqlServer_IndexCreation_IsWarningNotError` vs `PostgreSql_IndexCreation_IsError`;
+`SqlServer_ConstantDefaultOnLargeTable_ReportsMC0011` vs `LargeTable_ConstantDefaultOnPostgres16_DoesNotReportMC0011`).
+The Tool also has an integration test loading the SQL Server context through the isolated ALC, proving
+the loader resolves a *different* provider out of the same target assembly.
+
+**Still PG-only by design**: MC0002/MC0007/MC0009/MC0010 are provider-agnostic (identical code path),
+so they are exercised by the PostgreSQL fixtures + unit tests rather than duplicated on SQL Server.
+
 ## Definition of Done — status
 
 1. ✅ `MigrationCheck.Assert<FixturesContext>()` fails with exactly the expected diagnostics; passes after `[SafeToRun]`/baseline/severity (Testing.Tests).

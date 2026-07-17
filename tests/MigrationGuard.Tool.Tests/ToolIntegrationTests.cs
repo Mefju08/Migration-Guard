@@ -26,6 +26,13 @@ public class ToolIntegrationTests
         return path;
     }
 
+    private static string WriteSqlServerConfig()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"mg-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, """{ "provider": "sqlserver", "providerVersion": 2022 }""");
+        return path;
+    }
+
     private static (int Exit, string Output, string Error) Run(RunOptions options)
     {
         var output = new StringWriter();
@@ -51,6 +58,24 @@ public class ToolIntegrationTests
         Assert.Contains("MC0001", output);
         Assert.Contains("MC0002", output);
         Assert.Contains("MC0003", output);
+    }
+
+    [Fact]
+    public void Run_AgainstSqlServerContext_LoadsTheSqlServerProviderAndAnalyzesEveryMigration()
+    {
+        // The second context's migrations reference SQL Server provider types, so this proves the
+        // isolated load context resolves a different provider from the same target assembly.
+        (int exit, string output, _) = Run(new RunOptions
+        {
+            AssemblyPath = FixturesAssemblyPath(),
+            ContextName = "SqlServerFixturesContext",
+            ConfigPath = WriteSqlServerConfig(),
+        });
+
+        Assert.Equal(1, exit);
+        Assert.DoesNotContain("could not analyze", output);
+        Assert.Contains("0 not analyzed", output);
+        Assert.Contains("MC0003 warning:", output);  // SQL Server index build -> Warning, not Error
     }
 
     [Fact]
