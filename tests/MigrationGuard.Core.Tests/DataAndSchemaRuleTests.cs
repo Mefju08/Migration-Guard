@@ -79,4 +79,27 @@ public class DataAndSchemaRuleTests
 
         Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
     }
+
+    [Theory]
+    // The keyword appears inside DDL, never as a statement of its own — must not be read as a data change.
+    [InlineData("ALTER TABLE \"Orders\" ADD CONSTRAINT fk FOREIGN KEY (x) REFERENCES y(id) ON DELETE CASCADE")]
+    [InlineData("CREATE TRIGGER t AFTER UPDATE ON \"Orders\" EXECUTE FUNCTION f()")]
+    [InlineData("ALTER TABLE \"Orders\" ADD CONSTRAINT fk FOREIGN KEY (x) REFERENCES y(id) ON UPDATE CASCADE")]
+    public void Analyze_SqlMentioningKeywordInsideDdl_IsSilent(string sql)
+    {
+        MigrationInfo migration = Build.Migration("008_Ddl", [Build.Sql(sql)]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
+    }
+
+    [Theory]
+    [InlineData("UPDATE \"Users\" SET \"Age\" = 0")]
+    [InlineData("DELETE FROM \"Users\" WHERE \"Age\" IS NULL")]
+    [InlineData("SET lock_timeout = '5s'; UPDATE \"Users\" SET \"Age\" = 0")]
+    public void Analyze_SqlStatementThatIsADataChange_ReportsWarning(string sql)
+    {
+        MigrationInfo migration = Build.Migration("009_Data", [Build.Sql(sql)]);
+
+        Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+    }
 }

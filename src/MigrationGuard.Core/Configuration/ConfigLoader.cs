@@ -67,12 +67,28 @@ public static class ConfigLoader
 
         foreach ((string ruleId, string value) in severity)
         {
-            if (!Enum.TryParse(value, ignoreCase: true, out Severity parsed) || !Enum.IsDefined(parsed))
+            if (!TryParseSeverity(value, out Severity parsed))
                 throw new FormatException($"Invalid severity \"{value}\" for rule \"{ruleId}\" in migrationguard.json. Expected Error, Warning, Info or None (None disables the rule).");
 
             overrides[ruleId] = parsed;
         }
 
         return overrides;
+    }
+
+    /// <summary>
+    /// Accepts only the documented severity names. <see cref="Enum.TryParse{TEnum}(string, bool, out TEnum)"/>
+    /// also accepts numeric strings ("2"), whose meaning would silently track the enum's underlying
+    /// values — a config must never depend on those.
+    /// </summary>
+    private static bool TryParseSeverity(string value, out Severity severity)
+    {
+        severity = default;
+        string trimmed = value.Trim();
+
+        if (trimmed.Length == 0 || !trimmed.All(char.IsLetter))
+            return false;
+
+        return Enum.TryParse(trimmed, ignoreCase: true, out severity) && Enum.IsDefined(severity);
     }
 }

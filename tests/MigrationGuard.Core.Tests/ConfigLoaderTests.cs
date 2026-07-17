@@ -78,11 +78,15 @@ public class ConfigLoaderTests
         Assert.Throws<FormatException>(() => ConfigLoader.Parse(json));
     }
 
-    [Fact]
-    public void Parse_NumericSeverity_ThrowsFormatException()
+    [Theory]
+    [InlineData("99")]  // Enum.TryParse accepts it; Enum.IsDefined rejects it.
+    [InlineData("2")]   // A defined ordinal — accepted by Enum.TryParse, but its meaning is not a contract.
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("")]
+    public void Parse_NumericSeverity_ThrowsFormatException(string value)
     {
-        // Enum.TryParse happily accepts "99"; only Enum.IsDefined rejects it.
-        const string json = """{ "provider": "postgresql", "severity": { "MC0003": "99" } }""";
+        string json = $$"""{ "provider": "postgresql", "severity": { "MC0003": "{{value}}" } }""";
 
         Assert.Throws<FormatException>(() => ConfigLoader.Parse(json));
     }

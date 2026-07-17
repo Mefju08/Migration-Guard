@@ -35,6 +35,30 @@ public class JsonColumnRuleTests
     }
 
     [Fact]
+    public void Analyze_AlterColumnIntoJson_ReportsWarning()
+    {
+        MigrationInfo migration = Build.Migration(
+            "005_ToJson",
+            [Build.AlterColumnType("Orders", "Payload", typeof(string), typeof(string), "text", "json")]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+
+        Assert.Equal(RuleIds.MC0016, diagnostic.RuleId);
+        Assert.Contains("Payload", diagnostic.Message);
+    }
+
+    [Fact]
+    public void Analyze_AlterColumnThatIsAlreadyJson_IsSilent()
+    {
+        // Changing something else about an existing json column is not a new decision to flag.
+        MigrationInfo migration = Build.Migration(
+            "006_StillJson",
+            [Build.AlterColumnType("Orders", "Payload", typeof(string), typeof(string), "json", "json")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
+    }
+
+    [Fact]
     public void Analyze_OnUnknownProvider_IsSilent()
     {
         MigrationInfo migration = Build.Migration("004_Json", [Build.ColumnOfType("Orders", "Payload", "json")]);

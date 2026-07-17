@@ -148,6 +148,46 @@ renames (MC0010 surfaces them as unanalyzable raw SQL), and MySQL is unsupported
 Totals after this extension: **17 rules**, **18 PostgreSQL + 7 SQL Server fixture migrations**,
 **145 tests** (94 Core · 44 Testing · 7 Tool).
 
+## Code review fixes (post-parity)
+
+A full-recall review of the two parity commits surfaced 11 findings; 10 fixed, 1 deliberately declined.
+
+**Real crash paths** — `WideIndexRule` dereferenced `CreateIndexOperation.Columns`, which EF declares
+`null!`; it was the first rule to touch that property. `ToolRunner` compounded it: every stage was
+guarded *except* `Analyze`/render, so a rule throwing would have killed the CLI with a stack trace and
+a runtime-chosen exit code, bypassing the documented 0/1/2 and ADR-002's fail-safe. Fixed by matching
+through an extended property pattern (`Columns.Length: > MaxRecommendedColumns`, null-safe) and by
+wrapping the analysis stage → exit 2. `ToolRunner.Run` gained an optional `analyzer` parameter purely
+as a test seam, so the new failure path is actually exercised rather than assumed.
+
+**Rule-facts violation of our own policy** — MC0013's advice ("use a virtual generated column") was
+quoted from `/docs/current/` while `PostgreSqlProfile.Version` was ignored. Virtual generated columns
+were added in **PostgreSQL 18** (verified in the 18.0 release notes: *"Allow generated columns to be
+virtual, and make them the default"*), so on the default `providerVersion: 16` the advice was
+unactionable. Now gated on `VirtualGeneratedColumnVersion = 18`, mirroring MC0011's gate on 11.
+
+**Binary compatibility** — `Severity.None` had been added as `0`, renumbering Info/Warning/Error. Enum
+constants are inlined into consumers' IL, so an assembly compiled against the previous Core would have
+had `Severity.Error` silently reinterpreted as `Warning`. Changed to `None = -1`, which restores
+Info=0/Warning=1/Error=2 and keeps `default(Severity) == Info`.
+
+**False positives** — MC0007's broadening made the naive `Contains("UPDATE"/"DELETE")` reachable for
+migrations with no data change: `ON DELETE CASCADE`, `AFTER UPDATE` triggers. `Ops.StartsStatement`
+now anchors the keyword at a `;`-separated statement start — still a naive scan, not a parser (SPEC §8).
+
+Also: MC0016 now catches a column *becoming* json via `AlterColumn` (but not one that already is);
+`ConfigLoader` rejects numeric severity strings (`Enum.TryParse` accepts `"2"`, whose meaning is not a
+contract); the baseline `FileNotFoundException` is documented on `MigrationCheck`; and the README's
+"all 18 applicable checks are covered" was corrected to 17 fully + 1 partial (schema rename), matching
+what this file already recorded.
+
+**Declined**: collapsing MC0006/MC0012/MC0015 into a shared base. The three rules differ in operation
+type, severity, message, safe-alternative source and profile gate — parameterizing all five would make
+the abstraction as long as the concrete code and less readable (false DRY). Revisit if a fourth
+constraint rule appears.
+
+Totals after review: **161 tests** (109 Core · 44 Testing · 8 Tool).
+
 ## Definition of Done — status
 
 1. ✅ `MigrationCheck.Assert<FixturesContext>()` fails with exactly the expected diagnostics; passes after `[SafeToRun]`/baseline/severity (Testing.Tests).

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MigrationGuard.Core;
 using MigrationGuard.Tool;
 
 namespace MigrationGuard.Tool.Tests;
@@ -33,12 +34,38 @@ public class ToolIntegrationTests
         return path;
     }
 
-    private static (int Exit, string Output, string Error) Run(RunOptions options)
+    private static (int Exit, string Output, string Error) Run(RunOptions options, MigrationAnalyzer? analyzer = null)
     {
         var output = new StringWriter();
         var error = new StringWriter();
-        int exit = ToolRunner.Run(options, output, error);
+        int exit = ToolRunner.Run(options, output, error, analyzer);
         return (exit, output.ToString(), error.ToString());
+    }
+
+    /// <summary>A rule that blows up, standing in for any bug in a built-in or user-supplied rule.</summary>
+    private sealed class ThrowingRule : IMigrationRule
+    {
+        public string Id => "MC9999";
+
+        public IEnumerable<Diagnostic> Analyze(MigrationInfo migration, AnalysisContext ctx) =>
+            throw new InvalidOperationException("boom");
+    }
+
+    [Fact]
+    public void Run_WhenARuleThrows_ReturnsToolFailureInsteadOfCrashing()
+    {
+        (int exit, _, string error) = Run(
+            new RunOptions
+            {
+                AssemblyPath = FixturesAssemblyPath(),
+                ContextName = "FixturesContext",
+                ConfigPath = WritePostgresConfig(),
+            },
+            new MigrationAnalyzer([new ThrowingRule()]));
+
+        Assert.Equal(2, exit);
+        Assert.Contains("analysis failed", error);
+        Assert.Contains("InvalidOperationException", error);
     }
 
     [Fact]

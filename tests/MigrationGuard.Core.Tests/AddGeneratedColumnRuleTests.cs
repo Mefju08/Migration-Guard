@@ -40,6 +40,32 @@ public class AddGeneratedColumnRuleTests
     }
 
     [Fact]
+    public void Analyze_OnPostgreSql16_DoesNotSuggestVirtualGeneratedColumns()
+    {
+        // Virtual generated columns only exist from PostgreSQL 18 — suggesting them on 16 is unactionable.
+        MigrationInfo migration = Build.Migration(
+            "005_Generated",
+            [Build.GeneratedColumn("Orders", "TotalWithTax", stored: true)]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql(16)));
+
+        Assert.DoesNotContain("Use a virtual generated column", diagnostic.SafeAlternative);
+        Assert.Contains("backfill", diagnostic.SafeAlternative);
+    }
+
+    [Fact]
+    public void Analyze_OnPostgreSql18_SuggestsVirtualGeneratedColumns()
+    {
+        MigrationInfo migration = Build.Migration(
+            "006_Generated",
+            [Build.GeneratedColumn("Orders", "TotalWithTax", stored: true)]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql(18)));
+
+        Assert.Contains("virtual generated column", diagnostic.SafeAlternative);
+    }
+
+    [Fact]
     public void Analyze_OnUnknownProvider_IsSilent()
     {
         MigrationInfo migration = Build.Migration(

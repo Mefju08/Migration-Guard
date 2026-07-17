@@ -42,6 +42,21 @@ public class WideIndexRuleTests
     }
 
     [Fact]
+    public void Analyze_IndexWithoutColumns_IsSilentInsteadOfThrowing()
+    {
+        // EF declares CreateIndexOperation.Columns as `null!`; an operation built without it must not
+        // take the whole analysis down.
+        var index = new Microsoft.EntityFrameworkCore.Migrations.Operations.CreateIndexOperation
+        {
+            Name = "IX_NoColumns",
+            Table = "Orders",
+        };
+        MigrationInfo migration = Build.Migration("005_NoColumns", [index]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
+    }
+
+    [Fact]
     public void Analyze_IsProviderAgnostic_FiresOnUnknownProvider()
     {
         MigrationInfo migration = Build.Migration(

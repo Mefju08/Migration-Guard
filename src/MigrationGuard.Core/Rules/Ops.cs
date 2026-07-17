@@ -41,11 +41,33 @@ internal static class Ops
 
     public static bool IsUpdateOrDelete(MigrationOperation op) =>
         op is UpdateDataOperation or DeleteDataOperation
-        || (op is SqlOperation sql && (Mentions(sql.Sql, "UPDATE") || Mentions(sql.Sql, "DELETE")));
+        || (op is SqlOperation sql && (StartsStatement(sql.Sql, "UPDATE") || StartsStatement(sql.Sql, "DELETE")));
 
     public static bool IsBackfill(MigrationOperation op) =>
         op is UpdateDataOperation
-        || (op is SqlOperation sql && Mentions(sql.Sql, "UPDATE"));
+        || (op is SqlOperation sql && StartsStatement(sql.Sql, "UPDATE"));
+
+    /// <summary>
+    /// True when any <c>;</c>-separated statement in <paramref name="sql"/> begins with
+    /// <paramref name="keyword"/>. Still a naive scan rather than a parser (SPEC §8), but anchoring at
+    /// a statement start avoids matching the keyword inside DDL — "ON DELETE CASCADE", "AFTER UPDATE".
+    /// A statement preceded by a comment is not recognized; that is an accepted false negative.
+    /// </summary>
+    public static bool StartsStatement(string? sql, string keyword)
+    {
+        if (sql is null)
+            return false;
+
+        foreach (string statement in sql.Split(';'))
+        {
+            string trimmed = statement.TrimStart();
+            if (trimmed.StartsWith(keyword, StringComparison.OrdinalIgnoreCase)
+                && (trimmed.Length == keyword.Length || char.IsWhiteSpace(trimmed[keyword.Length])))
+                return true;
+        }
+
+        return false;
+    }
 
     public static bool MentionsLockTimeout(string? sql) => Mentions(sql, "lock_timeout");
 

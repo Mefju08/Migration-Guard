@@ -19,14 +19,16 @@ public sealed class WideIndexRule : IMigrationRule
     {
         foreach (MigrationOperation op in migration.UpOperations)
         {
-            if (op is CreateIndexOperation { IsUnique: false } index && index.Columns.Length > MaxRecommendedColumns)
+            // Columns is declared `null!` by EF, so match through it rather than dereferencing:
+            // an operation built without columns must not take the whole run down.
+            if (op is CreateIndexOperation { IsUnique: false, Columns.Length: > MaxRecommendedColumns } index)
             {
                 yield return new Diagnostic(
                     Id,
                     Severity.Info,
                     migration.Id,
                     $"Index \"{index.Name}\" on \"{index.Table}\" covers {index.Columns.Length} columns. Non-unique indexes are usually best kept to {MaxRecommendedColumns} columns or fewer.",
-                    $"Drop the columns the index does not actually need — the leading columns generally carry the selectivity.",
+                    "Drop the columns the index does not actually need — the leading columns generally carry the selectivity.",
                     RuleDocs.Link(Id));
             }
         }

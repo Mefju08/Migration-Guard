@@ -10,6 +10,9 @@ public sealed class PostgreSqlProfile : ProviderProfile
     /// <summary>PostgreSQL 11 made non-volatile <c>ADD COLUMN</c> defaults metadata-only.</summary>
     private const int FastDefaultColumnVersion = 11;
 
+    /// <summary>PostgreSQL 18 added virtual generated columns and made them the default kind.</summary>
+    private const int VirtualGeneratedColumnVersion = 18;
+
     public PostgreSqlProfile(int version) => Version = version;
 
     public int Version { get; }
@@ -97,9 +100,16 @@ public sealed class PostgreSqlProfile : ProviderProfile
     // table and its indexes to be rewritten." https://www.postgresql.org/docs/current/sql-altertable.html
     public override bool AddStoredGeneratedColumnRewrites => true;
 
+    // The "virtual generated column never requires a rewrite" escape only exists from PostgreSQL 18,
+    // which added virtual generated columns and made them the default kind. Suggesting it on older
+    // majors would be unactionable advice.
     public override string? AddStoredGeneratedColumnSafeAlternative =>
-        "Adding a stored generated column rewrites the table. Use a virtual generated column (never " +
-        "requires a rewrite), or add a plain column and backfill it in batches.";
+        Version >= VirtualGeneratedColumnVersion
+            ? "Adding a stored generated column rewrites the table. Use a virtual generated column " +
+              "(PostgreSQL 18+, the default kind) — it never requires a rewrite — or add a plain column " +
+              "and backfill it in batches."
+            : "Adding a stored generated column rewrites the table. Add a plain column and backfill it " +
+              "in batches; virtual generated columns, which need no rewrite, require PostgreSQL 18+.";
 
     public override bool AddIdentityColumnRewrites => true;
 

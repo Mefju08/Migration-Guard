@@ -15,6 +15,8 @@ public static class MigrationCheck
         Assert<TContext>(static _ => { });
 
     /// <summary>Assert with configured options, e.g. provider, large tables, baseline, severities.</summary>
+    /// <exception cref="MigrationGuardException">A rule fired at Error severity; the message is the full report.</exception>
+    /// <exception cref="FileNotFoundException">A baseline path was configured but no such file exists.</exception>
     public static void Assert<TContext>(Action<MigrationGuardOptions> configure) where TContext : DbContext
     {
         AnalysisResult result = Analyze<TContext>(configure);
@@ -25,8 +27,10 @@ public static class MigrationCheck
 
     /// <summary>
     /// Runs the analysis and returns the result without throwing — for callers that want to inspect
-    /// warnings/info or handle failures themselves.
+    /// warnings/info or handle failures themselves. Note that a misconfigured baseline path is a
+    /// configuration error, not a finding, and still throws <see cref="FileNotFoundException"/>.
     /// </summary>
+    /// <exception cref="FileNotFoundException">A baseline path was configured but no such file exists.</exception>
     public static AnalysisResult Analyze<TContext>(Action<MigrationGuardOptions>? configure = null)
         where TContext : DbContext
     {

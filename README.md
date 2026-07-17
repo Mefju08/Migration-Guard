@@ -103,9 +103,11 @@ Both providers are covered end-to-end by real `dotnet ef`-generated fixture migr
 ## Parity with strong_migrations
 
 MigrationGuard's catalog is benchmarked against [`strong_migrations`](https://github.com/ankane/strong_migrations)'
-24 checks. Excluding the 6 that cannot apply to EF Core (`force: true` is an ActiveRecord concept;
-exclusion constraints and enum renames have no EF operation — they surface as raw SQL via MC0010; and
-3 are MySQL/MariaDB-only), **all 18 applicable checks are covered**.
+24 checks. Six cannot apply to EF Core (`force: true` is an ActiveRecord concept; exclusion constraints
+and enum renames have no EF operation — they surface as raw SQL via MC0010; and 3 are MySQL/MariaDB-only).
+Of the 18 that do apply, **17 are fully covered and one partially**: *renaming a schema* is caught only
+when it arrives as a `RenameTable` with a new schema, because a standalone schema rename has no EF Core
+operation to analyze.
 
 Feature parity: `safety_assured` → `[SafeToRun]` · `start_after` → baseline · `target_version` →
 `providerVersion` · custom checks → `IMigrationRule` · disabling a check → `o.Disable("MC0017")` /

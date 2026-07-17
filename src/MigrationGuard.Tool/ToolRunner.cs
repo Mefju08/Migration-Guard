@@ -11,7 +11,8 @@ namespace MigrationGuard.Tool;
 /// </summary>
 internal static class ToolRunner
 {
-    public static int Run(RunOptions options, TextWriter output, TextWriter error)
+    /// <param name="analyzer">Overridable only so tests can exercise the failure path; defaults to the built-in rules.</param>
+    public static int Run(RunOptions options, TextWriter output, TextWriter error, MigrationAnalyzer? analyzer = null)
     {
         if (string.IsNullOrWhiteSpace(options.AssemblyPath))
             return Fail(error, "--assembly is required.");
@@ -91,14 +92,24 @@ internal static class ToolRunner
             return Fail(error, ex.Message);
         }
 
-        AnalysisResult result = MigrationAnalyzer
-            .CreateDefault()
-            .Analyze(migrations, config.CreateContext(), config.CreateOptions(baseline));
+        AnalysisResult result;
+        try
+        {
+            result = (analyzer ?? MigrationAnalyzer.CreateDefault())
+                .Analyze(migrations, config.CreateContext(), config.CreateOptions(baseline));
 
-        if (format == "sarif")
-            output.WriteLine(SarifReport.Render(result.Diagnostics));
-        else
-            ConsoleReport.Write(output, result.Diagnostics, failures, options.UseColor);
+            if (format == "sarif")
+                output.WriteLine(SarifReport.Render(result.Diagnostics));
+            else
+                ConsoleReport.Write(output, result.Diagnostics, failures, options.UseColor);
+        }
+        catch (Exception ex)
+        {
+            // A rule (including a user-supplied one) must never take the process down with an
+            // unhandled exception — that would bypass the documented 0/1/2 exit codes and could read
+            // as anything to CI. Fail safe instead (ADR-002).
+            return Fail(error, $"analysis failed: {ex.GetType().Name}: {ex.Message}");
+        }
 
         if (failures.Count > 0)
             return 2; // could not fully analyze — never report an unanalyzable migration as clean
