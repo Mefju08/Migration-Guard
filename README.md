@@ -209,8 +209,14 @@ Summary: 2 error(s), 1 warning(s), 1 info, 0 not analyzed.
 assembly or context could not be loaded, or a migration could not be analyzed. Exit 2 is deliberate:
 an unanalyzable migration must never be reported as clean ([ADR-002](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/adr/ADR-002-assembly-loading.md)).
 
-The `--assembly` you point at must be a real build output with its dependencies next to it (an app's
-`bin/`), because the tool resolves your EF provider from that directory.
+**Point `--assembly` at the application's build output** (the startup project's `bin/`, or `dotnet
+publish` output) — the tool resolves your EF provider and other dependencies from that directory.
+The most common mistake is pointing at the migrations *class library's* own `bin/`: a class
+library's build output has no NuGet dependencies in it, so the run fails with
+`Could not load file or assembly '<some dependency>'`. Either aim at the app's output (the
+migrations dll is copied there too), or make the class library self-contained by adding
+`<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>` to its `.csproj`. The tool
+detects this case and prints the same guidance as a `hint:` line.
 
 ---
 

@@ -295,6 +295,25 @@ went green.
 - Nothing about xunit v3 or CPM needed special handling — the Testing package depends on no test
   framework, by design.
 
+## CLI: hint dla brakujących zależności (2026-07-17, po walidacji polowej 0.1.1)
+
+Walidacja 0.1.1 na pr.sites.cms znalazła lukę użyteczności CLI: `--assembly` wycelowane w `bin`
+**biblioteki klas** (classlib nie kopiuje zależności NuGet do output — 9 plików zamiast 72 w bin
+aplikacji) kończyło się surowym `Could not load file or assembly 'Pr.BuildingBlocks.Cms.Core'` bez
+słowa o przyczynie. Ta sama przyczyna wychodzi trzema powierzchniami, zależnie od tego jak głęboko
+siedzi brakujące assembly: (1) `failed to enumerate migrations` — RTLE z `GetTypes()`, gdy brakująca
+paczka jest bazą typu (przypadek polowy); (2) `could not analyze` per migracja — FileNotFound przy
+JIT ciała metody (przypadek Npgsql przy gołej dll); (3) mylące `DbContext not found`, gdy to sam typ
+kontekstu nie mógł się załadować (dotąd RTLE było tam po cichu łykane — teraz dopisujemy przyczynę).
+
+Fix: `ToolRunner.DescribeMissingDependency` (internal, testowane wprost) podpięte we wszystkie trzy
+miejsca — nazywa brakujące assembly i podaje dwie drogi wyjścia (bin aplikacji / `dotnet publish` albo
+`CopyLocalLockFileAssemblies` w classlibie). Wariant specjalny: brakujący `System.Runtime` to mismatch
+runtime'u (ADR-002), nie zgubiona paczka — hint mówi wtedy o instalacji SDK i reinstalacji toola,
+zamiast fałszywej rady o katalogu. Hint per-migracja idzie na **stderr** (stdout w trybie SARIF musi
+zostać czystym JSON-em). Zweryfikowane na obu polowych repro; README sekcja CLI rozszerzona.
+4 nowe testy (`MissingDependencyTests`) + wzmocniona asercja net8 w `Ef10TargetTests` → 205 przebiegów.
+
 ## Gap-closure batch (2026-07-17) — points 5 & 7 of the project analysis
 
 **SQL Server upgraded from sketch to verified** (research: `ALTER TABLE (Transact-SQL)` page). Verified

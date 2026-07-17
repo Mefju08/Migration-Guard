@@ -50,9 +50,16 @@ internal static class ToolRunner
             return Fail(error, $"failed to load assembly: {ex.Message}");
         }
 
-        Type? contextType = ResolveContextType(targetAssembly, options.ContextName!);
+        Type? contextType = ResolveContextType(targetAssembly, options.ContextName!, out Exception? typeLoadFailure);
         if (contextType is null)
-            return Fail(error, $"DbContext '{options.ContextName}' not found in {Path.GetFileName(assemblyPath)}.");
+        {
+            // Without the hint this reads as a typo in --context, when the real cause can be the
+            // context type failing to load because its dependencies are not next to the assembly.
+            string notFound = $"DbContext '{options.ContextName}' not found in {Path.GetFileName(assemblyPath)}.";
+            if (typeLoadFailure is not null)
+                notFound += $" Some types in the assembly failed to load: {typeLoadFailure.Message}";
+            return Fail(error, WithHint(notFound, typeLoadFailure));
+        }
 
         IReadOnlyList<Type> migrationTypes;
         try
@@ -61,11 +68,12 @@ internal static class ToolRunner
         }
         catch (Exception ex)
         {
-            return Fail(error, $"failed to enumerate migrations: {ex.Message}");
+            return Fail(error, WithHint($"failed to enumerate migrations: {ex.Message}", ex));
         }
 
         var migrations = new List<MigrationInfo>();
         var failures = new List<string>();
+        string? failureHint = null;
         foreach (Type type in migrationTypes)
         {
             try
@@ -75,6 +83,7 @@ internal static class ToolRunner
             catch (Exception ex)
             {
                 failures.Add($"{type.FullName}: {ex.GetType().Name}: {ex.Message}");
+                failureHint ??= DescribeMissingDependency(ex);
             }
         }
 
@@ -112,13 +121,60 @@ internal static class ToolRunner
         }
 
         if (failures.Count > 0)
+        {
+            if (failureHint is not null)
+                error.WriteLine($"migration-check hint: {failureHint}");
             return 2; // could not fully analyze — never report an unanalyzable migration as clean
+        }
 
         return result.HasErrors ? 1 : 0;
     }
 
-    private static Type? ResolveContextType(Assembly assembly, string name)
+    /// <summary>
+    /// When the failure boils down to an assembly file that could not be found, turns it into
+    /// actionable guidance — the raw "Could not load file or assembly 'X'" does not tell the user that
+    /// a class library's build output simply has no NuGet dependencies in it. Returns null when the
+    /// exception is not about a missing assembly.
+    /// </summary>
+    internal static string? DescribeMissingDependency(Exception ex)
     {
+        string? fullName = ex switch
+        {
+            ReflectionTypeLoadException typeLoad => typeLoad.LoaderExceptions
+                .OfType<FileNotFoundException>()
+                .Select(loaderEx => loaderEx.FileName)
+                .FirstOrDefault(name => name is not null),
+            FileNotFoundException fileNotFound => fileNotFound.FileName,
+            _ => null,
+        };
+
+        if (fullName is null)
+            return null;
+
+        string shortName = fullName.Split(',')[0].Trim();
+
+        // A missing System.Runtime is not a stray NuGet package — the assembly targets a newer .NET
+        // than the process the tool is running on (see ADR-002 § ALC vs EF Core 10).
+        if (shortName == "System.Runtime")
+            return $"the target assembly requires a newer .NET runtime than the tool is running on " +
+                   $"('{fullName}'). Install the matching .NET SDK and reinstall MigrationGuard.Tool " +
+                   "so the tool host can run on it.";
+
+        return $"'{shortName}' was not found next to the target assembly. A class library's build " +
+               "output has no NuGet dependencies in it — point --assembly at the application's build " +
+               "output (or 'dotnet publish' output), or add " +
+               "<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies> to the migrations project.";
+    }
+
+    private static string WithHint(string message, Exception? ex)
+    {
+        string? hint = ex is null ? null : DescribeMissingDependency(ex);
+        return hint is null ? message : $"{message}\nhint: {hint}";
+    }
+
+    private static Type? ResolveContextType(Assembly assembly, string name, out Exception? typeLoadFailure)
+    {
+        typeLoadFailure = null;
         Type[] types;
         try
         {
@@ -126,6 +182,7 @@ internal static class ToolRunner
         }
         catch (ReflectionTypeLoadException ex)
         {
+            typeLoadFailure = ex;
             types = ex.Types.Where(t => t is not null).ToArray()!;
         }
 

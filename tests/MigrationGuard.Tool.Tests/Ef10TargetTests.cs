@@ -63,9 +63,11 @@ public class Ef10TargetTests
         (int exit, _, string error) = Run();
 
         // A net8 process cannot load a net10-targeted assembly (System.Runtime 10.0.0.0) — the run
-        // must end as a tool failure, never as "clean".
+        // must end as a tool failure, never as "clean", and the hint must point at the runtime
+        // mismatch instead of the (wrong here) missing-dependencies advice.
         Assert.Equal(2, exit);
         Assert.Contains("migration-check error", error);
+        Assert.Contains("newer .NET runtime", error);
     }
 #endif
 }
