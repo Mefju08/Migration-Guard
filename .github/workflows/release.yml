@@ -3,6 +3,17 @@ name: Release
 # Publishing is driven by a tag, so the released version is whatever you tagged —
 # never whatever happened to be in Directory.Build.props:
 #   git tag v0.1.0 && git push origin v0.1.0
+#
+# Packages are published with nuget.org Trusted Publishing (OIDC): no long-lived API key is
+# stored anywhere. GitHub issues a short-lived OIDC token, nuget.org verifies it against the
+# trusted-publishing policy and hands back a temporary API key.
+# https://learn.microsoft.com/nuget/nuget-org/trusted-publishing
+#
+# The matching policy on nuget.org (your profile → Trusted Publishing) must be:
+#   Repository owner: Mefju08
+#   Repository:       Migration-Analyzer
+#   Workflow file:    release.yml      ← filename only, no .github/workflows/ prefix
+#   Environment:      (leave empty — this workflow uses none)
 on:
   push:
     tags: [ 'v*' ]
@@ -12,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write   # required: lets GitHub issue the OIDC token nuget.org exchanges for a key
 
     steps:
       - uses: actions/checkout@v4
@@ -39,17 +51,21 @@ jobs:
       - name: Pack
         run: dotnet pack MigrationGuard.sln -c Release --no-build -o artifacts -p:Version=${{ steps.version.outputs.version }}
 
+      # Deliberately the last step before the push: the temporary key is valid for one hour and can
+      # only be issued once per token, so it is requested only after the slow work has succeeded.
+      - name: NuGet login (OIDC → short-lived key)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          # nuget.org profile name — NOT an email address. Not a credential, but kept in a secret
+          # so the workflow stays copy-pasteable.
+          user: ${{ secrets.NUGET_USER }}
+
       - name: Publish to NuGet
-        env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
         run: |
-          if [ -z "$NUGET_API_KEY" ]; then
-            echo "::error::NUGET_API_KEY secret is not set — add it in Settings → Secrets and variables → Actions."
-            exit 1
-          fi
           # Matching .snupkg symbol packages next to each .nupkg are pushed automatically.
           dotnet nuget push "artifacts/*.nupkg" \
-            --api-key "$NUGET_API_KEY" \
+            --api-key ${{ steps.login.outputs.NUGET_API_KEY }} \
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate
 

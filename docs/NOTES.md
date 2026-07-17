@@ -231,16 +231,43 @@ Prepared the repo for the first nuget.org push. All four ids (`MigrationGuard.Co
 - **README links made absolute** — nuget.org does not resolve relative links, so every `docs/rules/*.md`
   link would have 404'd on the package pages. Absolute URLs behave identically on GitHub.
 - **`.github/workflows/release.yml`** — tag-driven (`v*`); version comes from the tag via
-  `-p:Version=`, not from the props, so a release is always what was tagged. Tests run before the push;
-  the key comes from the `NUGET_API_KEY` secret and the workflow fails loudly if it is missing.
+  `-p:Version=`, not from the props, so a release is always what was tagged. Tests gate the push.
+- **Trusted Publishing (OIDC) instead of an API key.** No long-lived credential is stored anywhere:
+  GitHub issues a short-lived OIDC token, nuget.org verifies it against the policy and returns a
+  temporary key ([docs](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing)). Details that
+  shaped the workflow:
+  - `permissions: id-token: write` on the job, `NuGet/login@v1` (`id: login`) →
+    `${{ steps.login.outputs.NUGET_API_KEY }}`.
+  - The temporary key lives **one hour** and each token yields **exactly one** key, so the login step is
+    deliberately placed *last*, right before the push — after restore/build/test/pack have succeeded —
+    rather than at the top of the job.
+  - The `user:` input is the nuget.org **profile name, not an email**; kept in `secrets.NUGET_USER`
+    (per the docs' recommendation) — it is an identifier, not a credential.
+  - The policy's *Workflow file* field takes **`release.yml`** — the filename only, no
+    `.github/workflows/` prefix.
 
 Verified on the real artifacts: version `0.1.0`, `<license type="expression">MIT</license>`,
 `<readme>README.md</readme>` present in all four, per-package descriptions, `repository` carrying the
 SourceLink commit SHA, and `MigrationGuard.Testing` correctly depending on `MigrationGuard.Core 0.1.0`.
 
-Left to the human (credentials + outward-facing, by policy): create the nuget.org account and an API key
-scoped to `MigrationGuard.*`, add it as the `NUGET_API_KEY` secret, then `git tag v0.1.0 && git push
-origin v0.1.0`. Worth doing once published: reserve the `MigrationGuard.*` id prefix on nuget.org.
+Left to the human (account + outward-facing, by policy): create the nuget.org account, add the
+trusted-publishing policy (owner `Mefju08`, repo `Migration-Analyzer`, workflow `release.yml`, no
+environment), set the `NUGET_USER` secret to the nuget.org profile name, then
+`git tag v0.1.0 && git push origin v0.1.0`.
+
+Caveats recorded from the docs, not assumed:
+- Trusted Publishing is **rolling out gradually** — if the option is absent from the account, it is not
+  available yet and the API-key workflow (git history, commit `ce08643`) is the fallback.
+- A new policy can be **provisionally active for 7 days** (typically for private repos) until the first
+  successful publish supplies the repo/owner ids from GitHub; if nothing is published in that window the
+  policy goes inactive, and the window can be restarted at any time.
+- The docs describe policies as **owner-scoped** ("applies to all packages owned by the selected
+  owner") but do not explicitly state whether the very first push of a brand-new package id is covered.
+  If that push is rejected, one manual API-key push establishes ownership and trusted publishing takes
+  over afterwards.
+
+Worth doing once published: reserve the `MigrationGuard.*` id prefix on nuget.org so nobody can squat
+`MigrationGuard.Anything`.
 
 ## Definition of Done — status
 
