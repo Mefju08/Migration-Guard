@@ -72,10 +72,21 @@ public class FixturesContext : DbContext
         // json (not jsonb): the PostgreSQL docs recommend jsonb for most applications (MC0016).
         modelBuilder.Entity<Order>().Property(o => o.Payload).HasColumnType("json");
 
-        // A non-unique index over four columns (MC0017).
-        modelBuilder.Entity<Order>()
-            .HasIndex(o => new { o.CustomerId, o.Total, o.Quantity, o.CreatedAt });
+        // The four-column index from CreateWideOrderIndex (MC0017) was later removed from the model:
+        // the DropWideOrderIndex migration exercises MC0018 (DROP INDEX under ACCESS EXCLUSIVE).
     }
+}
+
+/// <summary>
+/// A context that owns no migrations — exercises the CLI's zero-migrations guard: pointing the tool at
+/// an assembly whose migrations belong to a different context must fail loudly, not report "clean".
+/// </summary>
+public class NoMigrationsContext : DbContext
+{
+    public DbSet<Customer> Customers => Set<Customer>();
+
+    protected override void OnConfiguring(DbContextOptionsBuilder options) =>
+        options.UseNpgsql("Host=localhost;Database=migrationguard_nomigrations;Username=fixtures;Password=fixtures");
 }
 
 public class FixturesContextFactory : IDesignTimeDbContextFactory<FixturesContext>

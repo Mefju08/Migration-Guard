@@ -35,6 +35,9 @@ internal static class Build
     public static RenameTableOperation RenameTable(string name, string newName) =>
         new() { Name = name, NewName = newName };
 
+    public static DropIndexOperation DropIndex(string table, string name) =>
+        new() { Table = table, Name = name };
+
     public static CreateIndexOperation CreateIndex(string table, string name, params string[] columns) =>
         new() { Table = table, Name = name, Columns = columns.Length == 0 ? ["Col"] : columns };
 

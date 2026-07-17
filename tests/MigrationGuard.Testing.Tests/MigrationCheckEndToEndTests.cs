@@ -50,7 +50,8 @@ public class MigrationCheckEndToEndTests
     [InlineData("AddOrderSequence", RuleIds.MC0014)]                                // identity column -> rewrite
     [InlineData("AddOrderCodeUnique", RuleIds.MC0015)]
     [InlineData("AddOrderPayloadJson", RuleIds.MC0016)]
-    [InlineData("CreateWideOrderIndex", RuleIds.MC0003, RuleIds.MC0017)]
+    [InlineData("CreateWideOrderIndex", RuleIds.MC0003, RuleIds.MC0017, RuleIds.MC0018)] // EF also drops the superseded IX_Orders_CustomerId
+    [InlineData("DropWideOrderIndex", RuleIds.MC0003, RuleIds.MC0018)] // EF re-creates the FK index the wide one covered
     public void Migration_ProducesExactlyTheExpectedRules(string migrationSuffix, params string[] expectedRules)
     {
         AnalysisResult result = MigrationCheck.Analyze<FixturesContext>(Postgres);
@@ -138,7 +139,8 @@ public class MigrationCheckEndToEndTests
                  .Severity(RuleIds.MC0012, Severity.Warning)
                  .Severity(RuleIds.MC0013, Severity.Warning)
                  .Severity(RuleIds.MC0014, Severity.Warning)
-                 .Severity(RuleIds.MC0015, Severity.Warning);
+                 .Severity(RuleIds.MC0015, Severity.Warning)
+                 .Severity(RuleIds.MC0018, Severity.Warning);
             }));
 
         Assert.Null(thrown);

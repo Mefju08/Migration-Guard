@@ -107,9 +107,9 @@ namespace MigrationGuard.Fixtures.Migrations
 
                     b.HasAlternateKey("Code");
 
-                    b.HasIndex("Total");
+                    b.HasIndex("CustomerId");
 
-                    b.HasIndex("CustomerId", "Total", "Quantity", "CreatedAt");
+                    b.HasIndex("Total");
 
                     b.ToTable("Orders", t =>
                         {

@@ -3,8 +3,9 @@ using System.Text;
 namespace MigrationGuard.Core;
 
 /// <summary>
-/// Renders diagnostics as plain text, modeled on compiler output:
-/// <c>MC0003 error: &lt;migration id&gt;: &lt;message&gt;</c>. No colors here — the Tool adds ANSI on top.
+/// Renders an analysis result as plain text: findings grouped per migration (the id is a header line,
+/// not repeated on every finding), an audit trail of <c>[SafeToRun]</c> acknowledgements with their
+/// recorded reasons, a summary and configuration notes. No colors here — the Tool adds ANSI on top.
 /// </summary>
 public static class DiagnosticFormatter
 {
@@ -12,43 +13,116 @@ public static class DiagnosticFormatter
     public static string FormatLine(Diagnostic diagnostic) =>
         $"{diagnostic.RuleId} {diagnostic.Severity.ToString().ToLowerInvariant()}: {diagnostic.MigrationId}: {diagnostic.Message}";
 
-    /// <summary>Full report: one block per diagnostic (line + safe/docs) plus a summary footer.</summary>
-    public static string FormatReport(IReadOnlyList<Diagnostic> diagnostics)
-    {
-        ArgumentNullException.ThrowIfNull(diagnostics);
+    /// <summary>Full report from bare diagnostics (no migration counts or suppressions available).</summary>
+    public static string FormatReport(IReadOnlyList<Diagnostic> diagnostics) =>
+        FormatReport(new AnalysisResult(diagnostics));
 
-        if (diagnostics.Count == 0)
-            return "MigrationGuard: no issues found.";
+    /// <summary>Full report: header with counts, findings grouped per migration, acknowledgements, summary, notes.</summary>
+    public static string FormatReport(AnalysisResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
 
         var sb = new StringBuilder();
-        sb.Append("MigrationGuard found ").Append(diagnostics.Count).Append(diagnostics.Count == 1 ? " issue:" : " issues:").Append('\n');
 
-        foreach (Diagnostic diagnostic in diagnostics)
+        if (result.Diagnostics.Count == 0)
         {
-            sb.Append('\n').Append(FormatLine(diagnostic)).Append('\n');
-            if (diagnostic.SafeAlternative is not null)
-                sb.Append("    safe: ").Append(diagnostic.SafeAlternative).Append('\n');
-            if (diagnostic.DocsLink is not null)
-                sb.Append("    docs: ").Append(diagnostic.DocsLink).Append('\n');
+            sb.Append("MigrationGuard: no issues found.");
+            AppendSuppressed(sb, result);
+            AppendNotes(sb, result);
+            return sb.ToString();
         }
 
-        sb.Append("\nSummary: ")
-          .Append(Count(diagnostics, Severity.Error)).Append(" error(s), ")
-          .Append(Count(diagnostics, Severity.Warning)).Append(" warning(s), ")
-          .Append(Count(diagnostics, Severity.Info)).Append(" info.");
+        AppendHeader(sb, result);
+
+        foreach (IGrouping<string, Diagnostic> migration in result.Diagnostics.GroupBy(d => d.MigrationId))
+        {
+            sb.Append('\n').Append(migration.Key).Append('\n');
+            foreach (Diagnostic diagnostic in migration)
+            {
+                sb.Append("  ")
+                  .Append(diagnostic.RuleId).Append(' ')
+                  .Append(diagnostic.Severity.ToString().ToLowerInvariant()).Append(": ")
+                  .Append(diagnostic.Message).Append('\n');
+                if (diagnostic.SafeAlternative is not null)
+                    sb.Append("      safe: ").Append(diagnostic.SafeAlternative).Append('\n');
+                if (diagnostic.DocsLink is not null)
+                    sb.Append("      docs: ").Append(diagnostic.DocsLink).Append('\n');
+            }
+        }
+
+        AppendSuppressed(sb, result);
+        AppendSummary(sb, result);
+        AppendNotes(sb, result);
 
         return sb.ToString();
     }
 
-    private static int Count(IReadOnlyList<Diagnostic> diagnostics, Severity severity)
+    private static void AppendHeader(StringBuilder sb, AnalysisResult result)
     {
-        int count = 0;
-        foreach (Diagnostic diagnostic in diagnostics)
+        int issues = result.Diagnostics.Count;
+        sb.Append("MigrationGuard found ").Append(issues).Append(issues == 1 ? " issue" : " issues");
+
+        if (result.AnalyzedMigrationCount > 0)
         {
-            if (diagnostic.Severity == severity)
-                count++;
+            int migrationsWithIssues = result.Diagnostics.Select(d => d.MigrationId).Distinct().Count();
+            sb.Append(" in ").Append(migrationsWithIssues)
+              .Append(" of ").Append(result.AnalyzedMigrationCount)
+              .Append(result.AnalyzedMigrationCount == 1 ? " migration" : " migrations");
         }
 
-        return count;
+        sb.Append(':').Append('\n');
+    }
+
+    /// <summary>Separates the next block from whatever precedes it with exactly one blank line.</summary>
+    private static void StartBlock(StringBuilder sb)
+    {
+        if (sb.Length == 0)
+            return;
+        if (sb[^1] != '\n')
+            sb.Append('\n');
+        if (sb.Length < 2 || sb[^2] != '\n')
+            sb.Append('\n');
+    }
+
+    private static void AppendSuppressed(StringBuilder sb, AnalysisResult result)
+    {
+        if (result.Suppressed.Count == 0)
+            return;
+
+        StartBlock(sb);
+        sb.Append("acknowledged by [SafeToRun] (").Append(result.Suppressed.Count).Append("):\n");
+        foreach (SuppressedDiagnostic suppressed in result.Suppressed)
+            sb.Append("  ")
+              .Append(suppressed.Diagnostic.RuleId).Append(' ')
+              .Append(suppressed.Diagnostic.MigrationId).Append(" — ")
+              .Append(suppressed.Reason).Append('\n');
+    }
+
+    private static void AppendSummary(StringBuilder sb, AnalysisResult result)
+    {
+        StartBlock(sb);
+        sb.Append("Summary: ")
+          .Append(result.Count(Severity.Error)).Append(" error(s), ")
+          .Append(result.Count(Severity.Warning)).Append(" warning(s), ")
+          .Append(result.Count(Severity.Info)).Append(" info");
+
+        if (result.Suppressed.Count > 0)
+            sb.Append(", ").Append(result.Suppressed.Count).Append(" acknowledged");
+        if (result.BaselinedMigrationCount > 0)
+            sb.Append(", ").Append(result.BaselinedMigrationCount).Append(" baselined");
+
+        sb.Append('.');
+    }
+
+    private static void AppendNotes(StringBuilder sb, AnalysisResult result)
+    {
+        foreach (string note in result.Notes)
+            sb.Append('\n').Append("note: ").Append(note);
+
+        Diagnostic? firstError = result.Diagnostics.FirstOrDefault(d => d.Severity == Severity.Error);
+        if (firstError is not null)
+            sb.Append('\n')
+              .Append("note: a reviewed-and-accepted operation can be acknowledged with ")
+              .Append($"[SafeToRun(\"{firstError.RuleId}\", \"why it is safe here\")] on the migration class.");
     }
 }

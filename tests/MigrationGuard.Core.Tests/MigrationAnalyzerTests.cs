@@ -10,7 +10,7 @@ public class MigrationAnalyzerTests
     [Fact]
     public void CreateDefault_WiresEveryRule()
     {
-        Assert.Equal(17, MigrationAnalyzer.DefaultRules().Count);
+        Assert.Equal(18, MigrationAnalyzer.DefaultRules().Count);
     }
 
     [Fact]
@@ -63,6 +63,52 @@ public class MigrationAnalyzerTests
         AnalysisResult result = _analyzer.Analyze([migration], _pg, options);
 
         Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public void Analyze_SuppressionsAndBaseline_StayVisibleOnTheResult()
+    {
+        // Silently vanishing suppressions are an audit hole: the result must say what was acknowledged
+        // (with the recorded reason) and how many migrations the baseline skipped.
+        var suppressedMigration = Build.Migration(
+            "002_Drop",
+            [Build.DropColumn("Users", "Email")],
+            down: null,
+            new SafeToRunSuppression(RuleIds.MC0001, "kolumna nieużywana od 2025"));
+        var baselinedMigration = Build.Migration("001_Legacy", [Build.DropColumn("Users", "Name")]);
+        var options = new AnalysisOptions { Baseline = new HashSet<string> { "001_Legacy" } };
+
+        AnalysisResult result = _analyzer.Analyze([baselinedMigration, suppressedMigration], _pg, options);
+
+        Assert.Empty(result.Diagnostics);
+        SuppressedDiagnostic suppressed = Assert.Single(result.Suppressed);
+        Assert.Equal(RuleIds.MC0001, suppressed.Diagnostic.RuleId);
+        Assert.Equal("kolumna nieużywana od 2025", suppressed.Reason);
+        Assert.Equal(1, result.BaselinedMigrationCount);
+        Assert.Equal(1, result.AnalyzedMigrationCount);
+    }
+
+    [Fact]
+    public void Analyze_UnknownProvider_AddsAConfigurationNote()
+    {
+        // The unknown-provider mode silently disables most rules — the result must say so instead of
+        // looking like a full clean bill of health.
+        MigrationInfo migration = Build.Migration("001_AddAge", [Build.AddColumn("Users", "Age")]);
+
+        AnalysisResult result = _analyzer.Analyze([migration], Build.UnknownProvider());
+
+        string note = Assert.Single(result.Notes);
+        Assert.Contains("provider not configured", note);
+    }
+
+    [Fact]
+    public void Analyze_ConfiguredProvider_HasNoNotes()
+    {
+        MigrationInfo migration = Build.Migration("001_AddAge", [Build.AddColumn("Users", "Age")]);
+
+        AnalysisResult result = _analyzer.Analyze([migration], _pg);
+
+        Assert.Empty(result.Notes);
     }
 
     [Fact]

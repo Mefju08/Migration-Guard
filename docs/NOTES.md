@@ -295,6 +295,53 @@ went green.
 - Nothing about xunit v3 or CPM needed special handling — the Testing package depends on no test
   framework, by design.
 
+## Batch U1–U5 + czytelność raportu (2026-07-17, po review użyteczności)
+
+Domknięcie trzech trybów „cichej zieleni" z review + reszta findings:
+
+**U1 — zero migracji = błąd, nie „clean".** Testing: guard w `MigrationCheck.Analyze` (throw z
+podpowiedzią o `MigrationsAssembly(...)`; opt-out `o.AllowNoMigrations`), nowa opcja
+`o.MigrationsAssembly`. CLI: exit 2 z tą samą diagnozą; fixture `NoMigrationsContext` przypina e2e.
+Świadomie NIE zrobione: rozwiązywanie kontekstu cross-assembly w CLI (split layout przez CLI wymaga
+pary fixture'ów — roadmap) i flaga `--allow-no-migrations` (brak realnego przypadku w CI).
+
+**U2 — unknown provider mówi.** `AnalysisResult.Notes` + nota z analyzera („provider not configured —
+provider-specific rules did not run"); renderują ją oba raporty, także na czystym przebiegu CLI.
+
+**U3 — baseline bez ręcznego przepisywania.** `MigrationCheck.WriteBaseline<TContext>(path)` i
+`migration-check --write-baseline` — oba przez `MigrationLoader.DiscoverMigrationIds` (czyta tylko
+atrybut `[Migration]`, więc działa nawet dla migracji o nierozwiązywalnych zależnościach); format z
+komentarzami, który `BaselineLoader` czyta wprost (test round-trip: cała historia w baseline →
+najostrzejsza analiza czysta). README: skrypty jq/PowerShell zastąpione generatorami.
+
+**U4 — suppresje i baseline widoczne.** `AnalysisResult` niesie `Suppressed` (diagnostyka + POWÓD z
+atrybutu), `BaselinedMigrationCount`, `AnalyzedMigrationCount`; analyzer je zbiera zamiast `continue`
+w ciszy. Raport: sekcja `acknowledged by [SafeToRun] (N)` z powodami — uzasadnienia wyciszeń są teraz
+w logu CI, nadużycie widać.
+
+**U5 — MC0018 DropIndex.** Zweryfikowane cytaty: PG „A normal DROP INDEX acquires an ACCESS EXCLUSIVE
+lock…" → Error z alternatywą `DROP INDEX CONCURRENTLY` (+ udokumentowane ograniczenia: UNIQUE/PK,
+partycje, brak transakcji). SQL Server milczy zgodnie z polityką faktów: docs opisują ONLINE tylko dla
+drop'ów klastrowych, żadnego faktu o blokowaniu przy nieklastrowych. Bonus walidacyjny: reguła od razu
+znalazła **ukryty DropIndex w istniejącym fixturze** — EF przy zastępowaniu indeksu szerszym emituje
+DropIndex+CreateIndex i dotąd nikt tego dropu nie widział (stąd `CreateWideOrderIndex` = MC0003+17+18).
+
+**Mniejsze:** `Ops.StartsStatement` dzieli statementy poza literałami `'...'` (z escape `''`) i
+komentarzami — `;` w literale nie fabrykuje statementu (6 nowych przypadków testowych, w tym kontrolne
+„prawdziwy UPDATE obok literału nadal raportuje"). `RuleDocs.Link` wskazuje tag wersji własnego builda
+(`/blob/v0.1.1/…`, fallback master) — linki w wydanym pakiecie przeżyją przenosiny plików na masterze;
+release'y są tag-driven, więc tag zawsze istnieje.
+
+**Raport przeprojektowany** (prośba usera o czytelność): nagłówek z licznikami
+(„found 21 issues in 15 of 19 migrations"), findings grupowane per migracja (id raz, jako nagłówek —
+nie powtarzane w każdej linii), sekcja acknowledged, rozszerzone Summary (`…, 1 acknowledged,
+12 baselined`), `note:` konfiguracyjne i trailer z gotowym do wklejenia
+`[SafeToRun("<id-pierwszego-błędu>", …)]`. Jedna struktura w `DiagnosticFormatter` (Testing) i
+`ConsoleReport` (CLI + kolory + sekcja failures); SARIF bez zmian.
+
+Testy: 206 → **232** (DropIndexRuleTests, ReportFormattingTests, AdoptionAndGuardTests,
+BaselineAndGuardTests, roll-upy w MigrationAnalyzerTests, literały w DataAndSchemaRuleTests).
+
 ## CLI: hint dla brakujących zależności (2026-07-17, po walidacji polowej 0.1.1)
 
 Walidacja 0.1.1 na pr.sites.cms znalazła lukę użyteczności CLI: `--assembly` wycelowane w `bin`

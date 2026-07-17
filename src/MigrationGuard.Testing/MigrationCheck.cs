@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using MigrationGuard.Core;
 
@@ -22,7 +23,7 @@ public static class MigrationCheck
         AnalysisResult result = Analyze<TContext>(configure);
 
         if (result.HasErrors)
-            throw new MigrationGuardException(result.Diagnostics, DiagnosticFormatter.FormatReport(result.Diagnostics));
+            throw new MigrationGuardException(result.Diagnostics, DiagnosticFormatter.FormatReport(result));
     }
 
     /// <summary>
@@ -31,21 +32,55 @@ public static class MigrationCheck
     /// configuration error, not a finding, and still throws <see cref="FileNotFoundException"/>.
     /// </summary>
     /// <exception cref="FileNotFoundException">A baseline path was configured but no such file exists.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Zero migrations were found — usually the migrations live in a different assembly
+    /// (<see cref="MigrationGuardOptions.MigrationsAssembly"/>); reporting that as clean would be a
+    /// silent false green. Opt out with <see cref="MigrationGuardOptions.AllowNoMigrations"/>.
+    /// </exception>
     public static AnalysisResult Analyze<TContext>(Action<MigrationGuardOptions>? configure = null)
         where TContext : DbContext
     {
         var options = new MigrationGuardOptions();
         configure?.Invoke(options);
         MigrationGuardConfiguration config = options.Build();
+        Assembly migrationsAssembly = options.MigrationsAssembly ?? typeof(TContext).Assembly;
 
         IReadOnlyList<MigrationInfo> migrations =
-            MigrationLoader.Load(typeof(TContext).Assembly, typeof(TContext), config.Provider.ActiveProvider);
+            MigrationLoader.Load(migrationsAssembly, typeof(TContext), config.Provider.ActiveProvider);
+
+        if (migrations.Count == 0 && !options.AllowNoMigrations)
+            throw new InvalidOperationException(
+                $"No migrations found for {typeof(TContext).Name} in assembly " +
+                $"'{migrationsAssembly.GetName().Name}'. If the migrations live in a different assembly " +
+                "(MigrationsAssembly(...) in your provider configuration), set " +
+                "o.MigrationsAssembly = typeof(SomeMigration).Assembly. If the project genuinely has no " +
+                "migrations yet, set o.AllowNoMigrations = true.");
 
         IReadOnlySet<string> baseline = LoadBaseline(config.BaselinePath, typeof(TContext));
 
         return MigrationAnalyzer
             .CreateDefault()
             .Analyze(migrations, config.CreateContext(), config.CreateOptions(baseline));
+    }
+
+    /// <summary>
+    /// Writes a baseline file listing every current migration id of <typeparamref name="TContext"/> —
+    /// one-off helper for adopting MigrationGuard in a project with existing migrations. Returns the
+    /// number of ids written. Reads only the [Migration] attribute, so it works even for migrations
+    /// whose dependencies cannot be loaded.
+    /// </summary>
+    public static int WriteBaseline<TContext>(string path, Action<MigrationGuardOptions>? configure = null)
+        where TContext : DbContext
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        var options = new MigrationGuardOptions();
+        configure?.Invoke(options);
+        Assembly migrationsAssembly = options.MigrationsAssembly ?? typeof(TContext).Assembly;
+
+        IReadOnlyList<string> ids = MigrationLoader.DiscoverMigrationIds(migrationsAssembly, typeof(TContext));
+        File.WriteAllText(path, BaselineWriter.Render(ids));
+        return ids.Count;
     }
 
     private static IReadOnlySet<string> LoadBaseline(string? path, Type contextType)

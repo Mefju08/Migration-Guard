@@ -29,6 +29,19 @@ public sealed class PostgreSqlProfile : ProviderProfile
         "Build the index without holding a write lock: migrationBuilder.Sql(\"CREATE INDEX CONCURRENTLY ...\", " +
         "suppressTransaction: true). CONCURRENTLY cannot run inside a transaction.";
 
+    // MC0018 — "A normal DROP INDEX acquires an ACCESS EXCLUSIVE lock on the table, blocking other
+    // accesses until the index drop can be completed." https://www.postgresql.org/docs/current/sql-dropindex.html
+    public override bool DropIndexLocksTable => true;
+
+    public override string? DropIndexRisk =>
+        "On PostgreSQL a normal DROP INDEX acquires an ACCESS EXCLUSIVE lock on the table, blocking " +
+        "other accesses until the drop completes.";
+
+    public override string? ConcurrentDropIndexSafeAlternative =>
+        "Drop the index without blocking: migrationBuilder.Sql(\"DROP INDEX CONCURRENTLY ...\", " +
+        "suppressTransaction: true). CONCURRENTLY cannot run inside a transaction, cannot drop indexes " +
+        "backing UNIQUE/PRIMARY KEY constraints, and does not work on partitioned tables.";
+
     // MC0004 — SET NOT NULL scans the whole table (under ACCESS EXCLUSIVE) unless a valid CHECK
     // constraint already proves no NULL exists. https://www.postgresql.org/docs/current/sql-altertable.html
     public override bool AnalyzesSetNotNull => true;

@@ -48,10 +48,11 @@ internal static class Ops
         || (op is SqlOperation sql && StartsStatement(sql.Sql, "UPDATE"));
 
     /// <summary>
-    /// True when any <c>;</c>-separated statement in <paramref name="sql"/> begins with
-    /// <paramref name="keyword"/>, after skipping leading <c>--</c> line comments and
-    /// <c>/* ... */</c> block comments. Still a naive scan rather than a parser (SPEC §8), but
-    /// anchoring at a statement start avoids matching the keyword inside DDL — "ON DELETE CASCADE",
+    /// True when any statement in <paramref name="sql"/> begins with <paramref name="keyword"/>, after
+    /// skipping leading <c>--</c> line comments and <c>/* ... */</c> block comments. Statements are
+    /// split on <c>;</c> outside single-quoted literals and comments, so a semicolon inside
+    /// <c>'a; UPDATE b'</c> does not fabricate a statement. Still a scan rather than a parser (SPEC §8),
+    /// but anchoring at a statement start avoids matching the keyword inside DDL — "ON DELETE CASCADE",
     /// "AFTER UPDATE".
     /// </summary>
     public static bool StartsStatement(string? sql, string keyword)
@@ -59,7 +60,7 @@ internal static class Ops
         if (sql is null)
             return false;
 
-        foreach (string statement in sql.Split(';'))
+        foreach (string statement in SplitStatements(sql))
         {
             string trimmed = SkipLeadingComments(statement);
             if (trimmed.StartsWith(keyword, StringComparison.OrdinalIgnoreCase)
@@ -68,6 +69,64 @@ internal static class Ops
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Splits on <c>;</c> that are outside single-quoted literals (with <c>''</c> escapes), <c>--</c>
+    /// line comments and <c>/* */</c> block comments. An unterminated literal or block comment swallows
+    /// the rest — conservative: no statement gets fabricated from unparseable text.
+    /// </summary>
+    private static IEnumerable<string> SplitStatements(string sql)
+    {
+        int start = 0;
+        int i = 0;
+        while (i < sql.Length)
+        {
+            char c = sql[i];
+            if (c == '\'')
+            {
+                i++;
+                while (i < sql.Length)
+                {
+                    if (sql[i] == '\'')
+                    {
+                        if (i + 1 < sql.Length && sql[i + 1] == '\'')
+                        {
+                            i += 2; // '' is an escaped quote, the literal continues
+                            continue;
+                        }
+
+                        i++;
+                        break;
+                    }
+
+                    i++;
+                }
+            }
+            else if (c == '-' && i + 1 < sql.Length && sql[i + 1] == '-')
+            {
+                int newline = sql.IndexOf('\n', i);
+                i = newline < 0 ? sql.Length : newline + 1;
+            }
+            else if (c == '/' && i + 1 < sql.Length && sql[i + 1] == '*')
+            {
+                int close = sql.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                i = close < 0 ? sql.Length : close + 2;
+            }
+            else if (c == ';')
+            {
+                yield return sql[start..i];
+                i++;
+                start = i;
+            }
+            else
+            {
+                i++;
+            }
+        }
+
+        if (start < sql.Length)
+            yield return sql[start..];
     }
 
     /// <summary>Skips whitespace, <c>--</c> line comments and <c>/* */</c> block comments at the start

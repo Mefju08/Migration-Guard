@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace MigrationGuard.Core;
 
 /// <summary>
@@ -11,6 +13,20 @@ public sealed class MigrationGuardOptions
 
     /// <summary>Target database. Defaults to unknown (only provider-agnostic rules fire).</summary>
     public ProviderProfile? Provider { get; set; }
+
+    /// <summary>
+    /// Assembly containing the migrations, when they do not live in the DbContext's own assembly
+    /// (projects using <c>MigrationsAssembly(...)</c> in the provider configuration). Defaults to the
+    /// context's assembly.
+    /// </summary>
+    public Assembly? MigrationsAssembly { get; set; }
+
+    /// <summary>
+    /// Permit a run that finds zero migrations (e.g. a project before its first migration). Default
+    /// false: zero migrations is treated as a misconfiguration — usually the migrations live in a
+    /// different assembly — and reporting it as "clean" would be a silent false green.
+    /// </summary>
+    public bool AllowNoMigrations { get; set; }
 
     /// <summary>Tables treated as large (stricter rules apply).</summary>
     public IReadOnlyList<string> LargeTables { get; set; } = Array.Empty<string>();

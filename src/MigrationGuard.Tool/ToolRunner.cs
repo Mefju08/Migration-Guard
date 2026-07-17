@@ -71,6 +71,23 @@ internal static class ToolRunner
             return Fail(error, WithHint($"failed to enumerate migrations: {ex.Message}", ex));
         }
 
+        // Zero migrations is a misconfiguration until proven otherwise — reporting it as "clean"
+        // would be the silent-green trap (the migrations usually live in a different assembly).
+        if (migrationTypes.Count == 0)
+            return Fail(error,
+                $"no migrations found for DbContext '{options.ContextName}' in {Path.GetFileName(assemblyPath)}. " +
+                "Point --assembly at the assembly EF Core generates migrations into — when they are split " +
+                "from the context (MigrationsAssembly(...) in the provider configuration), that is the " +
+                "migrations project's output, not the context's.");
+
+        if (options.WriteBaselinePath is { Length: > 0 } baselineOut)
+        {
+            IReadOnlyList<string> ids = MigrationLoader.DiscoverMigrationIds(targetAssembly, contextType);
+            File.WriteAllText(Path.GetFullPath(baselineOut), BaselineWriter.Render(ids));
+            output.WriteLine($"wrote {ids.Count} migration id(s) to {baselineOut}");
+            return 0;
+        }
+
         var migrations = new List<MigrationInfo>();
         var failures = new List<string>();
         string? failureHint = null;
@@ -110,7 +127,7 @@ internal static class ToolRunner
             if (format == "sarif")
                 output.WriteLine(SarifReport.Render(result.Diagnostics));
             else
-                ConsoleReport.Write(output, result.Diagnostics, failures, options.UseColor);
+                ConsoleReport.Write(output, result, failures, options.UseColor);
         }
         catch (Exception ex)
         {

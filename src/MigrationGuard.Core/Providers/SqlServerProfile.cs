@@ -60,6 +60,10 @@ public sealed class SqlServerProfile : ProviderProfile
         "ALTER TABLE ... WITH CHECK CHECK CONSTRAINT. Note the documented cost: the query optimizer " +
         "ignores constraints defined WITH NOCHECK until they are re-checked.";
 
+    // MC0018 — intentionally silent: the DROP INDEX docs describe ONLINE only for clustered-index
+    // drops and state no long-term locking fact for the nonclustered drops EF migrations generate.
+    // https://learn.microsoft.com/sql/t-sql/statements/drop-index-transact-sql
+
     // MC0008 — SQL Server lock timeout is set in milliseconds.
     public override string? LockTimeoutRecommendation =>
         "Set a lock timeout early in the migration: migrationBuilder.Sql(\"SET LOCK_TIMEOUT 5000\") (milliseconds).";

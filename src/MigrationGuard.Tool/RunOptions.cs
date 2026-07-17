@@ -8,4 +8,7 @@ internal sealed class RunOptions
     public string? ConfigPath { get; init; }
     public string Format { get; init; } = "text";
     public bool UseColor { get; init; }
+
+    /// <summary>When set, write a baseline file with every discovered migration id and exit (no analysis).</summary>
+    public string? WriteBaselinePath { get; init; }
 }

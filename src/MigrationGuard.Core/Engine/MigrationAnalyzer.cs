@@ -38,6 +38,7 @@ public sealed class MigrationAnalyzer
         new AddUniqueConstraintRule(), // MC0015
         new JsonColumnRule(),          // MC0016
         new WideIndexRule(),           // MC0017
+        new DropIndexRule(),           // MC0018
     ];
 
     public AnalysisResult Analyze(
@@ -50,11 +51,16 @@ public sealed class MigrationAnalyzer
         options ??= new AnalysisOptions();
 
         var diagnostics = new List<Diagnostic>();
+        var suppressed = new List<SuppressedDiagnostic>();
+        int baselined = 0;
 
         foreach (MigrationInfo migration in migrations)
         {
             if (options.Baseline.Contains(migration.Id))
+            {
+                baselined++;
                 continue;
+            }
 
             foreach (IMigrationRule rule in _rules)
             {
@@ -64,7 +70,10 @@ public sealed class MigrationAnalyzer
                 foreach (Diagnostic diagnostic in rule.Analyze(migration, ctx))
                 {
                     if (migration.IsSuppressed(diagnostic.RuleId))
+                    {
+                        suppressed.Add(new SuppressedDiagnostic(diagnostic, SuppressionReason(migration, diagnostic.RuleId)));
                         continue;
+                    }
 
                     Diagnostic effective = ApplySeverityOverride(diagnostic, options.SeverityOverrides);
                     if (effective.Severity == Severity.None)
@@ -75,8 +84,19 @@ public sealed class MigrationAnalyzer
             }
         }
 
-        return new AnalysisResult(diagnostics);
+        var notes = new List<string>();
+        if (ctx.Provider is UnknownProviderProfile)
+            notes.Add(
+                "provider not configured — provider-specific rules did not run. Set it to enable them: " +
+                "o.Provider = DbProvider.PostgreSql(17) / DbProvider.SqlServer(2022), or \"provider\" in migrationguard.json.");
+
+        return new AnalysisResult(diagnostics, suppressed, migrations.Count - baselined, baselined, notes);
     }
+
+    private static string SuppressionReason(MigrationInfo migration, string ruleId) =>
+        migration.Suppressions
+            .First(s => string.Equals(s.RuleId, ruleId, StringComparison.OrdinalIgnoreCase))
+            .Reason;
 
     /// <summary>A rule overridden to <see cref="Severity.None"/> is skipped without being run.</summary>
     private static bool IsDisabled(string ruleId, IReadOnlyDictionary<string, Severity> overrides) =>

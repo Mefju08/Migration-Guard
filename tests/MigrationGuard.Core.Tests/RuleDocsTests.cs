@@ -35,8 +35,9 @@ public class RuleDocsTests
     public void Link_UsesTheRepositoryThatActuallyHostsTheDocs()
     {
         // The docs: line of every diagnostic is only useful if it resolves; this pins the repo name and
-        // branch so a rename cannot silently turn every link into a 404.
+        // ref shape so a rename cannot silently turn every link into a 404. The ref is this build's own
+        // version tag (releases are tag-driven, so the tag exists for every shipped package).
         Assert.Equal("https://github.com/Mefju08/Migration-Analyzer", RuleDocs.RepositoryUrl);
-        Assert.Contains("/blob/master/", RuleDocs.Link(RuleIds.MC0001));
+        Assert.Matches(@"/blob/v\d+\.\d+\.\d+/docs/rules/MC0001\.md$", RuleDocs.Link(RuleIds.MC0001));
     }
 }

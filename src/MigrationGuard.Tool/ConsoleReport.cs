@@ -2,7 +2,11 @@ using MigrationGuard.Core;
 
 namespace MigrationGuard.Tool;
 
-/// <summary>Plain-text, compiler-style console output with optional ANSI colors.</summary>
+/// <summary>
+/// Console rendering of an analysis result: same shape as <see cref="DiagnosticFormatter"/> (findings
+/// grouped per migration, acknowledgements, summary, notes) plus the per-migration read failures and
+/// optional ANSI colors.
+/// </summary>
 internal static class ConsoleReport
 {
     private static readonly string Esc = ((char)27).ToString();
@@ -13,39 +17,104 @@ internal static class ConsoleReport
 
     public static void Write(
         TextWriter output,
-        IReadOnlyList<Diagnostic> diagnostics,
+        AnalysisResult result,
         IReadOnlyList<string> failures,
         bool useColor)
     {
-        foreach (Diagnostic d in diagnostics)
-        {
-            string severity = d.Severity.ToString().ToLowerInvariant();
-            string label = useColor ? $"{ColorFor(d.Severity)}{severity}{Reset}" : severity;
-            output.WriteLine($"{d.RuleId} {label}: {d.MigrationId}: {d.Message}");
-            if (d.SafeAlternative is not null)
-                output.WriteLine($"    safe: {d.SafeAlternative}");
-            if (d.DocsLink is not null)
-                output.WriteLine($"    docs: {d.DocsLink}");
-        }
-
-        foreach (string failure in failures)
-        {
-            string label = useColor ? $"{Red}could not analyze{Reset}" : "could not analyze";
-            output.WriteLine($"{label}: {failure}");
-        }
+        IReadOnlyList<Diagnostic> diagnostics = result.Diagnostics;
 
         if (diagnostics.Count == 0 && failures.Count == 0)
         {
             output.WriteLine("MigrationGuard: no issues found.");
+            WriteSuppressed(output, result);
+            WriteNotes(output, result, includeSafeToRunHint: false);
             return;
         }
 
-        int errors = diagnostics.Count(d => d.Severity == Severity.Error);
-        int warnings = diagnostics.Count(d => d.Severity == Severity.Warning);
-        int infos = diagnostics.Count(d => d.Severity == Severity.Info);
+        if (diagnostics.Count > 0)
+        {
+            WriteHeader(output, result);
+
+            foreach (IGrouping<string, Diagnostic> migration in diagnostics.GroupBy(d => d.MigrationId))
+            {
+                output.WriteLine();
+                output.WriteLine(migration.Key);
+                foreach (Diagnostic d in migration)
+                {
+                    string severity = d.Severity.ToString().ToLowerInvariant();
+                    string label = useColor ? $"{ColorFor(d.Severity)}{severity}{Reset}" : severity;
+                    output.WriteLine($"  {d.RuleId} {label}: {d.Message}");
+                    if (d.SafeAlternative is not null)
+                        output.WriteLine($"      safe: {d.SafeAlternative}");
+                    if (d.DocsLink is not null)
+                        output.WriteLine($"      docs: {d.DocsLink}");
+                }
+            }
+        }
+
+        if (failures.Count > 0)
+        {
+            output.WriteLine();
+            foreach (string failure in failures)
+            {
+                string label = useColor ? $"{Red}could not analyze{Reset}" : "could not analyze";
+                output.WriteLine($"{label}: {failure}");
+            }
+        }
+
+        WriteSuppressed(output, result);
 
         output.WriteLine();
-        output.WriteLine($"Summary: {errors} error(s), {warnings} warning(s), {infos} info, {failures.Count} not analyzed.");
+        output.Write($"Summary: {result.Count(Severity.Error)} error(s), " +
+                     $"{result.Count(Severity.Warning)} warning(s), " +
+                     $"{result.Count(Severity.Info)} info, " +
+                     $"{failures.Count} not analyzed");
+        if (result.Suppressed.Count > 0)
+            output.Write($", {result.Suppressed.Count} acknowledged");
+        if (result.BaselinedMigrationCount > 0)
+            output.Write($", {result.BaselinedMigrationCount} baselined");
+        output.WriteLine(".");
+
+        WriteNotes(output, result, includeSafeToRunHint: result.HasErrors);
+    }
+
+    private static void WriteHeader(TextWriter output, AnalysisResult result)
+    {
+        int issues = result.Diagnostics.Count;
+        string header = $"MigrationGuard found {issues} {(issues == 1 ? "issue" : "issues")}";
+
+        if (result.AnalyzedMigrationCount > 0)
+        {
+            int migrationsWithIssues = result.Diagnostics.Select(d => d.MigrationId).Distinct().Count();
+            header += $" in {migrationsWithIssues} of {result.AnalyzedMigrationCount} " +
+                      (result.AnalyzedMigrationCount == 1 ? "migration" : "migrations");
+        }
+
+        output.WriteLine(header + ":");
+    }
+
+    private static void WriteSuppressed(TextWriter output, AnalysisResult result)
+    {
+        if (result.Suppressed.Count == 0)
+            return;
+
+        output.WriteLine();
+        output.WriteLine($"acknowledged by [SafeToRun] ({result.Suppressed.Count}):");
+        foreach (SuppressedDiagnostic suppressed in result.Suppressed)
+            output.WriteLine($"  {suppressed.Diagnostic.RuleId} {suppressed.Diagnostic.MigrationId} — {suppressed.Reason}");
+    }
+
+    private static void WriteNotes(TextWriter output, AnalysisResult result, bool includeSafeToRunHint)
+    {
+        foreach (string note in result.Notes)
+            output.WriteLine($"note: {note}");
+
+        if (includeSafeToRunHint)
+        {
+            Diagnostic firstError = result.Diagnostics.First(d => d.Severity == Severity.Error);
+            output.WriteLine("note: a reviewed-and-accepted operation can be acknowledged with " +
+                             $"[SafeToRun(\"{firstError.RuleId}\", \"why it is safe here\")] on the migration class.");
+        }
     }
 
     private static string ColorFor(Severity severity) => severity switch

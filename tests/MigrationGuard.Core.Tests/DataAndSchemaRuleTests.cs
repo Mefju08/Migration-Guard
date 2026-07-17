@@ -102,4 +102,28 @@ public class DataAndSchemaRuleTests
 
         Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
     }
+
+    [Theory]
+    // The keyword sits inside a single-quoted literal — a ; in the literal must not fabricate a statement.
+    [InlineData("INSERT INTO \"Log\" (\"Note\") VALUES ('done; UPDATE next batch')")]
+    [InlineData("INSERT INTO \"Log\" (\"Note\") VALUES ('it''s done; DELETE later')")]
+    [InlineData("COMMENT ON TABLE \"Users\" IS 'audit; UPDATE policy applies'")]
+    public void Analyze_KeywordInsideStringLiteral_IsSilent(string sql)
+    {
+        MigrationInfo migration = Build.Migration("010_Literal", [Build.Sql(sql)]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
+    }
+
+    [Theory]
+    // Control group: literals and comments around a REAL data statement must not mask it.
+    [InlineData("INSERT INTO \"Log\" VALUES ('x; y'); UPDATE \"Users\" SET \"Age\" = 0")]
+    [InlineData("/* setup; notes */ UPDATE \"Users\" SET \"Age\" = 0")]
+    [InlineData("UPDATE \"Users\" SET \"Note\" = 'it''s; fine'")]
+    public void Analyze_RealDataChangeAroundLiteralsAndComments_StillReportsWarning(string sql)
+    {
+        MigrationInfo migration = Build.Migration("011_Data", [Build.Sql(sql)]);
+
+        Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+    }
 }

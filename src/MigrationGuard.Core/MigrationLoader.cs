@@ -51,6 +51,17 @@ public static class MigrationLoader
         return types;
     }
 
+    /// <summary>
+    /// Migration ids for the context, ordered — read from the <c>[Migration]</c> attribute without
+    /// instantiating anything, so it works even when a migration's dependencies cannot be resolved.
+    /// Used to generate baseline files.
+    /// </summary>
+    public static IReadOnlyList<string> DiscoverMigrationIds(Assembly assembly, Type contextType) =>
+        DiscoverMigrationTypes(assembly, contextType)
+            .Select(type => type.GetCustomAttribute<MigrationAttribute>()?.Id ?? type.Name)
+            .OrderBy(id => id, StringComparer.Ordinal)
+            .ToArray();
+
     /// <summary>Instantiates one migration and reads its operation model via <paramref name="activeProvider"/>.</summary>
     public static MigrationInfo Read(Type migrationType, string activeProvider)
     {

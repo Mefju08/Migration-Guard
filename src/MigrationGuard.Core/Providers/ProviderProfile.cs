@@ -51,6 +51,13 @@ public abstract class ProviderProfile
     public virtual string? AddCheckConstraintRisk => null;
     public virtual string? AddCheckConstraintSafeAlternative => null;
 
+    // MC0018 — DROP INDEX ---------------------------------------------------
+    public virtual bool DropIndexLocksTable => false;
+
+    /// <summary>Provider-specific sentence describing why dropping an index hurts.</summary>
+    public virtual string? DropIndexRisk => null;
+    public virtual string? ConcurrentDropIndexSafeAlternative => null;
+
     // MC0013 — ADD stored generated column ---------------------------------
     public virtual bool AddStoredGeneratedColumnRewrites => false;
     public virtual string? AddStoredGeneratedColumnSafeAlternative => null;

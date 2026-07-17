@@ -18,6 +18,10 @@ var formatOption = new Option<string>("--format")
     Description = "Output format: text (default) or sarif.",
     DefaultValueFactory = _ => "text",
 };
+var writeBaselineOption = new Option<string?>("--write-baseline")
+{
+    Description = "Write every discovered migration id to this baseline file and exit (adoption in an existing project).",
+};
 
 var root = new RootCommand("MigrationGuard — analyze EF Core migrations for production-dangerous operations.")
 {
@@ -25,6 +29,7 @@ var root = new RootCommand("MigrationGuard — analyze EF Core migrations for pr
     contextOption,
     configOption,
     formatOption,
+    writeBaselineOption,
 };
 
 root.SetAction(parseResult =>
@@ -36,6 +41,7 @@ root.SetAction(parseResult =>
         ConfigPath = parseResult.GetValue(configOption),
         Format = parseResult.GetValue(formatOption) ?? "text",
         UseColor = !Console.IsOutputRedirected && Environment.GetEnvironmentVariable("NO_COLOR") is null,
+        WriteBaselinePath = parseResult.GetValue(writeBaselineOption),
     };
 
     return ToolRunner.Run(options, Console.Out, Console.Error);

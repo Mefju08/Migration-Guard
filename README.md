@@ -46,19 +46,22 @@ public class MigrationSafetyTests
 **3. Run it.** The test fails with the full report as its message:
 
 ```
-MigrationGuard found 5 issues:
+MigrationGuard found 5 issues in 4 of 19 migrations:
 
-MC0003 error: 20260716160205_CreateCustomerEmailIndex: Creates index "IX_Customers_Email" on "Customers". On PostgreSQL a plain index build holds table locks for the duration of the build.
-    safe: Build the index without holding a write lock: migrationBuilder.Sql("CREATE INDEX CONCURRENTLY ...", suppressTransaction: true). CONCURRENTLY cannot run inside a transaction.
-    docs: https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0003.md
+20260716160205_CreateCustomerEmailIndex
+  MC0003 error: Creates index "IX_Customers_Email" on "Customers". On PostgreSQL a plain index build holds table locks for the duration of the build.
+      safe: Build the index without holding a write lock: migrationBuilder.Sql("CREATE INDEX CONCURRENTLY ...", suppressTransaction: true). CONCURRENTLY cannot run inside a transaction.
+      docs: https://github.com/Mefju08/Migration-Analyzer/blob/v0.1.2/docs/rules/MC0003.md
 
-MC0001 error: 20260716160227_DropCustomerBio: Drops column "Bio" from "Customers". During a rolling deploy, old app instances still read/write this column.
-    safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
-    docs: https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0001.md
+20260716160227_DropCustomerBio
+  MC0001 error: Drops column "Bio" from "Customers". During a rolling deploy, old app instances still read/write this column.
+      safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
+      docs: https://github.com/Mefju08/Migration-Analyzer/blob/v0.1.2/docs/rules/MC0001.md
 
 …
 
 Summary: 5 error(s), 0 warning(s), 0 info.
+note: a reviewed-and-accepted operation can be acknowledged with [SafeToRun("MC0003", "why it is safe here")] on the migration class.
 ```
 
 *(abridged — that is real output from this repo's fixture migrations)*
@@ -136,22 +139,21 @@ them entirely, so the tool only judges what you write from now on.
 ["20240101120000_InitialCreate", "20240115090000_AddOrders"]
 ```
 
-A migration id is simply its file name without `.cs`. To generate the file from what you already have:
+A migration id is simply its file name without `.cs`. Generate the file with either built-in generator
+— no scripting required:
+
+```csharp
+// one-off (e.g. in a temporary test) — writes every current migration id, returns the count
+MigrationCheck.WriteBaseline<AppDbContext>("migrationguard.baseline.json");
+```
 
 ```bash
-# bash (requires jq)
-ls Migrations/*.cs | grep -vE '\.Designer\.cs$|ModelSnapshot\.cs$' \
-  | xargs -n1 basename | sed 's/\.cs$//' \
-  | jq -R . | jq -s . > migrationguard.baseline.json
+dotnet migration-check --assembly bin/Debug/net8.0/MyApp.dll --context AppDbContext \
+    --write-baseline migrationguard.baseline.json
 ```
 
-```powershell
-# PowerShell
-Get-ChildItem Migrations/*.cs |
-  Where-Object { $_.Name -notlike '*.Designer.cs' -and $_.Name -notlike '*ModelSnapshot.cs' } |
-  ForEach-Object { $_.BaseName } |
-  ConvertTo-Json | Set-Content migrationguard.baseline.json
-```
+Baselined migrations stay visible: the report's summary counts them (`… 12 baselined.`), so a run
+that skipped half the history cannot read as a full clean bill of health.
 
 Then point at it, and make sure the file reaches the test's output directory:
 
@@ -192,18 +194,32 @@ dotnet migration-check \
 | `--context` | yes | DbContext name — simple (`AppDbContext`) or full |
 | `--config` | no | Path to `migrationguard.json`; without it the provider is unknown and only provider-agnostic rules run |
 | `--format` | no | `text` (default) or `sarif` |
+| `--write-baseline` | no | Write every discovered migration id to this file and exit — adoption in an existing project |
 
-Real output, mixing severities:
+Real output — findings grouped per migration, `[SafeToRun]` acknowledgements kept visible for audit:
 
 ```
-MC0001 error: 20260716160227_DropCustomerBio: Drops column "Bio" from "Customers". …
-    safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
-    docs: https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0001.md
-MC0007 warning: 20260717063332_AddOrderSummaryWithBackfill: Mixes a data change (UPDATE/DELETE) with schema changes …
-MC0010 info: 20260717063332_AddOrderSummaryWithBackfill: Raw SQL that MigrationGuard cannot analyze — review it manually …
+MigrationGuard found 3 issues in 2 of 19 migrations:
 
-Summary: 2 error(s), 1 warning(s), 1 info, 0 not analyzed.
+20260716160227_DropCustomerBio
+  MC0001 error: Drops column "Bio" from "Customers". …
+      safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
+      docs: https://github.com/Mefju08/Migration-Analyzer/blob/v0.1.2/docs/rules/MC0001.md
+
+20260717063332_AddOrderSummaryWithBackfill
+  MC0007 warning: Mixes a data change (UPDATE/DELETE) with schema changes …
+  MC0010 info: Raw SQL that MigrationGuard cannot analyze — review it manually …
+
+acknowledged by [SafeToRun] (1):
+  MC0003 20260716160326_CreateOrderTotalIndexSafe — Orders is small here; a blocking index build is acceptable.
+
+Summary: 1 error(s), 1 warning(s), 1 info, 0 not analyzed, 1 acknowledged.
+note: a reviewed-and-accepted operation can be acknowledged with [SafeToRun("MC0001", "why it is safe here")] on the migration class.
 ```
+
+Docs links point at this build's own version tag, so they stay valid even after files move on `master`.
+When the analysis runs without a configured provider, the report says so in a `note:` — provider-specific
+rules are inactive in that mode, and silence would read as a clean bill of health.
 
 **Exit codes:** `0` clean · `1` violations at Error severity · `2` tool failure — bad arguments, the
 assembly or context could not be loaded, or a migration could not be analyzed. Exit 2 is deliberate:
@@ -292,6 +308,14 @@ Everything is available both in code and in `migrationguard.json`:
 | `largeTables` | `o.LargeTables = ["users"]` | Enables MC0008 and MC0011, which only matter at size |
 | `severity` | `o.Severity(id, Severity.Warning)` | `error` \| `warning` \| `info` \| `none` |
 | `baseline` | `o.Baseline = "..."` | JSON array of migration ids to skip |
+| — | `o.MigrationsAssembly = typeof(SomeMigration).Assembly` | When migrations live outside the context's assembly (`MigrationsAssembly(...)`) |
+| — | `o.AllowNoMigrations = true` | Permit a run that finds zero migrations (default: that throws — see below) |
+
+**Zero migrations found = error, not "clean".** With migrations generated into a separate project,
+the default lookup (the context's own assembly) finds nothing — and a green test that analyzed
+nothing would be a false sense of safety. Both the Testing package and the CLI fail loudly in that
+case; set `o.MigrationsAssembly` to point at the right assembly, or `o.AllowNoMigrations = true` for
+a project that genuinely has no migrations yet.
 
 `none` disables a rule completely — the same convention `.editorconfig` uses for diagnostics; in code
 that is `o.Disable("MC0017")`.
@@ -323,13 +347,14 @@ small table their operations are harmless: MC0011 (adding a NOT NULL column with
 | [MC0015](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0015.md) | Error (PG) | Adding a unique constraint (ACCESS EXCLUSIVE) |
 | [MC0016](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0016.md) | Warning (PG) | Adding a `json` column (docs recommend `jsonb`) |
 | [MC0017](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0017.md) | Info | Non-unique index over more than three columns |
+| [MC0018](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0018.md) | Error (PG) | Dropping an index (ACCESS EXCLUSIVE; also fires on the implicit drop when EF replaces an index) |
 
 Each rule's page states what EF generates, why it hurts, the safe alternative with code, and links to
 the official documentation the behavior came from.
 
 ### Providers
 
-- **PostgreSQL** — fully modeled (all 17 rules).
+- **PostgreSQL** — fully modeled (all 18 rules).
 - **SQL Server** — modeled from verified Microsoft documentation: the Sch-M lock taken by ALTER TABLE,
   WITH CHECK validation of new constraints (safe path: `WITH NOCHECK` + re-check), `ONLINE = ON`
   (2016+), and the 2012+/Enterprise metadata-only fast path for constant defaults. MC0003/MC0004 are

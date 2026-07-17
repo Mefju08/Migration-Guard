@@ -20,4 +20,5 @@ public static class RuleIds
     public const string MC0015 = "MC0015"; // AddUniqueConstraint (ACCESS EXCLUSIVE)
     public const string MC0016 = "MC0016"; // AddColumn json (prefer jsonb)
     public const string MC0017 = "MC0017"; // non-unique index over many columns
+    public const string MC0018 = "MC0018"; // DropIndex (ACCESS EXCLUSIVE)
 }
