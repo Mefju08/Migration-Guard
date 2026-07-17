@@ -7,7 +7,7 @@ namespace MigrationGuard.Tool;
 /// <summary>Renders diagnostics as SARIF 2.1.0 (drives GitHub PR annotations).</summary>
 internal static class SarifReport
 {
-    private const string InformationUri = "https://github.com/Mefju08/MigrationGuard";
+    private static string InformationUri => RuleDocs.RepositoryUrl;
 
     public static string Render(IReadOnlyList<Diagnostic> diagnostics)
     {

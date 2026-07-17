@@ -188,6 +188,32 @@ constraint rule appears.
 
 Totals after review: **161 tests** (109 Core · 44 Testing · 8 Tool).
 
+## Usage documentation (README rewrite)
+
+The README was an overview that read like a spec summary; rewritten as a usage-first guide: quick start
+(install → one test → real output), a "a check fired, now what?" decision guide (fix / `[SafeToRun]` /
+baseline / severity), adoption on an existing repo, CLI reference, CI with SARIF PR annotations,
+configuration reference, custom rules, and how it works.
+
+**Every output sample in it is real**, captured from this repo's fixtures rather than written by hand
+(a throwaway test printed the thrown report; the CLI samples come from actual runs).
+
+**Bug found while writing it** — now that `origin` exists, the hardcoded URLs were plainly wrong: the
+repo is `Mefju08/Migration-Analyzer` on `master`, but the code said `Mefju08/MigrationGuard` on `main`.
+That meant **every `docs:` link in every diagnostic was a 404**, plus the SARIF `helpUri`/`informationUri`
+and the `RepositoryUrl`/`PackageProjectUrl` baked into all four nupkgs. Fixed and consolidated:
+`RuleDocs.RepositoryUrl` is now the single source, which `SarifReport` reuses. Three tests pin it —
+including `EveryRule_HasADocsPage`, which walks `DefaultRules()` and asserts a `docs/rules/{id}.md`
+exists, mechanically enforcing DoD §2 (a rule can no longer ship without its page).
+
+**The README's custom-rule example is a real test** (`CustomRuleTests`), not a snippet: it composes a
+user rule with `DefaultRules()` through the public engine API and proves `[SafeToRun]` and severity
+overrides work on custom rules exactly as on built-in ones — which is what backs the "custom checks →
+`IMigrationRule`" parity claim. Documented honestly that `MigrationCheck.Assert` always uses the
+built-in set, so custom rules mean composing `MigrationLoader` + `MigrationAnalyzer` yourself.
+
+Totals: **168 tests** (112 Core · 48 Testing · 8 Tool).
+
 ## Definition of Done — status
 
 1. ✅ `MigrationCheck.Assert<FixturesContext>()` fails with exactly the expected diagnostics; passes after `[SafeToRun]`/baseline/severity (Testing.Tests).

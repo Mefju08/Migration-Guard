@@ -1,66 +1,300 @@
 # MigrationGuard
 
-**Catch dangerous EF Core migrations before they reach production.** MigrationGuard analyzes your
-migrations and fails the build when one contains an operation that is risky on a live database —
-long locks, table rewrites, rolling-deploy breakage, or irreversible data loss.
+**Catch dangerous EF Core migrations before they reach production.** MigrationGuard reads your
+migrations and fails the build when one contains an operation that is risky on a live database.
+
+```
+MC0001 error: 20260716160227_DropCustomerBio: Drops column "Bio" from "Customers". During a rolling deploy, old app instances still read/write this column.
+    safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
+    docs: https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0001.md
+```
+
+It catches four families of problem:
+
+- **Rolling-deploy breakage** — dropping or renaming a column while the previous app version is still serving traffic.
+- **Long locks** — a plain `CREATE INDEX`, `SET NOT NULL`, or a new constraint blocking reads/writes while it scans.
+- **Table rewrites** — changing a column type, or adding a stored generated / identity column.
+- **Irreversible data loss** — a `Down` that throws away what `Up` backfilled.
 
 It is the .NET equivalent of Ruby's [`strong_migrations`](https://github.com/ankane/strong_migrations),
 which had no counterpart in the .NET ecosystem.
 
-MigrationGuard analyzes the **EF Core semantic model** (`Migration.UpOperations`) — not source code,
-not SQL. No Roslyn, no SQL parsing (see [ADR-001](docs/adr/ADR-001-analysis-layer.md)).
+---
 
-## Two ways to use it
+## Quick start
 
-### 1. Test assertion (recommended)
+**1. Install** into your existing test project:
 
-Add one line to your existing test project. This is the guaranteed path — the migrations assembly is
-already loaded in the test process.
+```bash
+dotnet add package MigrationGuard.Testing
+```
+
+**2. Add one test:**
 
 ```csharp
-using MigrationGuard.Testing;
 using MigrationGuard.Core;
+using MigrationGuard.Testing;
 
 public class MigrationSafetyTests
 {
     [Fact]
     public void Migrations_are_production_safe() =>
-        MigrationCheck.Assert<AppDbContext>(o =>
-        {
-            o.Provider    = DbProvider.PostgreSql(version: 16);
-            o.LargeTables = ["users", "events"];        // stricter rules apply
-            o.Baseline    = "migrationguard.baseline.json";
-            o.Severity("MC0009", Severity.Warning);      // tune per rule
-            o.Disable("MC0017");                         // or turn one off entirely
-        });
+        MigrationCheck.Assert<AppDbContext>(o => o.Provider = DbProvider.PostgreSql(version: 16));
 }
 ```
 
-The assertion throws with a full report when any rule fires at **Error** severity. Warnings and info
-are advisory (surface them via the CLI or `MigrationCheck.Analyze<T>()`).
+**3. Run it.** The test fails with the full report as its message:
 
-> The entry point is `MigrationCheck`, not `MigrationGuard` — the latter collides with the library's
-> namespaces at compile time (`CS0434`). See [ADR-003](docs/adr/ADR-003-entry-point-naming.md).
+```
+MigrationGuard found 5 issues:
 
-### 2. Global CLI tool
+MC0003 error: 20260716160205_CreateCustomerEmailIndex: Creates index "IX_Customers_Email" on "Customers". On PostgreSQL a plain index build holds table locks for the duration of the build.
+    safe: Build the index without holding a write lock: migrationBuilder.Sql("CREATE INDEX CONCURRENTLY ...", suppressTransaction: true). CONCURRENTLY cannot run inside a transaction.
+    docs: https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0003.md
 
-For CI pipelines that analyze a compiled assembly:
+MC0001 error: 20260716160227_DropCustomerBio: Drops column "Bio" from "Customers". During a rolling deploy, old app instances still read/write this column.
+    safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
+    docs: https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0001.md
+
+…
+
+Summary: 5 error(s), 0 warning(s), 0 info.
+```
+
+*(abridged — that is real output from this repo's fixture migrations)*
+
+No database is involved. MigrationGuard reads EF Core's own operation model, so the test is as fast as
+any unit test and runs anywhere.
+
+> **Why `MigrationCheck` and not `MigrationGuard`?** A type named `MigrationGuard` cannot coexist with
+> the library's `MigrationGuard.*` namespaces — the compiler rejects it with `CS0434`. See
+> [ADR-003](docs/adr/ADR-003-entry-point-naming.md).
+
+---
+
+## A check fired. Now what?
+
+You have four options, roughly in order of preference.
+
+### 1. Fix it — follow the `safe:` line
+
+Every diagnostic carries the safe alternative for that exact operation, and the `docs:` link explains
+what the database does and why. For MC0003 on PostgreSQL:
+
+```csharp
+// instead of migrationBuilder.CreateIndex(...)
+migrationBuilder.Sql(
+    "CREATE INDEX CONCURRENTLY IX_Customers_Email ON \"Customers\" (\"Email\")",
+    suppressTransaction: true);
+```
+
+### 2. Suppress one rule on one migration — `[SafeToRun]`
+
+When you have checked and it genuinely is safe. The reason is required, so the decision stays auditable
+in review and in `git blame`:
+
+```csharp
+using MigrationGuard.Annotations;
+
+[SafeToRun("MC0003", "table has 200 rows, verified 2026-07-12")]
+public partial class AddUserIndex : Migration { }
+```
+
+> This attribute goes on the migration, so the project that **owns your migrations** needs
+> `dotnet add package MigrationGuard.Annotations`. It is netstandard2.0 with zero dependencies — that
+> is the whole reason it ships separately from the engine.
+
+### 3. Ignore everything that already shipped — baseline
+
+See [Adopting on an existing project](#adopting-on-an-existing-project) below.
+
+### 4. Tune the rule globally — severity
+
+Downgrade a rule so it reports without failing the build, or turn it off completely:
+
+```csharp
+MigrationCheck.Assert<AppDbContext>(o =>
+{
+    o.Provider = DbProvider.PostgreSql(16);
+    o.Severity("MC0009", Severity.Warning);  // report, don't fail
+    o.Disable("MC0017");                     // off entirely
+});
+```
+
+Only **Error** fails the build. `Warning` and `Info` are advisory — to see them, use the CLI or the
+non-throwing `MigrationCheck.Analyze<AppDbContext>()`, which returns the `AnalysisResult` instead.
+
+---
+
+## Adopting on an existing project
+
+A repo with existing migrations will light up on the first run — those migrations already shipped, and
+rewriting history helps nobody. Baseline them: list their ids in a JSON file and MigrationGuard skips
+them entirely, so the tool only judges what you write from now on.
+
+```json
+["20240101120000_InitialCreate", "20240115090000_AddOrders"]
+```
+
+A migration id is simply its file name without `.cs`. To generate the file from what you already have:
+
+```bash
+# bash (requires jq)
+ls Migrations/*.cs | grep -vE '\.Designer\.cs$|ModelSnapshot\.cs$' \
+  | xargs -n1 basename | sed 's/\.cs$//' \
+  | jq -R . | jq -s . > migrationguard.baseline.json
+```
+
+```powershell
+# PowerShell
+Get-ChildItem Migrations/*.cs |
+  Where-Object { $_.Name -notlike '*.Designer.cs' -and $_.Name -notlike '*ModelSnapshot.cs' } |
+  ForEach-Object { $_.BaseName } |
+  ConvertTo-Json | Set-Content migrationguard.baseline.json
+```
+
+Then point at it, and make sure the file reaches the test's output directory:
+
+```csharp
+MigrationCheck.Assert<AppDbContext>(o =>
+{
+    o.Provider = DbProvider.PostgreSql(16);
+    o.Baseline = "migrationguard.baseline.json";
+});
+```
+
+```xml
+<None Update="migrationguard.baseline.json" CopyToOutputDirectory="PreserveNewest" />
+```
+
+A relative path is resolved against the working directory first, then against the context assembly's
+directory. If it resolves to nothing you get a `FileNotFoundException` — a configuration error, not a
+finding.
+
+---
+
+## Command-line tool
+
+For pipelines that analyze a **compiled** assembly rather than running your test suite:
 
 ```bash
 dotnet tool install --global MigrationGuard.Tool
+
 dotnet migration-check \
-    --assembly bin/Release/net8.0/MyApp.dll \
+    --assembly src/MyApp/bin/Release/net8.0/MyApp.dll \
     --context AppDbContext \
-    --config migrationguard.json \
-    --format sarif        # text (default) or sarif for GitHub PR annotations
+    --config migrationguard.json
 ```
 
-The CLI loads your compiled migrations assembly in an isolated `AssemblyLoadContext`
-([ADR-002](docs/adr/ADR-002-assembly-loading.md)). It is best-effort by contract: if a migration
-cannot be analyzed it is reported and the run fails safe (exit 2) rather than passing silently.
+| Option | Required | Meaning |
+|---|---|---|
+| `--assembly` | yes | Path to the compiled assembly containing the migrations |
+| `--context` | yes | DbContext name — simple (`AppDbContext`) or full |
+| `--config` | no | Path to `migrationguard.json`; without it the provider is unknown and only provider-agnostic rules run |
+| `--format` | no | `text` (default) or `sarif` |
 
-**Exit codes:** `0` clean · `1` violations at Error severity · `2` tool failure (bad args, load
-failure, or an unanalyzable migration).
+Real output, mixing severities:
+
+```
+MC0001 error: 20260716160227_DropCustomerBio: Drops column "Bio" from "Customers". …
+    safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
+    docs: https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0001.md
+MC0007 warning: 20260717063332_AddOrderSummaryWithBackfill: Mixes a data change (UPDATE/DELETE) with schema changes …
+MC0010 info: 20260717063332_AddOrderSummaryWithBackfill: Raw SQL that MigrationGuard cannot analyze — review it manually …
+
+Summary: 2 error(s), 1 warning(s), 1 info, 0 not analyzed.
+```
+
+**Exit codes:** `0` clean · `1` violations at Error severity · `2` tool failure — bad arguments, the
+assembly or context could not be loaded, or a migration could not be analyzed. Exit 2 is deliberate:
+an unanalyzable migration must never be reported as clean ([ADR-002](docs/adr/ADR-002-assembly-loading.md)).
+
+The `--assembly` you point at must be a real build output with its dependencies next to it (an app's
+`bin/`), because the tool resolves your EF provider from that directory.
+
+---
+
+## Continuous integration
+
+**Fail the pull request:**
+
+```yaml
+- run: dotnet test              # if you use the Testing package, you are already done
+```
+
+**Or run the CLI and get inline PR annotations via SARIF:**
+
+```yaml
+jobs:
+  migration-safety:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write        # required to upload SARIF
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - run: dotnet build src/MyApp/MyApp.csproj -c Release
+      - run: dotnet tool install --global MigrationGuard.Tool
+
+      - name: Analyze migrations
+        id: check
+        continue-on-error: true     # let the upload run, then fail explicitly below
+        run: |
+          dotnet migration-check \
+            --assembly src/MyApp/bin/Release/net8.0/MyApp.dll \
+            --context AppDbContext \
+            --config migrationguard.json \
+            --format sarif > migrationguard.sarif
+
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: migrationguard.sarif
+
+      - name: Fail on violations
+        if: steps.check.outcome == 'failure'
+        run: exit 1
+```
+
+SARIF maps `Error → error`, `Warning → warning`, `Info → note`, and each result links back to that
+rule's documentation page. Note that a **tool failure** (exit 2) writes the reason to stderr and
+produces no SARIF, so check the step log when the upload has nothing to read.
+
+---
+
+## Configuration
+
+Everything is available both in code and in `migrationguard.json`:
+
+```json
+{
+  "provider": "postgresql",
+  "providerVersion": 16,
+  "largeTables": ["users", "events"],
+  "severity": { "MC0009": "warning", "MC0017": "none" },
+  "baseline": "migrationguard.baseline.json"
+}
+```
+
+| Key | Code equivalent | Notes |
+|---|---|---|
+| `provider` | `o.Provider = DbProvider.PostgreSql(16)` | `postgresql` \| `sqlserver`; anything else = unknown provider |
+| `providerVersion` | argument to `DbProvider.*` | Drives version-dependent rules; defaults to 16 / 2022 |
+| `largeTables` | `o.LargeTables = ["users"]` | Enables MC0008 and MC0011, which only matter at size |
+| `severity` | `o.Severity(id, Severity.Warning)` | `error` \| `warning` \| `info` \| `none` |
+| `baseline` | `o.Baseline = "..."` | JSON array of migration ids to skip |
+
+`none` disables a rule completely — the same convention `.editorconfig` uses for diagnostics; in code
+that is `o.Disable("MC0017")`.
+
+**`largeTables` matters.** Two rules stay silent until you declare which tables are big, because on a
+small table their operations are harmless: MC0011 (adding a NOT NULL column with a default) and MC0008
+(no `lock_timeout`). List the tables where a full rewrite or a lock queue would actually hurt.
+
+---
 
 ## Rule catalog
 
@@ -84,77 +318,112 @@ failure, or an unanalyzable migration).
 | [MC0016](docs/rules/MC0016.md) | Warning (PG) | Adding a `json` column (docs recommend `jsonb`) |
 | [MC0017](docs/rules/MC0017.md) | Info | Non-unique index over more than three columns |
 
-Every rule is **provider-aware**: a rule that does not apply to the configured provider stays silent.
-Each rule's behavior is sourced from official documentation (postgresql.org / learn.microsoft.com);
-where a database behavior could not be verified it is marked `⚠️ TODO` and kept conservative — the
-tool never claims something is safe on an unverified fact.
+Each rule's page states what EF generates, why it hurts, the safe alternative with code, and links to
+the official documentation the behavior came from.
 
-## Providers
+### Providers
 
 - **PostgreSQL** — fully modeled (all 17 rules).
-- **SQL Server** — modeled conservatively: only behaviors verified against Microsoft docs. MC0003 is
-  Warning (online index operations are edition-limited), and MC0004/MC0005/MC0006 stay silent because
-  their safe paths are PostgreSQL-specific mechanisms — MigrationGuard would rather say nothing than
-  invent an equivalent. See the rule docs for the current `⚠️ TODO`s.
+- **SQL Server** — modeled conservatively: only behaviors verified against Microsoft's documentation.
+  MC0003 is Warning (online index operations are edition-limited), and MC0004/MC0005/MC0006/MC0012–MC0016
+  stay silent because their safe paths are PostgreSQL-specific mechanisms.
 - **Unknown / other** — only provider-agnostic rules (MC0001, MC0002, MC0007, MC0009, MC0010) run.
 
-Both providers are covered end-to-end by real `dotnet ef`-generated fixture migrations.
+**MigrationGuard never claims something is safe on an unverified fact.** Where a database behavior could
+not be confirmed from official documentation it is marked `⚠️ TODO` in the rule page and the rule stays
+at Warning rather than Error. Both providers are covered end-to-end by real `dotnet ef`-generated
+fixture migrations.
 
-## Parity with strong_migrations
+---
 
-MigrationGuard's catalog is benchmarked against [`strong_migrations`](https://github.com/ankane/strong_migrations)'
-24 checks. Six cannot apply to EF Core (`force: true` is an ActiveRecord concept; exclusion constraints
-and enum renames have no EF operation — they surface as raw SQL via MC0010; and 3 are MySQL/MariaDB-only).
-Of the 18 that do apply, **17 are fully covered and one partially**: *renaming a schema* is caught only
-when it arrives as a `RenameTable` with a new schema, because a standalone schema rename has no EF Core
-operation to analyze.
+## Writing your own rule
 
-Feature parity: `safety_assured` → `[SafeToRun]` · `start_after` → baseline · `target_version` →
-`providerVersion` · custom checks → `IMigrationRule` · disabling a check → `o.Disable("MC0017")` /
-`"severity": { "MC0017": "none" }`.
+`IMigrationRule` is public, and so is the engine — a rule is a pure function from a migration's
+operations to diagnostics:
 
-Deliberately **out of scope**: strong_migrations' "safe by default" auto-rewriting, and its lock/statement
-timeout and retry settings — those belong to a migration *runner*. MigrationGuard is an analyzer: MC0008
-advises on `lock_timeout`, it does not execute anything.
+```csharp
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
+using MigrationGuard.Core;
 
-## Configuration
-
-`migrationguard.json`:
-
-```json
+public sealed class NoTruncateRule : IMigrationRule
 {
-  "provider": "postgresql",
-  "providerVersion": 16,
-  "largeTables": ["users", "events"],
-  "severity": { "MC0009": "warning", "MC0017": "none" },
-  "baseline": "migrationguard.baseline.json"
+    public string Id => "APP0001";
+
+    public IEnumerable<Diagnostic> Analyze(MigrationInfo migration, AnalysisContext ctx)
+    {
+        foreach (MigrationOperation op in migration.UpOperations)
+        {
+            if (op is SqlOperation sql && sql.Sql.Contains("TRUNCATE", StringComparison.OrdinalIgnoreCase))
+                yield return new Diagnostic(
+                    Id, Severity.Error, migration.Id,
+                    "TRUNCATE in a migration empties the table with no way back.",
+                    "Delete in batches from a maintenance job instead.");
+        }
+    }
 }
 ```
 
-**Severities**: `error` (fails the build) · `warning` · `info` · `none` — `none` disables the rule
-completely, the same convention `.editorconfig` uses. In code that is `o.Disable("MC0017")`.
-
-**Baseline** — a JSON array of migration ids that predate adoption; they are skipped entirely:
-
-```json
-["20240101120000_InitialCreate", "20240115090000_AddOrders"]
-```
-
-**Escape hatch** — suppress a rule for a single migration (the reason keeps it auditable):
+`MigrationCheck.Assert` always uses the built-in rules, so to add your own, compose the engine directly
+— every piece of it is public API:
 
 ```csharp
-[SafeToRun("MC0003", "table has 200 rows, verified 2026-07-12")]
-public partial class AddUserIndex : Migration { }
+ProviderProfile provider = DbProvider.PostgreSql(16);
+
+IReadOnlyList<MigrationInfo> migrations = MigrationLoader.Load(
+    typeof(AppDbContext).Assembly, typeof(AppDbContext), provider.ActiveProvider);
+
+var analyzer = new MigrationAnalyzer([.. MigrationAnalyzer.DefaultRules(), new NoTruncateRule()]);
+AnalysisResult result = analyzer.Analyze(migrations, new AnalysisContext(provider));
+
+Assert.False(result.HasErrors, DiagnosticFormatter.FormatReport(result.Diagnostics));
 ```
+
+`[SafeToRun("APP0001", "…")]` and severity overrides work on your rules exactly as on the built-in ones —
+the engine keys both off the rule id.
+
+---
+
+## How it works
+
+MigrationGuard analyzes the **EF Core semantic model** — `Migration.UpOperations`, the same operation
+list EF itself turns into SQL. Not source code, not SQL text:
+
+```csharp
+var migration = (Migration)Activator.CreateInstance(migrationType)!;
+migration.ActiveProvider = "Npgsql.EntityFrameworkCore.PostgreSQL";
+IReadOnlyList<MigrationOperation> ops = migration.UpOperations;   // ← rules pattern-match on these
+```
+
+No Roslyn, no SQL parsing, no database connection. The rationale, and what that buys and costs, is in
+[ADR-001](docs/adr/ADR-001-analysis-layer.md); the CLI's isolated assembly loading is in
+[ADR-002](docs/adr/ADR-002-assembly-loading.md).
+
+The one thing it cannot read is raw `migrationBuilder.Sql(...)` — that is reported as MC0010 so you know
+the migration was not fully checked, rather than being silently passed.
+
+## Parity with strong_migrations
+
+Benchmarked against [`strong_migrations`](https://github.com/ankane/strong_migrations)' 24 checks. Six
+cannot apply to EF Core (`force: true` is an ActiveRecord concept; exclusion constraints and enum renames
+have no EF operation — they surface as raw SQL via MC0010; and 3 are MySQL/MariaDB-only). Of the 18 that
+do apply, **17 are fully covered and one partially**: *renaming a schema* is caught only when it arrives
+as a `RenameTable` with a new schema, because a standalone schema rename has no EF Core operation.
+
+Feature parity: `safety_assured` → `[SafeToRun]` · `start_after` → baseline · `target_version` →
+`providerVersion` · custom checks → `IMigrationRule` · disabling a check → `o.Disable("MC0017")`.
+
+Deliberately **out of scope**: strong_migrations' "safe by default" auto-rewriting and its lock/statement
+timeout and retry settings — those belong to a migration *runner*. MigrationGuard is an analyzer: MC0008
+advises on `lock_timeout`, it does not execute anything.
 
 ## Packages
 
-| Package | Purpose |
-|---------|---------|
-| `MigrationGuard.Annotations` | The `[SafeToRun]` attribute (netstandard2.0, zero deps) |
-| `MigrationGuard.Core` | Analysis engine, rules, provider profiles, config |
-| `MigrationGuard.Testing` | `MigrationCheck.Assert<TContext>()` |
-| `MigrationGuard.Tool` | `dotnet migration-check` global tool |
+| Package | Install it in | Purpose |
+|---------|---------------|---------|
+| `MigrationGuard.Testing` | your test project | `MigrationCheck.Assert<TContext>()` |
+| `MigrationGuard.Annotations` | the project owning your migrations | `[SafeToRun]` (netstandard2.0, zero deps) |
+| `MigrationGuard.Tool` | global tool | `dotnet migration-check` |
+| `MigrationGuard.Core` | — | Engine, rules, provider profiles; comes with the others |
 
 ## Building
 
@@ -164,6 +433,7 @@ dotnet test  MigrationGuard.sln
 ```
 
 Requires the .NET 8 SDK. CI (build + test + pack) runs in [GitHub Actions](.github/workflows/ci.yml).
+Design decisions live in [docs/adr](docs/adr), and a running decision log in [docs/NOTES.md](docs/NOTES.md).
 
 ## License
 
