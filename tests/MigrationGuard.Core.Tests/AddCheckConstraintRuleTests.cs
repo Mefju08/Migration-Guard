@@ -1,0 +1,46 @@
+using MigrationGuard.Core.Tests.Support;
+
+namespace MigrationGuard.Core.Tests;
+
+public class AddCheckConstraintRuleTests
+{
+    private readonly AddCheckConstraintRule _rule = new();
+
+    [Fact]
+    public void Analyze_AddCheckConstraint_OnPostgreSql_ReportsError()
+    {
+        MigrationInfo migration = Build.Migration("001_Check", [Build.AddCheckConstraint("Orders", "CK_Orders_Qty")]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+
+        Assert.Equal(RuleIds.MC0012, diagnostic.RuleId);
+        Assert.Equal(Severity.Error, diagnostic.Severity);
+        Assert.Contains("CK_Orders_Qty", diagnostic.Message);
+        Assert.Contains("NOT VALID", diagnostic.SafeAlternative);
+    }
+
+    [Fact]
+    public void Analyze_OnUnknownProvider_IsSilent()
+    {
+        MigrationInfo migration = Build.Migration("002_Check", [Build.AddCheckConstraint("Orders", "CK_Orders_Qty")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.UnknownProvider()));
+    }
+
+    [Fact]
+    public void Analyze_OnSqlServer_IsSilent()
+    {
+        // The NOT VALID / VALIDATE safe path is PostgreSQL-specific and not modeled for SQL Server.
+        MigrationInfo migration = Build.Migration("003_Check", [Build.AddCheckConstraint("Orders", "CK_Orders_Qty")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.SqlServer()));
+    }
+
+    [Fact]
+    public void Analyze_AddColumn_IsSilent()
+    {
+        MigrationInfo migration = Build.Migration("004_Add", [Build.AddColumn("Orders", "Note")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
+    }
+}

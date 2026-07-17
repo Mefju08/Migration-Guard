@@ -32,6 +32,12 @@ public sealed class MigrationAnalyzer
         new IrreversibleDownRule(),    // MC0009
         new RawSqlRule(),              // MC0010
         new AddNotNullColumnRule(),    // MC0011
+        new AddCheckConstraintRule(),  // MC0012
+        new AddGeneratedColumnRule(),  // MC0013
+        new AddIdentityColumnRule(),   // MC0014
+        new AddUniqueConstraintRule(), // MC0015
+        new JsonColumnRule(),          // MC0016
+        new WideIndexRule(),           // MC0017
     ];
 
     public AnalysisResult Analyze(

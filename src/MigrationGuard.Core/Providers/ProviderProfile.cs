@@ -39,4 +39,31 @@ public abstract class ProviderProfile
     public virtual bool AnalyzesAddNotNullColumnWithDefault => false;
     public virtual bool AddNotNullColumnWithDefaultRewrites(bool defaultIsConstant) => true;
     public virtual string? AddNotNullColumnWithDefaultSafeAlternative => null;
+
+    // MC0012 — ADD CHECK CONSTRAINT ----------------------------------------
+    public virtual bool AddCheckConstraintValidatesUnderLock => false;
+    public virtual string? AddCheckConstraintSafeAlternative => null;
+
+    // MC0013 — ADD stored generated column ---------------------------------
+    public virtual bool AddStoredGeneratedColumnRewrites => false;
+    public virtual string? AddStoredGeneratedColumnSafeAlternative => null;
+
+    // MC0014 — ADD identity / auto-incrementing column ----------------------
+    public virtual bool AddIdentityColumnRewrites => false;
+
+    /// <summary>
+    /// Provider annotation that marks a column as identity/auto-increment (e.g. Npgsql's
+    /// <c>Npgsql:ValueGenerationStrategy</c>), or null when the provider is not modeled.
+    /// </summary>
+    public virtual string? IdentityValueGenerationAnnotation => null;
+    public virtual string? AddIdentityColumnSafeAlternative => null;
+
+    // MC0015 — ADD UNIQUE CONSTRAINT ---------------------------------------
+    public virtual bool AddUniqueConstraintLocksTable => false;
+    public virtual string? AddUniqueConstraintSafeAlternative => null;
+
+    // MC0016 — json column -------------------------------------------------
+    /// <summary>True when the column type is one the provider's documentation discourages (PG's <c>json</c>).</summary>
+    public virtual bool IsDiscouragedJsonColumnType(string? columnType) => false;
+    public virtual string? JsonColumnSafeAlternative => null;
 }

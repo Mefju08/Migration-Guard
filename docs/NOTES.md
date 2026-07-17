@@ -109,6 +109,36 @@ the loader resolves a *different* provider out of the same target assembly.
 **Still PG-only by design**: MC0002/MC0007/MC0009/MC0010 are provider-agnostic (identical code path),
 so they are exercised by the PostgreSQL fixtures + unit tests rather than duplicated on SQL Server.
 
+## strong_migrations parity (post-v1 extension)
+
+Benchmarked the catalog against `strong_migrations`' **24 checks** (list read from its README, not from
+memory). 6 are inapplicable to EF Core (`force: true` = ActiveRecord-only; exclusion constraint and
+enum rename have no EF operation → surface via MC0010; 3 are MySQL/MariaDB-only). Of the remaining
+**18 applicable checks, we now cover all 18** — 10 were already covered, and this extension closed the rest:
+
+| Added | Rule | Verified fact |
+|---|---|---|
+| Adding a check constraint | **MC0012** (Error, PG) | scan under `ACCESS EXCLUSIVE`; `NOT VALID` + `VALIDATE` (`SHARE UPDATE EXCLUSIVE`) |
+| Adding a stored generated column | **MC0013** (Error, PG) | "a stored generated column … will cause the entire table and its indexes to be rewritten"; virtual is exempt |
+| Adding an identity/auto-increment column | **MC0014** (Error, PG) | same sentence: "an identity column … rewritten". Detected via the provider's `Npgsql:ValueGenerationStrategy` annotation |
+| Adding a unique constraint | **MC0015** (Error, PG) | "most forms of ADD table_constraint require an ACCESS EXCLUSIVE lock" (FK is the documented exception); safe path `ADD CONSTRAINT … UNIQUE USING INDEX` |
+| Adding a json column | **MC0016** (Warning, PG) | only the documented recommendation ("most applications should prefer … jsonb", "jsonb also supports indexing") |
+| Non-unique index > 3 columns | **MC0017** (Info) | none — explicitly labelled a *design guideline*, not a DB fact |
+| Backfilling data (standalone) | **MC0007** broadened | fires for any UPDATE/DELETE, with a stronger message when mixed with schema changes |
+
+**Rule facts policy in action on MC0016**: `strong_migrations` blocks `json` columns because `json`
+allegedly lacks equality operators (breaking `DISTINCT`/`GROUP BY`). That claim could **not** be
+confirmed on PostgreSQL's official *JSON Types* page, and arguing from the docs' silence is not
+verification — so MC0016 asserts only the documented *recommendation*, sits at Warning, and carries a
+`⚠️ TODO: verify` for the stronger claim. Same posture for SQL Server: MC0012–MC0016 stay silent there.
+
+Remaining conscious deltas: EF has no operation for exclusion constraints / enum renames / schema
+renames (MC0010 surfaces them as unanalyzable raw SQL); MySQL is unsupported; and severity can be
+downgraded but not fully disabled (strong_migrations can disable a check outright).
+
+Totals after this extension: **17 rules**, **18 PostgreSQL + 7 SQL Server fixture migrations**,
+**136 tests** (87 Core · 42 Testing · 7 Tool).
+
 ## Definition of Done — status
 
 1. ✅ `MigrationCheck.Assert<FixturesContext>()` fails with exactly the expected diagnostics; passes after `[SafeToRun]`/baseline/severity (Testing.Tests).

@@ -83,4 +83,46 @@ public sealed class PostgreSqlProfile : ProviderProfile
     public override string? AddNotNullColumnWithDefaultSafeAlternative =>
         "On PostgreSQL 11+ use a non-volatile (constant) default — it is metadata-only. Otherwise add the " +
         "column nullable, backfill in batches, then add the NOT NULL constraint separately.";
+
+    // MC0012 — ADD CONSTRAINT ... CHECK scans the table; most ADD table_constraint forms take
+    // ACCESS EXCLUSIVE. NOT VALID skips the scan; VALIDATE CONSTRAINT then uses SHARE UPDATE EXCLUSIVE.
+    public override bool AddCheckConstraintValidatesUnderLock => true;
+
+    public override string? AddCheckConstraintSafeAlternative =>
+        "Add the constraint with NOT VALID (the scan is skipped and it commits immediately), then run " +
+        "VALIDATE CONSTRAINT separately — validation takes only a SHARE UPDATE EXCLUSIVE lock.";
+
+    // MC0013 / MC0014 — "Adding a column with a volatile DEFAULT ..., a stored generated column, an
+    // identity column, or a column with a domain data type that has constraints will cause the entire
+    // table and its indexes to be rewritten." https://www.postgresql.org/docs/current/sql-altertable.html
+    public override bool AddStoredGeneratedColumnRewrites => true;
+
+    public override string? AddStoredGeneratedColumnSafeAlternative =>
+        "Adding a stored generated column rewrites the table. Use a virtual generated column (never " +
+        "requires a rewrite), or add a plain column and backfill it in batches.";
+
+    public override bool AddIdentityColumnRewrites => true;
+
+    public override string? IdentityValueGenerationAnnotation => "Npgsql:ValueGenerationStrategy";
+
+    public override string? AddIdentityColumnSafeAlternative =>
+        "Adding an identity column rewrites the table. Add a plain nullable column, backfill it in " +
+        "batches, then attach the identity/sequence in a separate migration.";
+
+    // MC0015 — "Although most forms of ADD table_constraint require an ACCESS EXCLUSIVE lock,
+    // ADD FOREIGN KEY requires only a SHARE ROW EXCLUSIVE lock." -> ADD UNIQUE takes ACCESS EXCLUSIVE.
+    public override bool AddUniqueConstraintLocksTable => true;
+
+    public override string? AddUniqueConstraintSafeAlternative =>
+        "Build the index first with CREATE UNIQUE INDEX CONCURRENTLY, then attach it with " +
+        "ALTER TABLE ... ADD CONSTRAINT ... UNIQUE USING INDEX (a documented form that bases the " +
+        "constraint on an existing unique index).";
+
+    // MC0016 — "most applications should prefer to store JSON data as jsonb" and "jsonb also supports
+    // indexing". https://www.postgresql.org/docs/current/datatype-json.html
+    public override bool IsDiscouragedJsonColumnType(string? columnType) =>
+        string.Equals(columnType?.Trim(), "json", StringComparison.OrdinalIgnoreCase);
+
+    public override string? JsonColumnSafeAlternative =>
+        "Prefer jsonb: the PostgreSQL documentation recommends it for most applications and it supports indexing.";
 }

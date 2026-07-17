@@ -10,7 +10,7 @@ public class MigrationAnalyzerTests
     [Fact]
     public void CreateDefault_WiresEveryRule()
     {
-        Assert.Equal(11, MigrationAnalyzer.DefaultRules().Count);
+        Assert.Equal(17, MigrationAnalyzer.DefaultRules().Count);
     }
 
     [Fact]

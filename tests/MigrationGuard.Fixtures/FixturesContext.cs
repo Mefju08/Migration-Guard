@@ -22,6 +22,10 @@ public class Order
     public long Quantity { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? Summary { get; set; }
+    public decimal TotalWithTax { get; set; }
+    public int Sequence { get; set; }
+    public string Code { get; set; } = "";
+    public string? Payload { get; set; }
     public int CustomerId { get; set; }
     public Customer Customer { get; set; } = null!;
 }
@@ -50,6 +54,27 @@ public class FixturesContext : DbContext
 
         // A volatile default: NOT NULL + now() rewrites the table even on PostgreSQL 11+ (MC0011).
         modelBuilder.Entity<Order>().Property(o => o.CreatedAt).HasDefaultValueSql("now()");
+
+        modelBuilder.Entity<Order>().ToTable(t =>
+            t.HasCheckConstraint("CK_Orders_Quantity_Positive", "\"Quantity\" >= 0"));
+
+        // Stored generated column: PostgreSQL rewrites the whole table (MC0013).
+        modelBuilder.Entity<Order>().Property(o => o.TotalWithTax)
+            .HasComputedColumnSql("\"Total\" * 1.23", stored: true);
+
+        // Identity column added to an existing table: also a rewrite (MC0014).
+        modelBuilder.Entity<Order>().Property(o => o.Sequence).UseIdentityByDefaultColumn();
+
+        // Unique constraint on an existing table: ACCESS EXCLUSIVE on PostgreSQL (MC0015).
+        modelBuilder.Entity<Order>().Property(o => o.Code).HasDefaultValue("");
+        modelBuilder.Entity<Order>().HasAlternateKey(o => o.Code);
+
+        // json (not jsonb): the PostgreSQL docs recommend jsonb for most applications (MC0016).
+        modelBuilder.Entity<Order>().Property(o => o.Payload).HasColumnType("json");
+
+        // A non-unique index over four columns (MC0017).
+        modelBuilder.Entity<Order>()
+            .HasIndex(o => new { o.CustomerId, o.Total, o.Quantity, o.CreatedAt });
     }
 }
 

@@ -9,9 +9,15 @@ public static class RuleIds
     public const string MC0004 = "MC0004"; // AlterColumn -> SET NOT NULL
     public const string MC0005 = "MC0005"; // AlterColumn -> type change (rewrite)
     public const string MC0006 = "MC0006"; // AddForeignKey (validation under lock)
-    public const string MC0007 = "MC0007"; // data change mixed with schema change
+    public const string MC0007 = "MC0007"; // data change (UPDATE/DELETE) in a migration
     public const string MC0008 = "MC0008"; // no lock_timeout on a large table
     public const string MC0009 = "MC0009"; // Down destroys data backfilled by Up
     public const string MC0010 = "MC0010"; // raw SqlOperation (not analyzable)
     public const string MC0011 = "MC0011"; // AddColumn NOT NULL + default on a large table
+    public const string MC0012 = "MC0012"; // AddCheckConstraint (validation under lock)
+    public const string MC0013 = "MC0013"; // AddColumn stored generated (rewrite)
+    public const string MC0014 = "MC0014"; // AddColumn identity / auto-increment (rewrite)
+    public const string MC0015 = "MC0015"; // AddUniqueConstraint (ACCESS EXCLUSIVE)
+    public const string MC0016 = "MC0016"; // AddColumn json (prefer jsonb)
+    public const string MC0017 = "MC0017"; // non-unique index over many columns
 }

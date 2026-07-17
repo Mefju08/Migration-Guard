@@ -62,6 +62,12 @@ namespace MigrationGuard.Fixtures.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -70,6 +76,9 @@ namespace MigrationGuard.Fixtures.Migrations
                     b.Property<int>("CustomerId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Payload")
+                        .HasColumnType("json");
+
                     b.Property<long>("Quantity")
                         .HasColumnType("bigint");
 
@@ -77,19 +86,35 @@ namespace MigrationGuard.Fixtures.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("Sequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Sequence"));
+
                     b.Property<string>("Summary")
                         .HasColumnType("text");
 
                     b.Property<decimal>("Total")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal>("TotalWithTax")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("numeric")
+                        .HasComputedColumnSql("\"Total\" * 1.23", true);
+
                     b.HasKey("Id");
 
-                    b.HasIndex("CustomerId");
+                    b.HasAlternateKey("Code");
 
                     b.HasIndex("Total");
 
-                    b.ToTable("Orders");
+                    b.HasIndex("CustomerId", "Total", "Quantity", "CreatedAt");
+
+                    b.ToTable("Orders", t =>
+                        {
+                            t.HasCheckConstraint("CK_Orders_Quantity_Positive", "\"Quantity\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("MigrationGuard.Fixtures.Customer", b =>

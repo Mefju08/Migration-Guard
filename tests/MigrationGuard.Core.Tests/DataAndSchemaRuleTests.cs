@@ -48,9 +48,34 @@ public class DataAndSchemaRuleTests
     }
 
     [Fact]
-    public void Analyze_OnlyDataChange_IsSilent()
+    public void Analyze_StandaloneDataChange_ReportsWarningAboutTheTransaction()
     {
+        // A backfill alone still holds row locks for the whole migration transaction.
         MigrationInfo migration = Build.Migration("005_Data", [Build.UpdateData("Users")]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+
+        Assert.Equal(RuleIds.MC0007, diagnostic.RuleId);
+        Assert.Equal(Severity.Warning, diagnostic.Severity);
+        Assert.DoesNotContain("schema", diagnostic.Message);
+    }
+
+    [Fact]
+    public void Analyze_DataChangeMixedWithSchema_MentionsSchemaLocks()
+    {
+        MigrationInfo migration = Build.Migration(
+            "006_Mixed",
+            [Build.AddColumn("Users", "Age"), Build.UpdateData("Users")]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+
+        Assert.Contains("schema locks", diagnostic.Message);
+    }
+
+    [Fact]
+    public void Analyze_NoDataChange_IsSilent()
+    {
+        MigrationInfo migration = Build.Migration("007_Schema", [Build.CreateIndex("Users", "IX_Users_Age", "Age")]);
 
         Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
     }

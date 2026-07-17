@@ -1,0 +1,51 @@
+using MigrationGuard.Core.Tests.Support;
+
+namespace MigrationGuard.Core.Tests;
+
+public class AddIdentityColumnRuleTests
+{
+    private readonly AddIdentityColumnRule _rule = new();
+
+    [Theory]
+    [InlineData("IdentityByDefaultColumn")]
+    [InlineData("IdentityAlwaysColumn")]
+    [InlineData("SerialColumn")]
+    public void Analyze_IdentityColumn_OnPostgreSql_ReportsError(string strategy)
+    {
+        MigrationInfo migration = Build.Migration(
+            "001_Identity",
+            [Build.IdentityColumn("Orders", "Sequence", strategy)]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+
+        Assert.Equal(RuleIds.MC0014, diagnostic.RuleId);
+        Assert.Equal(Severity.Error, diagnostic.Severity);
+        Assert.Contains("Sequence", diagnostic.Message);
+    }
+
+    [Fact]
+    public void Analyze_PlainColumn_IsSilent()
+    {
+        MigrationInfo migration = Build.Migration("002_Add", [Build.AddColumn("Orders", "Note")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
+    }
+
+    [Fact]
+    public void Analyze_ColumnWithUnrelatedStrategy_IsSilent()
+    {
+        MigrationInfo migration = Build.Migration(
+            "003_Add",
+            [Build.IdentityColumn("Orders", "Sequence", strategy: "None")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
+    }
+
+    [Fact]
+    public void Analyze_OnUnknownProvider_IsSilent()
+    {
+        MigrationInfo migration = Build.Migration("004_Identity", [Build.IdentityColumn("Orders", "Sequence")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.UnknownProvider()));
+    }
+}

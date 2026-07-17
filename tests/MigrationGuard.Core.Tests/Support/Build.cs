@@ -83,4 +83,33 @@ internal static class Build
     public static DeleteDataOperation DeleteData(string table) => new() { Table = table };
 
     public static SqlOperation Sql(string sql) => new() { Sql = sql };
+
+    public static AddCheckConstraintOperation AddCheckConstraint(string table, string name) =>
+        new() { Table = table, Name = name, Sql = "\"Qty\" >= 0" };
+
+    public static AddUniqueConstraintOperation AddUniqueConstraint(string table, string name) =>
+        new() { Table = table, Name = name, Columns = ["Code"] };
+
+    public static AddColumnOperation GeneratedColumn(string table, string name, bool stored) =>
+        new()
+        {
+            Table = table,
+            Name = name,
+            ClrType = typeof(decimal),
+            ComputedColumnSql = "\"Total\" * 1.23",
+            IsStored = stored,
+        };
+
+    public static AddColumnOperation IdentityColumn(string table, string name, string strategy = "IdentityByDefaultColumn")
+    {
+        var operation = new AddColumnOperation { Table = table, Name = name, ClrType = typeof(int) };
+        operation.AddAnnotation("Npgsql:ValueGenerationStrategy", strategy);
+        return operation;
+    }
+
+    public static AddColumnOperation ColumnOfType(string table, string name, string columnType) =>
+        new() { Table = table, Name = name, ClrType = typeof(string), ColumnType = columnType, IsNullable = true };
+
+    public static CreateIndexOperation IndexOver(string table, string name, bool unique, params string[] columns) =>
+        new() { Table = table, Name = name, IsUnique = unique, Columns = columns };
 }

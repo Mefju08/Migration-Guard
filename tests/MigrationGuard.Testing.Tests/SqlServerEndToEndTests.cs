@@ -72,9 +72,12 @@ public class SqlServerEndToEndTests
     {
         AnalysisResult result = AnalyzeSqlServer(largeTables: true);
 
-        // MC0004/MC0005/MC0006 model PostgreSQL-specific mechanisms (NOT VALID checks / FKs). SQL Server
-        // equivalents are not verified, so the profile stays silent rather than inventing advice.
-        Assert.DoesNotContain(result.Diagnostics, d => d.RuleId is RuleIds.MC0004 or RuleIds.MC0005 or RuleIds.MC0006);
+        // These model PostgreSQL-specific mechanisms/facts (NOT VALID checks & FKs, rewrite rules,
+        // jsonb guidance). SQL Server equivalents are not verified, so the profile stays silent rather
+        // than inventing advice.
+        Assert.DoesNotContain(result.Diagnostics, d => d.RuleId is
+            RuleIds.MC0004 or RuleIds.MC0005 or RuleIds.MC0006
+            or RuleIds.MC0012 or RuleIds.MC0013 or RuleIds.MC0014 or RuleIds.MC0015 or RuleIds.MC0016);
     }
 
     [Fact]

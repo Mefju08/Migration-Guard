@@ -71,11 +71,17 @@ failure, or an unanalyzable migration).
 | [MC0004](docs/rules/MC0004.md) | Error (PG) | Making a column NOT NULL (full table scan under ACCESS EXCLUSIVE) |
 | [MC0005](docs/rules/MC0005.md) | Error (PG) | Changing a column type (table rewrite) |
 | [MC0006](docs/rules/MC0006.md) | Warning (PG) | Adding a foreign key (validation under lock) |
-| [MC0007](docs/rules/MC0007.md) | Warning | Data change (UPDATE/DELETE) mixed with schema change |
+| [MC0007](docs/rules/MC0007.md) | Warning | Data change (UPDATE/DELETE) inside a migration |
 | [MC0008](docs/rules/MC0008.md) | Info | No `lock_timeout` on a large table |
 | [MC0009](docs/rules/MC0009.md) | Warning | `Down` would destroy data that `Up` backfilled |
 | [MC0010](docs/rules/MC0010.md) | Info | Raw SQL that cannot be analyzed |
 | [MC0011](docs/rules/MC0011.md) | Warning | Adding a NOT NULL column with a default to a large table |
+| [MC0012](docs/rules/MC0012.md) | Error (PG) | Adding a check constraint (validation under ACCESS EXCLUSIVE) |
+| [MC0013](docs/rules/MC0013.md) | Error (PG) | Adding a stored generated column (table rewrite) |
+| [MC0014](docs/rules/MC0014.md) | Error (PG) | Adding an identity/auto-incrementing column (table rewrite) |
+| [MC0015](docs/rules/MC0015.md) | Error (PG) | Adding a unique constraint (ACCESS EXCLUSIVE) |
+| [MC0016](docs/rules/MC0016.md) | Warning (PG) | Adding a `json` column (docs recommend `jsonb`) |
+| [MC0017](docs/rules/MC0017.md) | Info | Non-unique index over more than three columns |
 
 Every rule is **provider-aware**: a rule that does not apply to the configured provider stays silent.
 Each rule's behavior is sourced from official documentation (postgresql.org / learn.microsoft.com);
@@ -84,7 +90,7 @@ tool never claims something is safe on an unverified fact.
 
 ## Providers
 
-- **PostgreSQL** — fully modeled (all 11 rules).
+- **PostgreSQL** — fully modeled (all 17 rules).
 - **SQL Server** — modeled conservatively: only behaviors verified against Microsoft docs. MC0003 is
   Warning (online index operations are edition-limited), and MC0004/MC0005/MC0006 stay silent because
   their safe paths are PostgreSQL-specific mechanisms — MigrationGuard would rather say nothing than
@@ -92,6 +98,20 @@ tool never claims something is safe on an unverified fact.
 - **Unknown / other** — only provider-agnostic rules (MC0001, MC0002, MC0007, MC0009, MC0010) run.
 
 Both providers are covered end-to-end by real `dotnet ef`-generated fixture migrations.
+
+## Parity with strong_migrations
+
+MigrationGuard's catalog is benchmarked against [`strong_migrations`](https://github.com/ankane/strong_migrations)'
+24 checks. Excluding the 6 that cannot apply to EF Core (`force: true` is an ActiveRecord concept;
+exclusion constraints and enum renames have no EF operation — they surface as raw SQL via MC0010; and
+3 are MySQL/MariaDB-only), **all 18 applicable checks are covered**.
+
+Feature parity: `safety_assured` → `[SafeToRun]` · `start_after` → baseline · `target_version` →
+`providerVersion` · custom checks → `IMigrationRule`.
+
+Deliberately **out of scope**: strong_migrations' "safe by default" auto-rewriting, and its lock/statement
+timeout and retry settings — those belong to a migration *runner*. MigrationGuard is an analyzer: MC0008
+advises on `lock_timeout`, it does not execute anything.
 
 ## Configuration
 

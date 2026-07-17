@@ -3,9 +3,9 @@ using Microsoft.EntityFrameworkCore.Migrations.Operations;
 namespace MigrationGuard.Core;
 
 /// <summary>
-/// MC0007 — an UPDATE/DELETE (data change) mixed with schema changes in one migration. The whole
-/// migration runs in a single transaction, so the data change holds schema locks for its duration.
-/// Provider-agnostic. Default severity: Warning.
+/// MC0007 — a data change (UPDATE/DELETE) inside a migration. The migration runs in a single
+/// transaction, so the data change holds locks for its whole duration; when it is mixed with schema
+/// changes it holds the schema locks too. Provider-agnostic. Default severity: Warning.
 /// </summary>
 public sealed class DataAndSchemaRule : IMigrationRule
 {
@@ -13,18 +13,21 @@ public sealed class DataAndSchemaRule : IMigrationRule
 
     public IEnumerable<Diagnostic> Analyze(MigrationInfo migration, AnalysisContext ctx)
     {
-        bool hasDataChange = migration.UpOperations.Any(Ops.IsUpdateOrDelete);
+        if (!migration.UpOperations.Any(Ops.IsUpdateOrDelete))
+            yield break;
+
         bool hasSchemaChange = migration.UpOperations.Any(Ops.IsSchemaChange);
 
-        if (hasDataChange && hasSchemaChange)
-        {
-            yield return new Diagnostic(
-                Id,
-                Severity.Warning,
-                migration.Id,
-                "Mixes a data change (UPDATE/DELETE) with schema changes in one migration; the data change holds schema locks for the whole transaction.",
-                "Move the data change to a separate, batched, out-of-band migration.",
-                RuleDocs.Link(Id));
-        }
+        string message = hasSchemaChange
+            ? "Mixes a data change (UPDATE/DELETE) with schema changes in one migration; the data change holds schema locks for the whole transaction."
+            : "Runs a data change (UPDATE/DELETE) inside a migration; it holds row locks for the whole transaction and cannot be batched.";
+
+        yield return new Diagnostic(
+            Id,
+            Severity.Warning,
+            migration.Id,
+            message,
+            "Move the data change out of the migration into a separate, batched, out-of-band job that commits in chunks.",
+            RuleDocs.Link(Id));
     }
 }

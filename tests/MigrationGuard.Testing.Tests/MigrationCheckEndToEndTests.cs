@@ -45,6 +45,12 @@ public class MigrationCheckEndToEndTests
     [InlineData("WidenOrderQuantity", RuleIds.MC0005)]                              // int -> bigint rewrite
     [InlineData("AddOrderCreatedAt")]                                               // MC0011 only when the table is declared large
     [InlineData("AddOrderSummaryWithBackfill", RuleIds.MC0007, RuleIds.MC0009, RuleIds.MC0010)]
+    [InlineData("AddOrderQuantityCheck", RuleIds.MC0012)]
+    [InlineData("AddOrderTotalWithTax", RuleIds.MC0013)]                            // stored generated -> rewrite
+    [InlineData("AddOrderSequence", RuleIds.MC0014)]                                // identity column -> rewrite
+    [InlineData("AddOrderCodeUnique", RuleIds.MC0015)]
+    [InlineData("AddOrderPayloadJson", RuleIds.MC0016)]
+    [InlineData("CreateWideOrderIndex", RuleIds.MC0003, RuleIds.MC0017)]
     public void Migration_ProducesExactlyTheExpectedRules(string migrationSuffix, params string[] expectedRules)
     {
         AnalysisResult result = MigrationCheck.Analyze<FixturesContext>(Postgres);
@@ -108,7 +114,9 @@ public class MigrationCheckEndToEndTests
         AnalysisResult result = MigrationCheck.Analyze<FixturesContext>();
 
         // Provider-specific rules stay silent...
-        Assert.DoesNotContain(result.Diagnostics, d => d.RuleId is RuleIds.MC0003 or RuleIds.MC0004 or RuleIds.MC0005 or RuleIds.MC0006);
+        Assert.DoesNotContain(result.Diagnostics, d => d.RuleId is
+            RuleIds.MC0003 or RuleIds.MC0004 or RuleIds.MC0005 or RuleIds.MC0006
+            or RuleIds.MC0012 or RuleIds.MC0013 or RuleIds.MC0014 or RuleIds.MC0015 or RuleIds.MC0016);
         // ...while provider-agnostic ones still fire.
         Assert.Contains(result.Diagnostics, d => d.RuleId == RuleIds.MC0001);
         Assert.Contains(result.Diagnostics, d => d.RuleId == RuleIds.MC0002);
@@ -126,7 +134,11 @@ public class MigrationCheckEndToEndTests
                  .Severity(RuleIds.MC0002, Severity.Warning)
                  .Severity(RuleIds.MC0003, Severity.Warning)
                  .Severity(RuleIds.MC0004, Severity.Warning)
-                 .Severity(RuleIds.MC0005, Severity.Warning);
+                 .Severity(RuleIds.MC0005, Severity.Warning)
+                 .Severity(RuleIds.MC0012, Severity.Warning)
+                 .Severity(RuleIds.MC0013, Severity.Warning)
+                 .Severity(RuleIds.MC0014, Severity.Warning)
+                 .Severity(RuleIds.MC0015, Severity.Warning);
             }));
 
         Assert.Null(thrown);
