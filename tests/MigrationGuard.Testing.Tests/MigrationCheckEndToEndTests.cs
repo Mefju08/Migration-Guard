@@ -14,8 +14,59 @@ public class MigrationCheckEndToEndTests
 
     private static void Postgres(MigrationGuardOptions o) => o.Provider = DbProvider.PostgreSql(16);
 
+    private static AnalysisResult AnalyzeWithLargeTables(int version = 16) =>
+        MigrationCheck.Analyze<FixturesContext>(o =>
+        {
+            o.Provider = DbProvider.PostgreSql(version);
+            o.LargeTables = ["Orders", "Customers"];
+        });
+
+    private static string[] RulesFor(AnalysisResult result, string migrationSuffix) =>
+        result.Diagnostics
+            .Where(d => d.MigrationId.EndsWith(migrationSuffix, StringComparison.Ordinal))
+            .Select(d => d.RuleId)
+            .OrderBy(id => id, StringComparer.Ordinal)
+            .ToArray();
+
+    /// <summary>
+    /// Per-migration contract on PostgreSQL 16 with no large tables declared (so MC0008/MC0011 stay
+    /// silent — they are covered separately below).
+    /// </summary>
+    [Theory]
+    [InlineData("InitialCreate", RuleIds.MC0003)]                                   // FK index
+    [InlineData("AddCustomerPhone")]                                                // nullable AddColumn — clean
+    [InlineData("CreateCustomerEmailIndex", RuleIds.MC0003)]
+    [InlineData("DropCustomerBio", RuleIds.MC0001)]
+    [InlineData("RenameOrderNotes", RuleIds.MC0002)]
+    [InlineData("CreateOrderTotalIndexSafe")]                                       // MC0003 suppressed by [SafeToRun]
+    [InlineData("MakeCustomerPhoneRequired", RuleIds.MC0004)]
+    [InlineData("AddCustomerReferral", RuleIds.MC0003, RuleIds.MC0006)]             // FK + its index
+    [InlineData("AddOrderQuantity")]                                                // constant default on PG16 — metadata-only, safe
+    [InlineData("WidenOrderQuantity", RuleIds.MC0005)]                              // int -> bigint rewrite
+    [InlineData("AddOrderCreatedAt")]                                               // MC0011 only when the table is declared large
+    [InlineData("AddOrderSummaryWithBackfill", RuleIds.MC0007, RuleIds.MC0009, RuleIds.MC0010)]
+    public void Migration_ProducesExactlyTheExpectedRules(string migrationSuffix, params string[] expectedRules)
+    {
+        AnalysisResult result = MigrationCheck.Analyze<FixturesContext>(Postgres);
+
+        Assert.Equal(
+            expectedRules.OrderBy(id => id, StringComparer.Ordinal).ToArray(),
+            RulesFor(result, migrationSuffix));
+    }
+
     [Fact]
-    public void Assert_PostgresWithBaseline_ReportsExactlyTheExpectedDiagnostics()
+    public void Fixtures_ExerciseEveryRule()
+    {
+        AnalysisResult result = AnalyzeWithLargeTables();
+
+        string[] fired = result.Diagnostics.Select(d => d.RuleId).Distinct().OrderBy(id => id, StringComparer.Ordinal).ToArray();
+        string[] all = MigrationAnalyzer.DefaultRules().Select(r => r.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+
+        Assert.Equal(all, fired);
+    }
+
+    [Fact]
+    public void Assert_PostgresWithBaseline_ThrowsAndSkipsTheBaselinedMigration()
     {
         MigrationGuardException ex = Assert.Throws<MigrationGuardException>(() =>
             MigrationCheck.Assert<FixturesContext>(o =>
@@ -24,10 +75,9 @@ public class MigrationCheckEndToEndTests
                 o.Baseline = Baseline;
             }));
 
-        Assert.Equal(3, ex.Diagnostics.Count);
+        Assert.DoesNotContain(ex.Diagnostics, d => d.MigrationId.EndsWith("InitialCreate", StringComparison.Ordinal));
         Assert.Contains(ex.Diagnostics, d => d.RuleId == RuleIds.MC0001 && d.MigrationId.EndsWith("DropCustomerBio", StringComparison.Ordinal));
         Assert.Contains(ex.Diagnostics, d => d.RuleId == RuleIds.MC0002 && d.MigrationId.EndsWith("RenameOrderNotes", StringComparison.Ordinal));
-        Assert.Contains(ex.Diagnostics, d => d.RuleId == RuleIds.MC0003 && d.MigrationId.EndsWith("CreateCustomerEmailIndex", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -50,21 +100,23 @@ public class MigrationCheckEndToEndTests
 
         Assert.Contains(withoutBaseline.Diagnostics, d => d.MigrationId.EndsWith("InitialCreate", StringComparison.Ordinal));
         Assert.DoesNotContain(withBaseline.Diagnostics, d => d.MigrationId.EndsWith("InitialCreate", StringComparison.Ordinal));
-        Assert.Equal(withoutBaseline.Diagnostics.Count - 1, withBaseline.Diagnostics.Count);
     }
 
     [Fact]
-    public void Assert_UnknownProvider_SilencesTheIndexRule()
+    public void Assert_UnknownProvider_SilencesProviderSpecificRules()
     {
         AnalysisResult result = MigrationCheck.Analyze<FixturesContext>();
 
-        Assert.DoesNotContain(result.Diagnostics, d => d.RuleId == RuleIds.MC0003);
+        // Provider-specific rules stay silent...
+        Assert.DoesNotContain(result.Diagnostics, d => d.RuleId is RuleIds.MC0003 or RuleIds.MC0004 or RuleIds.MC0005 or RuleIds.MC0006);
+        // ...while provider-agnostic ones still fire.
         Assert.Contains(result.Diagnostics, d => d.RuleId == RuleIds.MC0001);
         Assert.Contains(result.Diagnostics, d => d.RuleId == RuleIds.MC0002);
+        Assert.Contains(result.Diagnostics, d => d.RuleId == RuleIds.MC0007);
     }
 
     [Fact]
-    public void Assert_SeverityDowngradedToWarning_DoesNotThrow()
+    public void Assert_ErrorRulesDowngradedToWarning_DoesNotThrow()
     {
         Exception? thrown = Record.Exception(() =>
             MigrationCheck.Assert<FixturesContext>(o =>
@@ -72,7 +124,9 @@ public class MigrationCheckEndToEndTests
                 o.Provider = DbProvider.PostgreSql(16);
                 o.Severity(RuleIds.MC0001, Severity.Warning)
                  .Severity(RuleIds.MC0002, Severity.Warning)
-                 .Severity(RuleIds.MC0003, Severity.Warning);
+                 .Severity(RuleIds.MC0003, Severity.Warning)
+                 .Severity(RuleIds.MC0004, Severity.Warning)
+                 .Severity(RuleIds.MC0005, Severity.Warning);
             }));
 
         Assert.Null(thrown);
@@ -82,14 +136,50 @@ public class MigrationCheckEndToEndTests
     public void Report_ThrownMessage_IsTheFormattedReport()
     {
         MigrationGuardException ex = Assert.Throws<MigrationGuardException>(() =>
-            MigrationCheck.Assert<FixturesContext>(o =>
-            {
-                o.Provider = DbProvider.PostgreSql(16);
-                o.Baseline = Baseline;
-            }));
+            MigrationCheck.Assert<FixturesContext>(Postgres));
 
         Assert.Contains("MC0001 error:", ex.Message);
         Assert.Contains("safe:", ex.Message);
         Assert.Contains("Summary:", ex.Message);
+    }
+
+    // Large-table rules (MC0008 / MC0011) -------------------------------------
+
+    [Fact]
+    public void LargeTable_VolatileDefault_ReportsMC0011()
+    {
+        AnalysisResult result = AnalyzeWithLargeTables();
+
+        // AddOrderCreatedAt uses defaultValueSql "now()" — possibly volatile -> rewrite.
+        Assert.Contains(result.Diagnostics, d =>
+            d.RuleId == RuleIds.MC0011 && d.MigrationId.EndsWith("AddOrderCreatedAt", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void LargeTable_ConstantDefaultOnPostgres16_DoesNotReportMC0011()
+    {
+        AnalysisResult result = AnalyzeWithLargeTables(version: 16);
+
+        // AddOrderQuantity uses a constant default -> metadata-only on PostgreSQL 11+.
+        Assert.DoesNotContain(result.Diagnostics, d =>
+            d.RuleId == RuleIds.MC0011 && d.MigrationId.EndsWith("AddOrderQuantity", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void LargeTable_ConstantDefaultOnPostgres10_ReportsMC0011()
+    {
+        AnalysisResult result = AnalyzeWithLargeTables(version: 10);
+
+        // Before PostgreSQL 11 even a constant default rewrites the table.
+        Assert.Contains(result.Diagnostics, d =>
+            d.RuleId == RuleIds.MC0011 && d.MigrationId.EndsWith("AddOrderQuantity", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void NoLargeTablesDeclared_LargeTableRulesStaySilent()
+    {
+        AnalysisResult result = MigrationCheck.Analyze<FixturesContext>(Postgres);
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.RuleId is RuleIds.MC0008 or RuleIds.MC0011);
     }
 }

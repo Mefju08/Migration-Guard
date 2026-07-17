@@ -56,6 +56,33 @@ Chronological decision log kept during implementation (per SPEC §8). Newest ent
 - **README.md** written (two usage modes, rule catalog, config, providers, packages, exit codes).
 - **Full suite: 72 tests green** (60 Core + 6 Testing + 6 Tool).
 
+## Fixture coverage (post-Phase 4 expansion)
+
+`MigrationGuard.Fixtures` now carries **12 real `dotnet ef`-generated migrations** that collectively
+exercise **all 11 rules** end-to-end (guarded by the `Fixtures_ExerciseEveryRule` test, which compares
+the fired rule ids against `MigrationAnalyzer.DefaultRules()` — adding a rule without a fixture fails it).
+
+| Migration | Rules fired (PG 16) | Notes |
+|---|---|---|
+| `InitialCreate` | MC0003 | FK index; baselined in the baseline test |
+| `AddCustomerPhone` | — | nullable AddColumn, clean |
+| `CreateCustomerEmailIndex` | MC0003 | |
+| `DropCustomerBio` | MC0001 | |
+| `RenameOrderNotes` | MC0002 | EF 8 generated a true `RenameColumn` |
+| `CreateOrderTotalIndexSafe` | — | MC0003 suppressed by `[SafeToRun]` |
+| `MakeCustomerPhoneRequired` | MC0004 | nullable → NOT NULL |
+| `AddCustomerReferral` | MC0003, MC0006 | self-FK on an existing table + its index |
+| `AddOrderQuantity` | — | **constant default on PG 11+ → metadata-only, verified safe** |
+| `WidenOrderQuantity` | MC0005 | int → bigint rewrite |
+| `AddOrderCreatedAt` | MC0011* | `defaultValueSql "now()"` (volatile); *only when the table is declared large |
+| `AddOrderSummaryWithBackfill` | MC0007, MC0009, MC0010 | hand-added `Sql("UPDATE …")` backfill next to a schema change |
+
+MC0008 fires per-migration whenever a declared large table is touched without a `lock_timeout`
+(12 diagnostics when both tables are large) — covered by dedicated large-table tests.
+
+Notable: the fixtures pin the **version-aware** MC0011 fact both ways on the *same* real migration —
+`AddOrderQuantity` is silent on PG 16 (constant default = metadata-only) and fires on PG 10.
+
 ## Definition of Done — status
 
 1. ✅ `MigrationCheck.Assert<FixturesContext>()` fails with exactly the expected diagnostics; passes after `[SafeToRun]`/baseline/severity (Testing.Tests).
