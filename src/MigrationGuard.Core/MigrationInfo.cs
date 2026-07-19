@@ -13,21 +13,16 @@ public sealed class MigrationInfo
         string id,
         IReadOnlyList<MigrationOperation> upOperations,
         IReadOnlyList<MigrationOperation> downOperations,
-        IReadOnlyList<SafeToRunSuppression>? suppressions = null,
-        Type? migrationType = null)
+        IReadOnlyList<SafeToRunSuppression>? suppressions = null)
     {
         Id = id ?? throw new ArgumentNullException(nameof(id));
         UpOperations = upOperations ?? throw new ArgumentNullException(nameof(upOperations));
         DownOperations = downOperations ?? throw new ArgumentNullException(nameof(downOperations));
         Suppressions = suppressions ?? Array.Empty<SafeToRunSuppression>();
-        MigrationType = migrationType;
     }
 
     /// <summary>Migration id, e.g. <c>"20260716152343_AddUserIndex"</c>.</summary>
     public string Id { get; }
-
-    /// <summary>The migration's CLR type, when known (null for hand-built test fixtures).</summary>
-    public Type? MigrationType { get; }
 
     public IReadOnlyList<MigrationOperation> UpOperations { get; }
 

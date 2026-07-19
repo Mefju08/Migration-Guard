@@ -86,7 +86,6 @@ public static class MigrationLoader
             MigrationIdOf(migrationType),
             migration.UpOperations,
             migration.DownOperations,
-            SafeToRunReader.Read(migrationType),
-            migrationType);
+            SafeToRunReader.Read(migrationType));
     }
 }
