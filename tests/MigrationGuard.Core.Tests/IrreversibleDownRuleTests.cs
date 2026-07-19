@@ -20,6 +20,23 @@ public class IrreversibleDownRuleTests
         Assert.Equal(Severity.Warning, diagnostic.Severity);
     }
 
+    [Theory]
+    // Down destruction written as raw SQL must be caught the same as the typed operation.
+    [InlineData("DELETE FROM \"Users\" WHERE \"FullName\" IS NULL")]
+    [InlineData("DROP TABLE \"Users\"")]
+    [InlineData("TRUNCATE \"Users\"")]
+    public void Analyze_UpBackfillsAndDownDestroysViaRawSql_ReportsWarning(string downSql)
+    {
+        MigrationInfo migration = Build.Migration(
+            "004_RawDown",
+            up: [Build.UpdateData("Users")],
+            down: [Build.Sql(downSql)]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+
+        Assert.Equal(RuleIds.MC0009, diagnostic.RuleId);
+    }
+
     [Fact]
     public void Analyze_PlainAddThenDrop_IsSilent()
     {

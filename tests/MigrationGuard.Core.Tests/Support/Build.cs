@@ -44,6 +44,14 @@ internal static class Build
     public static CreateIndexOperation CreateIndex(string table, string name, params string[] columns) =>
         new() { Table = table, Name = name, Columns = columns.Length == 0 ? ["Col"] : columns };
 
+    public static CreateTableOperation CreateTable(string name, params AddColumnOperation[] columns)
+    {
+        var op = new CreateTableOperation { Name = name };
+        foreach (AddColumnOperation column in columns)
+            op.Columns.Add(column);
+        return op;
+    }
+
     public static AddColumnOperation AddColumn(string table, string name) =>
         new() { Table = table, Name = name, ClrType = typeof(string), IsNullable = true };
 

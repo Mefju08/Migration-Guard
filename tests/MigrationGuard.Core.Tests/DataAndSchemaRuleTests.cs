@@ -116,6 +116,28 @@ public class DataAndSchemaRuleTests
     }
 
     [Theory]
+    // A ; inside a PostgreSQL dollar-quoted body ($$ / $tag$) must not fabricate a UPDATE/DELETE statement.
+    [InlineData("CREATE FUNCTION touch() RETURNS trigger AS $$ BEGIN PERFORM 1; UPDATE counters SET n = n + 1; END $$ LANGUAGE plpgsql")]
+    [InlineData("DO $body$ BEGIN PERFORM 1; DELETE FROM stale; END $body$")]
+    public void Analyze_KeywordInsideDollarQuotedBody_IsSilent(string sql)
+    {
+        MigrationInfo migration = Build.Migration("012_Dollar", [Build.Sql(sql)]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
+    }
+
+    [Fact]
+    public void Analyze_DataChangeAfterMySqlHashComment_StillReportsWarning()
+    {
+        // MySQL '#' line comment before a real DELETE — the comment must not mask the data change.
+        MigrationInfo migration = Build.Migration(
+            "013_Hash",
+            [Build.Sql("# cleanup after rollout\nDELETE FROM sessions WHERE expired = 1")]);
+
+        Assert.Single(_rule.Analyze(migration, Build.MySql()));
+    }
+
+    [Theory]
     // Control group: literals and comments around a REAL data statement must not mask it.
     [InlineData("INSERT INTO \"Log\" VALUES ('x; y'); UPDATE \"Users\" SET \"Age\" = 0")]
     [InlineData("/* setup; notes */ UPDATE \"Users\" SET \"Age\" = 0")]

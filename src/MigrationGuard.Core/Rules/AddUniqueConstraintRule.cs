@@ -25,7 +25,7 @@ internal sealed class AddUniqueConstraintRule : IMigrationRule
                     Id,
                     Severity.Error,
                     migration.Id,
-                    $"Adds unique constraint \"{unique.Name}\" to \"{unique.Table}\". On {ctx.Provider.DisplayName} this takes an ACCESS EXCLUSIVE lock, blocking reads and writes.",
+                    $"Adds unique constraint \"{unique.Name}\" to \"{unique.Table}\". {ctx.Provider.AddUniqueConstraintRisk}",
                     ctx.Provider.AddUniqueConstraintSafeAlternative,
                     RuleDocs.Link(Id));
             }

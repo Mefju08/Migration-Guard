@@ -11,7 +11,9 @@ public sealed class MigrationGuardOptions
 {
     private readonly Dictionary<string, Severity> _severityOverrides = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Target database. Defaults to unknown (only provider-agnostic rules fire).</summary>
+    /// <summary>Target database. When left null the provider is auto-detected from the migrations
+    /// assembly's references; if it cannot be detected (ambiguous or absent) only provider-agnostic
+    /// rules fire. Set it explicitly to pin the provider and its version.</summary>
     public ProviderProfile? Provider { get; set; }
 
     /// <summary>
@@ -35,9 +37,15 @@ public sealed class MigrationGuardOptions
     public string? Baseline { get; set; }
 
     /// <summary>Override a rule's severity, e.g. <c>o.Severity("MC0009", Severity.Warning)</c>.</summary>
+    /// <exception cref="ArgumentException">The rule id is not a known rule — a typo silently overriding
+    /// nothing would be worse than a loud error.</exception>
     public MigrationGuardOptions Severity(string ruleId, Severity severity)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ruleId);
+        if (!RuleIds.All.Contains(ruleId))
+            throw new ArgumentException(
+                $"Unknown rule id '{ruleId}'. Expected one of {string.Join(", ", RuleIds.All)}.", nameof(ruleId));
+
         _severityOverrides[ruleId] = severity;
         return this;
     }

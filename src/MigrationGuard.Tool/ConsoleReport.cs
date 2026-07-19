@@ -25,7 +25,11 @@ internal static class ConsoleReport
 
         if (diagnostics.Count == 0 && failures.Count == 0)
         {
-            output.WriteLine("MigrationGuard: no issues found.");
+            string clean = "MigrationGuard: no issues found.";
+            // A fully-baselined run analyzed nothing — say so instead of a bare clean bill of health.
+            if (result.BaselinedMigrationCount > 0)
+                clean += $" ({result.AnalyzedMigrationCount} analyzed, {result.BaselinedMigrationCount} baselined)";
+            output.WriteLine(clean);
             WriteSuppressed(output, result);
             WriteNotes(output, result, includeSafeToRunHint: false);
             return;

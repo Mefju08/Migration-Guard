@@ -17,29 +17,41 @@ internal sealed class JsonColumnRule : IMigrationRule
     {
         foreach (MigrationOperation op in migration.UpOperations)
         {
-            ColumnOperation? column = FindNewlyDiscouragedColumn(op, ctx.Provider);
-            if (column is null)
-                continue;
-
-            yield return new Diagnostic(
-                Id,
-                Severity.Warning,
-                migration.Id,
-                $"Column \"{column.Name}\" on \"{column.Table}\" uses type \"{column.ColumnType}\". {ctx.Provider.DisplayName} documentation recommends jsonb for most applications.",
-                ctx.Provider.JsonColumnSafeAlternative,
-                RuleDocs.Link(Id));
+            foreach (ColumnOperation column in DiscouragedColumns(op, ctx.Provider))
+            {
+                yield return new Diagnostic(
+                    Id,
+                    Severity.Warning,
+                    migration.Id,
+                    $"Column \"{column.Name}\" on \"{column.Table}\" uses type \"{column.ColumnType}\". {ctx.Provider.DisplayName} documentation recommends jsonb for most applications.",
+                    ctx.Provider.JsonColumnSafeAlternative,
+                    RuleDocs.Link(Id));
+            }
         }
     }
 
-    private static ColumnOperation? FindNewlyDiscouragedColumn(MigrationOperation op, ProviderProfile provider) => op switch
+    private static IEnumerable<ColumnOperation> DiscouragedColumns(MigrationOperation op, ProviderProfile provider)
     {
-        AddColumnOperation add when provider.IsDiscouragedJsonColumnType(add.ColumnType) => add,
+        switch (op)
+        {
+            case AddColumnOperation add when provider.IsDiscouragedJsonColumnType(add.ColumnType):
+                yield return add;
+                break;
 
-        // Only when the column is *becoming* the discouraged type — altering a column that already has
-        // it (e.g. just changing nullability) is not a new decision to flag.
-        AlterColumnOperation alter when provider.IsDiscouragedJsonColumnType(alter.ColumnType)
-                                        && !provider.IsDiscouragedJsonColumnType(alter.OldColumn?.ColumnType) => alter,
+            // Only when the column is *becoming* the discouraged type — altering a column that already
+            // has it (e.g. just changing nullability) is not a new decision to flag.
+            case AlterColumnOperation alter when provider.IsDiscouragedJsonColumnType(alter.ColumnType)
+                                                 && !provider.IsDiscouragedJsonColumnType(alter.OldColumn?.ColumnType):
+                yield return alter;
+                break;
 
-        _ => null,
-    };
+            // A discouraged column introduced by creating a new table — the most common way the type
+            // enters a schema — is still a type-choice worth flagging (MC0016 is a design guideline).
+            case CreateTableOperation create:
+                foreach (AddColumnOperation column in create.Columns)
+                    if (provider.IsDiscouragedJsonColumnType(column.ColumnType))
+                        yield return column;
+                break;
+        }
+    }
 }

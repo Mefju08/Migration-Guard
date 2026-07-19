@@ -45,7 +45,7 @@ internal sealed class MySqlColumnType
 
             foreach (string part in text[(open + 1)..close].Split(','))
             {
-                if (!int.TryParse(part.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int modifier))
+                if (!int.TryParse(part.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int modifier))
                     return null;
                 modifiers.Add(modifier);
             }

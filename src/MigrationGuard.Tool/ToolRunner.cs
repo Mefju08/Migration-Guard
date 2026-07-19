@@ -95,29 +95,18 @@ internal static class ToolRunner
 
         if (options.WriteBaselinePath is { Length: > 0 } baselineOut)
         {
-            IReadOnlyList<string> ids = MigrationLoader.DiscoverMigrationIds(targetAssembly, contextType);
-            File.WriteAllText(Path.GetFullPath(baselineOut), BaselineWriter.Render(ids));
-            output.WriteLine($"wrote {ids.Count} migration id(s) to {baselineOut}");
-            return 0;
-        }
-
-        var migrations = new List<MigrationInfo>();
-        var failures = new List<string>();
-        string? failureHint = null;
-        foreach (Type type in migrationTypes)
-        {
             try
             {
-                migrations.Add(MigrationLoader.Read(type, config.Provider.ActiveProvider));
+                IReadOnlyList<string> ids = MigrationLoader.DiscoverMigrationIds(targetAssembly, contextType);
+                File.WriteAllText(Path.GetFullPath(baselineOut), BaselineWriter.Render(ids));
+                output.WriteLine($"wrote {ids.Count} migration id(s) to {baselineOut}");
+                return 0;
             }
             catch (Exception ex)
             {
-                failures.Add($"{type.FullName}: {ex.GetType().Name}: {ex.Message}");
-                failureHint ??= DescribeMissingDependency(ex);
+                return Fail(error, $"failed to write baseline to {baselineOut}: {ex.Message}");
             }
         }
-
-        migrations.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
 
         IReadOnlySet<string> baseline;
         try
@@ -131,6 +120,34 @@ internal static class ToolRunner
             return Fail(error, ex.Message);
         }
 
+        // Load the baseline BEFORE instantiating migrations: a baselined migration is skipped entirely,
+        // so a baselined one whose dependencies cannot be resolved must never be read (and never force
+        // exit 2). Its id is readable from the attribute without instantiation; it flows to the analyzer
+        // as an empty MigrationInfo so it still counts toward BaselinedMigrationCount.
+        var migrations = new List<MigrationInfo>();
+        var failures = new List<string>();
+        string? failureHint = null;
+        foreach (Type type in migrationTypes)
+        {
+            if (baseline.Contains(MigrationLoader.MigrationIdOf(type)))
+            {
+                migrations.Add(new MigrationInfo(MigrationLoader.MigrationIdOf(type), [], []));
+                continue;
+            }
+
+            try
+            {
+                migrations.Add(MigrationLoader.Read(type, config.Provider.ActiveProvider));
+            }
+            catch (Exception ex)
+            {
+                failures.Add($"{type.FullName}: {ex.GetType().Name}: {ex.Message}");
+                failureHint ??= DescribeMissingDependency(ex);
+            }
+        }
+
+        migrations.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+
         AnalysisResult result;
         try
         {
@@ -141,9 +158,14 @@ internal static class ToolRunner
                     config.CreateOptions(baseline, detectionNote is null ? null : [detectionNote]));
 
             if (format == "sarif")
-                output.WriteLine(SarifReport.Render(result.Diagnostics));
+            {
+                output.WriteLine(SarifReport.Render(result, failures));
+                SarifReport.WriteSideChannel(error, result, failures);
+            }
             else
+            {
                 ConsoleReport.Write(output, result, failures, options.UseColor);
+            }
         }
         catch (Exception ex)
         {
@@ -186,9 +208,10 @@ internal static class ToolRunner
 
         string shortName = fullName.Split(',')[0].Trim();
 
-        // A missing System.Runtime is not a stray NuGet package — the assembly targets a newer .NET
-        // than the process the tool is running on (see ADR-002 § ALC vs EF Core 10).
-        if (shortName == "System.Runtime")
+        // A missing CORE framework assembly (never a NuGet package — always shipped with the runtime) is
+        // not a stray dependency: the target assembly targets a newer .NET than the process the tool is
+        // running on (see ADR-002 § ALC vs EF Core 10).
+        if (shortName is "System.Runtime" or "System.Private.CoreLib" or "mscorlib" or "netstandard")
             return $"the target assembly requires a newer .NET runtime than the tool is running on " +
                    $"('{fullName}'). Install the matching .NET SDK and reinstall MigrationGuard.Tool " +
                    "so the tool host can run on it.";
@@ -217,6 +240,10 @@ internal static class ToolRunner
     {
         typeLoadFailure = null;
 
+        // Capture a load failure only from the target assembly — that is the one the user pointed at, so
+        // its failing types are a genuine hint. A failure while probing an unrelated referenced assembly
+        // (chased only because --context was not found) would produce a misleading hint for what is
+        // usually just a typo in the context name.
         Type? found = FindContextType(assembly, name, ref typeLoadFailure);
         if (found is not null)
             return found;
@@ -239,7 +266,8 @@ internal static class ToolRunner
                 continue; // a missing/unloadable reference must not abort resolution
             }
 
-            found = FindContextType(referenced, name, ref typeLoadFailure);
+            Exception? ignoredReferenceFailure = null;
+            found = FindContextType(referenced, name, ref ignoredReferenceFailure);
             if (found is not null)
                 return found;
         }

@@ -28,6 +28,17 @@ public class RawSqlRuleTests
     }
 
     [Fact]
+    public void Analyze_SqlWithCreateUniqueIndexNoConcurrently_AddsHint()
+    {
+        // A plain CREATE UNIQUE INDEX blocks writes the same as CREATE INDEX — the hint must fire too.
+        MigrationInfo migration = Build.Migration("005_Sql", [Build.Sql("CREATE UNIQUE INDEX ux_foo ON foo (bar)")]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+
+        Assert.Contains("CONCURRENTLY", diagnostic.Message);
+    }
+
+    [Fact]
     public void Analyze_SqlWithConcurrentIndex_NoHint()
     {
         MigrationInfo migration = Build.Migration("003_Sql", [Build.Sql("CREATE INDEX CONCURRENTLY ix_foo ON foo (bar)")]);

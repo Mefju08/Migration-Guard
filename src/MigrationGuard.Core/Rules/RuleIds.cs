@@ -21,4 +21,12 @@ public static class RuleIds
     public const string MC0016 = "MC0016"; // AddColumn json (prefer jsonb)
     public const string MC0017 = "MC0017"; // non-unique index over many columns
     public const string MC0018 = "MC0018"; // DropIndex (ACCESS EXCLUSIVE)
+
+    /// <summary>Every built-in rule id — used to reject typo'd ids in severity overrides so a
+    /// misspelled "MC017" fails loudly instead of silently doing nothing.</summary>
+    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        MC0001, MC0002, MC0003, MC0004, MC0005, MC0006, MC0007, MC0008, MC0009,
+        MC0010, MC0011, MC0012, MC0013, MC0014, MC0015, MC0016, MC0017, MC0018,
+    };
 }

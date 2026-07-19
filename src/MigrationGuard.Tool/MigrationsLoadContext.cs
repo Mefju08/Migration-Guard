@@ -17,7 +17,7 @@ internal sealed class MigrationsLoadContext : AssemblyLoadContext
     /// types. Also used by <c>ToolRunner</c> to skip these when probing referenced assemblies for a
     /// split-layout DbContext.
     /// </summary>
-    internal static readonly HashSet<string> UnifiedWithHost = new(StringComparer.OrdinalIgnoreCase)
+    internal static readonly IReadOnlySet<string> UnifiedWithHost = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "Microsoft.EntityFrameworkCore",
         "Microsoft.EntityFrameworkCore.Relational",

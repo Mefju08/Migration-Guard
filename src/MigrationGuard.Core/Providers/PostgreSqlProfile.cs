@@ -122,6 +122,9 @@ public sealed class PostgreSqlProfile : ProviderProfile
     // MC0006 — validating a new foreign key scans existing rows under SHARE ROW EXCLUSIVE.
     public override bool AddForeignKeyValidatesUnderLock => true;
 
+    public override string? AddForeignKeyRisk =>
+        "Validating existing rows takes a SHARE ROW EXCLUSIVE lock that blocks writes on both tables.";
+
     public override string? AddForeignKeySafeAlternative =>
         "Add the foreign key with NOT VALID, then run VALIDATE CONSTRAINT (SHARE UPDATE EXCLUSIVE) as a " +
         "separate step so writers are not blocked during validation.";
@@ -178,6 +181,9 @@ public sealed class PostgreSqlProfile : ProviderProfile
     // MC0015 — "Although most forms of ADD table_constraint require an ACCESS EXCLUSIVE lock,
     // ADD FOREIGN KEY requires only a SHARE ROW EXCLUSIVE lock." -> ADD UNIQUE takes ACCESS EXCLUSIVE.
     public override bool AddUniqueConstraintLocksTable => true;
+
+    public override string? AddUniqueConstraintRisk =>
+        "On PostgreSQL ADD UNIQUE takes an ACCESS EXCLUSIVE lock, blocking reads and writes while the constraint is built.";
 
     public override string? AddUniqueConstraintSafeAlternative =>
         "Build the index first with CREATE UNIQUE INDEX CONCURRENTLY, then attach it with " +

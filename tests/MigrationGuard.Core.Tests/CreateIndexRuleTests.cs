@@ -44,6 +44,32 @@ public class CreateIndexRuleTests
     }
 
     [Fact]
+    public void Analyze_IndexOnTableCreatedInSameMigration_IsSilent()
+    {
+        // The table is brand-new and empty within the migration — no committed rows or concurrent
+        // traffic to block, so the index build is not a hazard (MC0003 new-table exemption).
+        MigrationInfo migration = Build.Migration(
+            "006_InitialCreate",
+            [Build.CreateTable("Widgets", Build.AddColumn("Widgets", "Name")),
+             Build.CreateIndex("Widgets", "IX_Widgets_Name", "Name")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
+    }
+
+    [Fact]
+    public void Analyze_IndexOnExistingTable_StillReportsError()
+    {
+        // A different table is created, but the index targets a pre-existing one — still flagged.
+        MigrationInfo migration = Build.Migration(
+            "007_Mixed",
+            [Build.CreateTable("Gadgets", Build.AddColumn("Gadgets", "Name")),
+             Build.CreateIndex("Users", "IX_Users_Email", "Email")]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+        Assert.Equal(RuleIds.MC0003, diagnostic.RuleId);
+    }
+
+    [Fact]
     public void Analyze_AddColumn_IsSilent()
     {
         MigrationInfo migration = Build.Migration("003_AddAge", [Build.AddColumn("Users", "Age")]);

@@ -370,7 +370,7 @@ the official documentation the behavior came from.
   `foreign_key_checks`), MC0013/MC0014 (stored generated / auto-increment rebuild the table). MC0012 and
   MC0015 stay silent (no verified fact). **MariaDB is not covered** — its online-DDL behavior differs and
   is not verified; a `mariadb` provider resolves to unknown.
-- **Unknown / other** — only provider-agnostic rules (MC0001, MC0002, MC0007, MC0009, MC0010) run.
+- **Unknown / other** — only provider-agnostic rules (MC0001, MC0002, MC0007, MC0009, MC0010, MC0017) run.
 
 **Auto-detection.** If you don't set a provider, MigrationGuard detects it from the assemblies your
 migrations reference (Npgsql → PostgreSQL, `Microsoft.EntityFrameworkCore.SqlServer` → SQL Server,

@@ -24,16 +24,22 @@ public static class BaselineLoader
     {
         ArgumentNullException.ThrowIfNull(json);
 
-        string[]? ids;
+        string?[]? ids;
         try
         {
-            ids = JsonSerializer.Deserialize<string[]>(json, JsonOptions);
+            ids = JsonSerializer.Deserialize<string?[]>(json, JsonOptions);
         }
         catch (JsonException ex)
         {
             throw new FormatException($"Baseline file is not a valid JSON array of migration ids: {ex.Message}", ex);
         }
 
-        return new HashSet<string>(ids ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+        if (ids is null)
+            return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (Array.IndexOf(ids, null) >= 0)
+            throw new FormatException("Baseline file contains a null migration id; every entry must be a string.");
+
+        return new HashSet<string>(ids.Select(id => id!), StringComparer.OrdinalIgnoreCase);
     }
 }

@@ -59,6 +59,23 @@ public class JsonColumnRuleTests
     }
 
     [Fact]
+    public void Analyze_JsonColumnInsideCreateTable_ReportsWarning()
+    {
+        // A discouraged column introduced by creating a new table — the most common way it enters a
+        // schema — must still be flagged.
+        MigrationInfo migration = Build.Migration(
+            "007_Create",
+            [Build.CreateTable("Orders",
+                Build.ColumnOfType("Orders", "Id", "integer"),
+                Build.ColumnOfType("Orders", "Payload", "json"))]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+
+        Assert.Equal(RuleIds.MC0016, diagnostic.RuleId);
+        Assert.Contains("Payload", diagnostic.Message);
+    }
+
+    [Fact]
     public void Analyze_OnUnknownProvider_IsSilent()
     {
         MigrationInfo migration = Build.Migration("004_Json", [Build.ColumnOfType("Orders", "Payload", "json")]);

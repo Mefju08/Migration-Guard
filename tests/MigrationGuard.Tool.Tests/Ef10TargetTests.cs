@@ -50,11 +50,12 @@ public class Ef10TargetTests
 
         // Exit 1 with nothing unanalyzed = the EF-8-compiled engine read EF Core 10 migrations
         // (Npgsql 10 resolved in the isolated context, EF trio redirected to the host's 8.0.10).
+        // The drop migration fires MC0001; the InitialCreate index sits on a brand-new table, so it is
+        // correctly not flagged (MC0003 new-table exemption).
         Assert.Equal(1, exit);
         Assert.DoesNotContain("could not analyze", output);
         Assert.Contains("0 not analyzed", output);
         Assert.Contains("MC0001", output);
-        Assert.Contains("MC0003", output);
     }
 #else
     [Fact]

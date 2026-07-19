@@ -47,4 +47,16 @@ root.SetAction(parseResult =>
     return ToolRunner.Run(options, Console.Out, Console.Error);
 });
 
-return root.Parse(args).Invoke();
+ParseResult parseResult = root.Parse(args);
+
+// A bad invocation (unknown/mistyped option, missing required value) is a tool failure (exit 2), not
+// "Error-severity findings" (exit 1). System.CommandLine's default returns 1 for parse errors, which
+// would collide with the documented exit-code contract, so handle them explicitly.
+if (parseResult.Errors.Count > 0)
+{
+    foreach (var parseError in parseResult.Errors)
+        Console.Error.WriteLine($"migration-check error: {parseError.Message}");
+    return 2;
+}
+
+return parseResult.Invoke();

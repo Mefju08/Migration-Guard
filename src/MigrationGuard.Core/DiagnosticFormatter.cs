@@ -9,10 +9,6 @@ namespace MigrationGuard.Core;
 /// </summary>
 public static class DiagnosticFormatter
 {
-    /// <summary>Single compiler-style line for one diagnostic (no safe/docs detail).</summary>
-    public static string FormatLine(Diagnostic diagnostic) =>
-        $"{diagnostic.RuleId} {diagnostic.Severity.ToString().ToLowerInvariant()}: {diagnostic.MigrationId}: {diagnostic.Message}";
-
     /// <summary>Full report from bare diagnostics (no migration counts or suppressions available).</summary>
     public static string FormatReport(IReadOnlyList<Diagnostic> diagnostics) =>
         FormatReport(new AnalysisResult(diagnostics));
@@ -27,6 +23,11 @@ public static class DiagnosticFormatter
         if (result.Diagnostics.Count == 0)
         {
             sb.Append("MigrationGuard: no issues found.");
+            // A run that skipped most of its history via the baseline must not read as a full clean bill
+            // of health — surface the counts even on the clean path.
+            if (result.BaselinedMigrationCount > 0)
+                sb.Append(" (").Append(result.AnalyzedMigrationCount).Append(" analyzed, ")
+                  .Append(result.BaselinedMigrationCount).Append(" baselined)");
             AppendSuppressed(sb, result);
             AppendNotes(sb, result);
             return sb.ToString();

@@ -46,6 +46,19 @@ public class BaselineAndGuardTests
     }
 
     [Fact]
+    public void Run_WriteBaselineToUnwritablePath_FailsWithExit2NotAnUnhandledException()
+    {
+        // The first-adoption run often targets a not-yet-created folder — that must be a tool failure
+        // (exit 2), not an escaped exception the default handler turns into exit 1.
+        string badPath = Path.Combine(Path.GetTempPath(), $"mg-no-such-{Guid.NewGuid():N}", "baseline.json");
+
+        (int exit, _, string error) = Run("FixturesContext", writeBaselinePath: badPath);
+
+        Assert.Equal(2, exit);
+        Assert.Contains("failed to write baseline", error);
+    }
+
+    [Fact]
     public void Run_ContextWithoutMigrations_FailsInsteadOfReportingClean()
     {
         // NoMigrationsContext exists in the fixtures assembly but owns no migrations — the classic

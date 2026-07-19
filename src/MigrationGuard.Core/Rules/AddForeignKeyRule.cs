@@ -24,7 +24,7 @@ internal sealed class AddForeignKeyRule : IMigrationRule
                     Id,
                     Severity.Warning,
                     migration.Id,
-                    $"Adds foreign key \"{fk.Name}\" on \"{fk.Table}\". Validating existing rows takes a lock that blocks writes.",
+                    $"Adds foreign key \"{fk.Name}\" on \"{fk.Table}\". {ctx.Provider.AddForeignKeyRisk}",
                     ctx.Provider.AddForeignKeySafeAlternative,
                     RuleDocs.Link(Id));
             }

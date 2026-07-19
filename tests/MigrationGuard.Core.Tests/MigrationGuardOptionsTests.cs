@@ -25,6 +25,16 @@ public class MigrationGuardOptionsTests
     }
 
     [Fact]
+    public void Severity_UnknownRuleId_Throws()
+    {
+        var options = new MigrationGuardOptions();
+
+        // A typo'd rule id that overrides nothing must fail loudly, not silently.
+        Assert.Throws<ArgumentException>(() => options.Severity("MC017", Severity.Warning));
+        Assert.Throws<ArgumentException>(() => options.Disable("MC9999"));
+    }
+
+    [Fact]
     public void Build_SnapshotsOverrides_SoLaterMutationDoesNotLeak()
     {
         var options = new MigrationGuardOptions();

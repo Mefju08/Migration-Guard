@@ -39,6 +39,7 @@ public class MySqlProfileTests
     [InlineData("varchar(50)", "text")]            // cross-type
     [InlineData(null, "varchar(50)")]              // unparseable
     [InlineData("varchar(50) character set utf8mb4", "varchar(100)")]  // charset suffix -> conservative
+    [InlineData("varchar(-200)", "varchar(300)")]                      // signed modifier -> parse fails -> conservative
     public void ColumnTypeChangeRequiresRewrite_NonVarcharOrUnparseable_IsTrue(string? oldType, string? newType)
     {
         Assert.True(new MySqlProfile(8).ColumnTypeChangeRequiresRewrite(oldType, newType));

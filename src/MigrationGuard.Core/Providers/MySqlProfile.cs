@@ -91,6 +91,10 @@ public sealed class MySqlProfile : ProviderProfile
     // added with ALGORITHM=COPY, which rebuilds the table and blocks concurrent DML. Warning.
     public override bool AddForeignKeyValidatesUnderLock => true;
 
+    public override string? AddForeignKeyRisk =>
+        "With foreign_key_checks enabled (the EF default) MySQL adds the constraint with ALGORITHM=COPY, " +
+        "rebuilding the table and blocking concurrent writes.";
+
     public override string? AddForeignKeySafeAlternative =>
         "EF migrations run with foreign_key_checks enabled, so MySQL adds the constraint with " +
         "ALGORITHM=COPY — the table is rebuilt and concurrent writes are blocked. Add it in a " +

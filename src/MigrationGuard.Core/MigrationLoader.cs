@@ -58,9 +58,20 @@ public static class MigrationLoader
     /// </summary>
     public static IReadOnlyList<string> DiscoverMigrationIds(Assembly assembly, Type contextType) =>
         DiscoverMigrationTypes(assembly, contextType)
-            .Select(type => type.GetCustomAttribute<MigrationAttribute>()?.Id ?? type.Name)
+            .Select(MigrationIdOf)
             .OrderBy(id => id, StringComparer.Ordinal)
             .ToArray();
+
+    /// <summary>
+    /// The migration id of a type, read from its <c>[Migration]</c> attribute (falling back to the type
+    /// name) — WITHOUT instantiating it. Lets callers check the baseline before deciding whether to
+    /// instantiate, so a baselined migration whose dependencies cannot be resolved is never read.
+    /// </summary>
+    public static string MigrationIdOf(Type migrationType)
+    {
+        ArgumentNullException.ThrowIfNull(migrationType);
+        return migrationType.GetCustomAttribute<MigrationAttribute>()?.Id ?? migrationType.Name;
+    }
 
     /// <summary>Instantiates one migration and reads its operation model via <paramref name="activeProvider"/>.</summary>
     public static MigrationInfo Read(Type migrationType, string activeProvider)
@@ -71,10 +82,8 @@ public static class MigrationLoader
         var migration = (Migration)Activator.CreateInstance(migrationType)!;
         migration.ActiveProvider = activeProvider;
 
-        string id = migrationType.GetCustomAttribute<MigrationAttribute>()?.Id ?? migrationType.Name;
-
         return new MigrationInfo(
-            id,
+            MigrationIdOf(migrationType),
             migration.UpOperations,
             migration.DownOperations,
             SafeToRunReader.Read(migrationType),

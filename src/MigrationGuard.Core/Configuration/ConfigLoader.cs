@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace MigrationGuard.Core;
 
@@ -18,6 +19,9 @@ public static class ConfigLoader
     {
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
+        // Fail closed on a misspelled top-level key (e.g. "provder") rather than silently ignore it —
+        // a safety config that looks applied but isn't is worse than a loud parse error.
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
 
     public static MigrationGuardConfiguration Load(string path)
@@ -71,8 +75,11 @@ public static class ConfigLoader
         if (severity is null)
             return overrides;
 
-        foreach ((string ruleId, string value) in severity)
+        foreach ((string ruleId, string? value) in severity)
         {
+            if (!RuleIds.All.Contains(ruleId))
+                throw new FormatException($"Unknown rule id \"{ruleId}\" in migrationguard.json severity overrides. Expected one of {string.Join(", ", RuleIds.All)}.");
+
             if (!TryParseSeverity(value, out Severity parsed))
                 throw new FormatException($"Invalid severity \"{value}\" for rule \"{ruleId}\" in migrationguard.json. Expected Error, Warning, Info or None (None disables the rule).");
 
@@ -87,9 +94,12 @@ public static class ConfigLoader
     /// also accepts numeric strings ("2"), whose meaning would silently track the enum's underlying
     /// values — a config must never depend on those.
     /// </summary>
-    private static bool TryParseSeverity(string value, out Severity severity)
+    private static bool TryParseSeverity(string? value, out Severity severity)
     {
         severity = default;
+        if (value is null)
+            return false;
+
         string trimmed = value.Trim();
 
         if (trimmed.Length == 0 || !trimmed.All(char.IsLetter))

@@ -78,6 +78,23 @@ public class ReportFormattingTests
     }
 
     [Fact]
+    public void FormatReport_CleanButFullyBaselined_ShowsTheBaselinedCount()
+    {
+        // A run that skipped its whole history via the baseline must not read as a full clean bill of
+        // health — the counts must surface even on the clean path.
+        var result = new AnalysisResult(
+            Array.Empty<Diagnostic>(),
+            Array.Empty<SuppressedDiagnostic>(),
+            analyzedMigrationCount: 0,
+            baselinedMigrationCount: 42,
+            Array.Empty<string>());
+
+        string report = DiagnosticFormatter.FormatReport(result);
+
+        Assert.Contains("no issues found. (0 analyzed, 42 baselined)", report);
+    }
+
+    [Fact]
     public void FormatReport_BareDiagnosticsOverload_OmitsTheMigrationCountPhrase()
     {
         string report = DiagnosticFormatter.FormatReport(new[] { Error("001_First") });

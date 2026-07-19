@@ -11,7 +11,11 @@ namespace MigrationGuard.Testing;
 /// </summary>
 public static class MigrationCheck
 {
-    /// <summary>Assert with default options (unknown provider unless configured — see the overload).</summary>
+    /// <summary>
+    /// Assert with default options. The provider is auto-detected from the migrations assembly's
+    /// references (Npgsql / SQL Server / Pomelo) unless you configure one via the overload; if it cannot
+    /// be detected (ambiguous or absent), only provider-agnostic rules run.
+    /// </summary>
     public static void Assert<TContext>() where TContext : DbContext =>
         Assert<TContext>(static _ => { });
 
@@ -56,10 +60,16 @@ public static class MigrationCheck
 
         MigrationGuardConfiguration config = options.Build();
 
-        IReadOnlyList<MigrationInfo> migrations =
-            MigrationLoader.Load(migrationsAssembly, typeof(TContext), config.Provider.ActiveProvider);
+        // Load the baseline first so a baselined migration is never instantiated — one whose
+        // dependencies cannot be resolved must not blow up a run that would skip it anyway. Its id comes
+        // from the [Migration] attribute without instantiation; it flows through as an empty MigrationInfo
+        // so it still counts toward BaselinedMigrationCount.
+        IReadOnlySet<string> baseline = LoadBaseline(config.BaselinePath, typeof(TContext));
 
-        if (migrations.Count == 0 && !options.AllowNoMigrations)
+        IReadOnlyList<Type> migrationTypes =
+            MigrationLoader.DiscoverMigrationTypes(migrationsAssembly, typeof(TContext));
+
+        if (migrationTypes.Count == 0 && !options.AllowNoMigrations)
             throw new InvalidOperationException(
                 $"No migrations found for {typeof(TContext).Name} in assembly " +
                 $"'{migrationsAssembly.GetName().Name}'. If the migrations live in a different assembly " +
@@ -67,7 +77,12 @@ public static class MigrationCheck
                 "o.MigrationsAssembly = typeof(SomeMigration).Assembly. If the project genuinely has no " +
                 "migrations yet, set o.AllowNoMigrations = true.");
 
-        IReadOnlySet<string> baseline = LoadBaseline(config.BaselinePath, typeof(TContext));
+        IReadOnlyList<MigrationInfo> migrations = migrationTypes
+            .Select(type => baseline.Contains(MigrationLoader.MigrationIdOf(type))
+                ? new MigrationInfo(MigrationLoader.MigrationIdOf(type), [], [])
+                : MigrationLoader.Read(type, config.Provider.ActiveProvider))
+            .OrderBy(m => m.Id, StringComparer.Ordinal)
+            .ToArray();
 
         return MigrationAnalyzer
             .CreateDefault()
@@ -93,6 +108,16 @@ public static class MigrationCheck
         Assembly migrationsAssembly = options.MigrationsAssembly ?? typeof(TContext).Assembly;
 
         IReadOnlyList<string> ids = MigrationLoader.DiscoverMigrationIds(migrationsAssembly, typeof(TContext));
+
+        // Same silent-green guard as the analysis path: writing an empty baseline for a mistyped context
+        // or wrong assembly would look like success while covering nothing.
+        if (ids.Count == 0 && !options.AllowNoMigrations)
+            throw new InvalidOperationException(
+                $"No migrations found for {typeof(TContext).Name} in assembly " +
+                $"'{migrationsAssembly.GetName().Name}' — refusing to write an empty baseline. Set " +
+                "o.MigrationsAssembly if they live elsewhere, or o.AllowNoMigrations = true if the " +
+                "project genuinely has none yet.");
+
         File.WriteAllText(path, BaselineWriter.Render(ids));
         return ids.Count;
     }

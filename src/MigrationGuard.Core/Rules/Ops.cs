@@ -47,6 +47,16 @@ internal static class Ops
         op is UpdateDataOperation
         || (op is SqlOperation sql && StartsStatement(sql.Sql, "UPDATE"));
 
+    /// <summary>True for an operation that destroys data (drop column/table, delete/truncate rows) —
+    /// including the raw-SQL forms, so a destructive Down written as <c>migrationBuilder.Sql("DELETE ...")</c>
+    /// is caught the same as the typed operation (MC0009).</summary>
+    public static bool IsDestructive(MigrationOperation op) =>
+        op is DropColumnOperation or DropTableOperation or DeleteDataOperation
+        || (op is SqlOperation sql
+            && (StartsStatement(sql.Sql, "DELETE")
+                || StartsStatement(sql.Sql, "DROP")
+                || StartsStatement(sql.Sql, "TRUNCATE")));
+
     /// <summary>
     /// True when any statement in <paramref name="sql"/> begins with <paramref name="keyword"/>, after
     /// skipping leading <c>--</c> line comments and <c>/* ... */</c> block comments. Statements are
@@ -72,9 +82,10 @@ internal static class Ops
     }
 
     /// <summary>
-    /// Splits on <c>;</c> that are outside single-quoted literals (with <c>''</c> escapes), <c>--</c>
-    /// line comments and <c>/* */</c> block comments. An unterminated literal or block comment swallows
-    /// the rest — conservative: no statement gets fabricated from unparseable text.
+    /// Splits on <c>;</c> that are outside single-quoted literals (with <c>''</c> escapes), PostgreSQL
+    /// dollar-quoted strings (<c>$$...$$</c> / <c>$tag$...$tag$</c>), and <c>--</c> / <c>#</c> line
+    /// comments and <c>/* */</c> block comments. An unterminated literal, dollar-quote or block comment
+    /// swallows the rest — conservative: no statement gets fabricated from unparseable text.
     /// </summary>
     private static IEnumerable<string> SplitStatements(string sql)
     {
@@ -103,7 +114,12 @@ internal static class Ops
                     i++;
                 }
             }
-            else if (c == '-' && i + 1 < sql.Length && sql[i + 1] == '-')
+            else if (c == '$' && TryReadDollarQuoteDelimiter(sql, i, out string delimiter))
+            {
+                int close = sql.IndexOf(delimiter, i + delimiter.Length, StringComparison.Ordinal);
+                i = close < 0 ? sql.Length : close + delimiter.Length;
+            }
+            else if (IsLineCommentStart(sql, i))
             {
                 int newline = sql.IndexOf('\n', i);
                 i = newline < 0 ? sql.Length : newline + 1;
@@ -129,8 +145,9 @@ internal static class Ops
             yield return sql[start..];
     }
 
-    /// <summary>Skips whitespace, <c>--</c> line comments and <c>/* */</c> block comments at the start
-    /// of a statement. An unterminated block comment swallows the rest — nothing to match then anyway.</summary>
+    /// <summary>Skips whitespace, <c>--</c> / <c>#</c> line comments and <c>/* */</c> block comments at
+    /// the start of a statement. An unterminated block comment swallows the rest — nothing to match then
+    /// anyway.</summary>
     private static string SkipLeadingComments(string statement)
     {
         int i = 0;
@@ -140,7 +157,7 @@ internal static class Ops
             {
                 i++;
             }
-            else if (i + 1 < statement.Length && statement[i] == '-' && statement[i + 1] == '-')
+            else if (IsLineCommentStart(statement, i))
             {
                 int newline = statement.IndexOf('\n', i);
                 if (newline < 0)
@@ -163,13 +180,40 @@ internal static class Ops
         return statement[i..];
     }
 
+    /// <summary>A line comment starts at <c>--</c> (all providers) or <c>#</c> (MySQL).</summary>
+    private static bool IsLineCommentStart(string sql, int i) =>
+        sql[i] == '#'
+        || (sql[i] == '-' && i + 1 < sql.Length && sql[i + 1] == '-');
+
+    /// <summary>
+    /// Reads a PostgreSQL dollar-quote opening delimiter at <paramref name="i"/> (<c>$$</c> or
+    /// <c>$tag$</c>) — a <c>$</c>, optional identifier tag, and a closing <c>$</c>. Returns false when the
+    /// <c>$</c> is not a dollar-quote (e.g. a stray <c>$</c> in text), so it is treated as an ordinary char.
+    /// </summary>
+    private static bool TryReadDollarQuoteDelimiter(string sql, int i, out string delimiter)
+    {
+        int j = i + 1;
+        while (j < sql.Length && (char.IsLetterOrDigit(sql[j]) || sql[j] == '_'))
+            j++;
+
+        if (j < sql.Length && sql[j] == '$')
+        {
+            delimiter = sql[i..(j + 1)];
+            return true;
+        }
+
+        delimiter = string.Empty;
+        return false;
+    }
+
     // PostgreSQL/SQL Server use "lock_timeout"; MySQL uses "lock_wait_timeout" (and
     // "innodb_lock_wait_timeout"), which does not contain the substring "lock_timeout".
     public static bool MentionsLockTimeout(string? sql) =>
         Mentions(sql, "lock_timeout") || Mentions(sql, "lock_wait_timeout");
 
     public static bool LooksLikeCreateIndexWithoutConcurrently(string? sql) =>
-        Mentions(sql, "CREATE INDEX") && !Mentions(sql, "CONCURRENTLY");
+        (Mentions(sql, "CREATE INDEX") || Mentions(sql, "CREATE UNIQUE INDEX"))
+        && !Mentions(sql, "CONCURRENTLY");
 
     public static bool Mentions(string? text, string keyword) =>
         text is not null && text.Contains(keyword, StringComparison.OrdinalIgnoreCase);

@@ -34,6 +34,9 @@ public abstract class ProviderProfile
 
     // MC0006 — ADD FOREIGN KEY ---------------------------------------------
     public virtual bool AddForeignKeyValidatesUnderLock => false;
+
+    /// <summary>Provider-specific sentence describing why adding a foreign key hurts (appended to the message).</summary>
+    public virtual string? AddForeignKeyRisk => null;
     public virtual string? AddForeignKeySafeAlternative => null;
 
     // MC0008 — lock_timeout ------------------------------------------------
@@ -74,6 +77,9 @@ public abstract class ProviderProfile
 
     // MC0015 — ADD UNIQUE CONSTRAINT ---------------------------------------
     public virtual bool AddUniqueConstraintLocksTable => false;
+
+    /// <summary>Provider-specific sentence describing why adding a unique constraint hurts.</summary>
+    public virtual string? AddUniqueConstraintRisk => null;
     public virtual string? AddUniqueConstraintSafeAlternative => null;
 
     // MC0016 — json column -------------------------------------------------

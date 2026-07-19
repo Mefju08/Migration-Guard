@@ -121,6 +121,26 @@ public class ConfigLoaderTests
     }
 
     [Fact]
+    public void Parse_UnknownTopLevelKey_ThrowsFormatException()
+    {
+        // A misspelled key (e.g. "provder") must fail loudly rather than be silently ignored.
+        Assert.Throws<FormatException>(() => ConfigLoader.Parse("""{ "provder": "postgresql" }"""));
+    }
+
+    [Fact]
+    public void Parse_NullSeverityValue_ThrowsFormatException()
+    {
+        Assert.Throws<FormatException>(() => ConfigLoader.Parse("""{ "severity": { "MC0003": null } }"""));
+    }
+
+    [Fact]
+    public void Parse_UnknownRuleIdInSeverity_ThrowsFormatException()
+    {
+        // A typo'd rule id like "MC017" silently overriding nothing would be worse than a loud error.
+        Assert.Throws<FormatException>(() => ConfigLoader.Parse("""{ "severity": { "MC017": "warning" } }"""));
+    }
+
+    [Fact]
     public void Parse_InvalidJson_ThrowsFormatException()
     {
         Assert.Throws<FormatException>(() => ConfigLoader.Parse("{ not json"));

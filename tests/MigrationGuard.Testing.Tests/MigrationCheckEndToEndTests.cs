@@ -33,7 +33,7 @@ public class MigrationCheckEndToEndTests
     /// silent — they are covered separately below).
     /// </summary>
     [Theory]
-    [InlineData("InitialCreate", RuleIds.MC0003)]                                   // FK index
+    [InlineData("InitialCreate")]                                                   // FK index on a brand-new table — not flagged (MC0003 new-table exemption)
     [InlineData("AddCustomerPhone")]                                                // nullable AddColumn — clean
     [InlineData("CreateCustomerEmailIndex", RuleIds.MC0003)]
     [InlineData("DropCustomerBio", RuleIds.MC0001)]
@@ -105,7 +105,10 @@ public class MigrationCheckEndToEndTests
             o.Baseline = Baseline;
         });
 
-        Assert.Contains(withoutBaseline.Diagnostics, d => d.MigrationId.EndsWith("InitialCreate", StringComparison.Ordinal));
+        // The baselined InitialCreate is skipped entirely: one fewer migration analyzed, and it is
+        // counted as baselined (it carries no findings itself — its index is on a brand-new table).
+        Assert.Equal(1, withBaseline.BaselinedMigrationCount);
+        Assert.Equal(withoutBaseline.AnalyzedMigrationCount - 1, withBaseline.AnalyzedMigrationCount);
         Assert.DoesNotContain(withBaseline.Diagnostics, d => d.MigrationId.EndsWith("InitialCreate", StringComparison.Ordinal));
     }
 

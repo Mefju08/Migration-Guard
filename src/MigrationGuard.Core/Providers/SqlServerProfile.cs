@@ -55,6 +55,10 @@ public sealed class SqlServerProfile : ProviderProfile
     // constraints) while ALTER TABLE holds the Sch-M lock.
     public override bool AddForeignKeyValidatesUnderLock => true;
 
+    public override string? AddForeignKeyRisk =>
+        "New constraints are validated against existing data (WITH CHECK is the default) while ALTER TABLE " +
+        "holds a schema modification (Sch-M) lock.";
+
     public override string? AddForeignKeySafeAlternative =>
         "Add the constraint WITH NOCHECK to skip validating existing rows, then validate later with " +
         "ALTER TABLE ... WITH CHECK CHECK CONSTRAINT. Note the documented cost: the query optimizer " +

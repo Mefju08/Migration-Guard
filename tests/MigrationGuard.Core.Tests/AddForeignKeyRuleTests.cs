@@ -16,6 +16,7 @@ public class AddForeignKeyRuleTests
         Assert.Equal(RuleIds.MC0006, diagnostic.RuleId);
         Assert.Equal(Severity.Warning, diagnostic.Severity);
         Assert.Contains("FK_Orders_Customers", diagnostic.Message);
+        Assert.Contains("SHARE ROW EXCLUSIVE", diagnostic.Message);  // provider-supplied risk, not a hardcoded generic
         Assert.NotNull(diagnostic.SafeAlternative);
     }
 

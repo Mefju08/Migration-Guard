@@ -1,5 +1,3 @@
-using Microsoft.EntityFrameworkCore.Migrations.Operations;
-
 namespace MigrationGuard.Core;
 
 /// <summary>
@@ -14,8 +12,7 @@ internal sealed class IrreversibleDownRule : IMigrationRule
     public IEnumerable<Diagnostic> Analyze(MigrationInfo migration, AnalysisContext ctx)
     {
         bool upBackfills = migration.UpOperations.Any(Ops.IsBackfill);
-        bool downDestroys = migration.DownOperations.Any(op =>
-            op is DropColumnOperation or DropTableOperation or DeleteDataOperation);
+        bool downDestroys = migration.DownOperations.Any(Ops.IsDestructive);
 
         if (upBackfills && downDestroys)
         {
