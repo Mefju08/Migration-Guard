@@ -40,17 +40,18 @@ internal static class ToolRunner
         }
 
         Assembly targetAssembly;
+        MigrationsLoadContext loadContext;
         try
         {
-            var context = new MigrationsLoadContext(assemblyPath);
-            targetAssembly = context.LoadFromAssemblyPath(assemblyPath);
+            loadContext = new MigrationsLoadContext(assemblyPath);
+            targetAssembly = loadContext.LoadFromAssemblyPath(assemblyPath);
         }
         catch (Exception ex)
         {
             return Fail(error, $"failed to load assembly: {ex.Message}");
         }
 
-        Type? contextType = ResolveContextType(targetAssembly, options.ContextName!, out Exception? typeLoadFailure);
+        Type? contextType = ResolveContextType(targetAssembly, loadContext, options.ContextName!, out Exception? typeLoadFailure);
         if (contextType is null)
         {
             // Without the hint this reads as a typo in --context, when the real cause can be the
@@ -189,9 +190,50 @@ internal static class ToolRunner
         return hint is null ? message : $"{message}\nhint: {hint}";
     }
 
-    private static Type? ResolveContextType(Assembly assembly, string name, out Exception? typeLoadFailure)
+    /// <summary>
+    /// Finds the DbContext in the target assembly; when it is not there, probes the assemblies the
+    /// target references (loaded through the SAME <paramref name="loadContext"/> — a context loaded
+    /// through a different context would fail <c>DiscoverMigrationTypes</c>' reference-equality check and
+    /// silently yield "no migrations"). Handles the split layout where migrations reference a Domain
+    /// assembly that declares the context.
+    /// </summary>
+    private static Type? ResolveContextType(
+        Assembly assembly, MigrationsLoadContext loadContext, string name, out Exception? typeLoadFailure)
     {
         typeLoadFailure = null;
+
+        Type? found = FindContextType(assembly, name, ref typeLoadFailure);
+        if (found is not null)
+            return found;
+
+        foreach (AssemblyName reference in assembly.GetReferencedAssemblies())
+        {
+            if (reference.Name is null
+                || reference.Name.StartsWith("System.", StringComparison.Ordinal)
+                || reference.Name is "netstandard" or "mscorlib"
+                || MigrationsLoadContext.UnifiedWithHost.Contains(reference.Name))
+                continue;
+
+            Assembly referenced;
+            try
+            {
+                referenced = loadContext.LoadFromAssemblyName(reference);
+            }
+            catch
+            {
+                continue; // a missing/unloadable reference must not abort resolution
+            }
+
+            found = FindContextType(referenced, name, ref typeLoadFailure);
+            if (found is not null)
+                return found;
+        }
+
+        return null;
+    }
+
+    private static Type? FindContextType(Assembly assembly, string name, ref Exception? typeLoadFailure)
+    {
         Type[] types;
         try
         {
@@ -199,7 +241,7 @@ internal static class ToolRunner
         }
         catch (ReflectionTypeLoadException ex)
         {
-            typeLoadFailure = ex;
+            typeLoadFailure ??= ex;
             types = ex.Types.Where(t => t is not null).ToArray()!;
         }
 

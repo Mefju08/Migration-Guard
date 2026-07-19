@@ -22,6 +22,10 @@
          Tool's isolated AssemblyLoadContext is exercised for real. -->
     <ProjectReference Include="..\MigrationGuard.Fixtures\MigrationGuard.Fixtures.csproj"
                       ReferenceOutputAssembly="false" Private="false" />
+    <!-- Split layout: the migrations assembly is the analyze target; its referenced Domain assembly
+         (which declares the context) is copied next to it. Built, not loaded into this process. -->
+    <ProjectReference Include="..\MigrationGuard.SplitFixtures.Migrations\MigrationGuard.SplitFixtures.Migrations.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">

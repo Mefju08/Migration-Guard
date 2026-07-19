@@ -16,6 +16,10 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\MigrationGuard.Testing\MigrationGuard.Testing.csproj" />
     <ProjectReference Include="..\MigrationGuard.Fixtures\MigrationGuard.Fixtures.csproj" />
+    <!-- Real references (loaded in-process) so the split-layout tests can name SplitContext and the
+         migrations assembly directly. -->
+    <ProjectReference Include="..\MigrationGuard.SplitFixtures.Domain\MigrationGuard.SplitFixtures.Domain.csproj" />
+    <ProjectReference Include="..\MigrationGuard.SplitFixtures.Migrations\MigrationGuard.SplitFixtures.Migrations.csproj" />
   </ItemGroup>
 
   <ItemGroup>

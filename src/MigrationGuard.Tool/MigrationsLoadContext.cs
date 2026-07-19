@@ -11,7 +11,13 @@ namespace MigrationGuard.Tool;
 /// </summary>
 internal sealed class MigrationsLoadContext : AssemblyLoadContext
 {
-    private static readonly HashSet<string> UnifiedWithHost = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>
+    /// Assemblies redirected to the host's copy rather than loaded isolated — the EF Core contract
+    /// assemblies plus MigrationGuard's own, so operations and <c>[SafeToRun]</c> read back as host
+    /// types. Also used by <c>ToolRunner</c> to skip these when probing referenced assemblies for a
+    /// split-layout DbContext.
+    /// </summary>
+    internal static readonly HashSet<string> UnifiedWithHost = new(StringComparer.OrdinalIgnoreCase)
     {
         "Microsoft.EntityFrameworkCore",
         "Microsoft.EntityFrameworkCore.Relational",
