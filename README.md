@@ -303,8 +303,8 @@ Everything is available both in code and in `migrationguard.json`:
 
 | Key | Code equivalent | Notes |
 |---|---|---|
-| `provider` | `o.Provider = DbProvider.PostgreSql(16)` | `postgresql` \| `sqlserver`; anything else = unknown provider |
-| `providerVersion` | argument to `DbProvider.*` | Drives version-dependent rules; defaults to 16 / 2022 |
+| `provider` | `o.Provider = DbProvider.PostgreSql(16)` | `postgresql` \| `sqlserver` \| `mysql`; anything else = unknown provider |
+| `providerVersion` | argument to `DbProvider.*` | Drives version-dependent rules; defaults to 16 / 2022 / 8 |
 | `largeTables` | `o.LargeTables = ["users"]` | Enables MC0008 and MC0011, which only matter at size |
 | `severity` | `o.Severity(id, Severity.Warning)` | `error` \| `warning` \| `info` \| `none` |
 | `baseline` | `o.Baseline = "..."` | JSON array of migration ids to skip |
@@ -332,9 +332,9 @@ small table their operations are harmless: MC0011 (adding a NOT NULL column with
 |------|------------------|-----------------|
 | [MC0001](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0001.md) | Error | Dropping a column/table (breaks old instances during rolling deploy) |
 | [MC0002](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0002.md) | Error | Renaming a column/table (drop+add for the running old version) |
-| [MC0003](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0003.md) | Error (PG) / Warning (SQL Server) | Creating an index (blocking build) |
-| [MC0004](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0004.md) | Error (PG) / Warning (SQL Server) | Making a column NOT NULL (blocking scan / Sch-M lock) |
-| [MC0005](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0005.md) | Error (PG) | Changing a column type (table rewrite) |
+| [MC0003](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0003.md) | Error (PG) / Warning (SQL Server) | Creating an index (blocking build; silent on MySQL — online) |
+| [MC0004](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0004.md) | Error (PG) / Warning (SQL Server, MySQL) | Making a column NOT NULL (blocking scan / Sch-M lock / in-place rebuild) |
+| [MC0005](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0005.md) | Error (PG, MySQL) | Changing a column type (table rewrite) |
 | [MC0006](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0006.md) | Warning | Adding a foreign key (validation under lock) |
 | [MC0007](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0007.md) | Warning | Data change (UPDATE/DELETE) inside a migration |
 | [MC0008](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0008.md) | Info | No `lock_timeout` on a large table |
@@ -342,8 +342,8 @@ small table their operations are harmless: MC0011 (adding a NOT NULL column with
 | [MC0010](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0010.md) | Info | Raw SQL that cannot be analyzed |
 | [MC0011](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0011.md) | Warning | Adding a NOT NULL column with a default to a large table |
 | [MC0012](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0012.md) | Error | Adding a check constraint (validation under lock) |
-| [MC0013](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0013.md) | Error (PG) | Adding a stored generated column (table rewrite) |
-| [MC0014](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0014.md) | Error (PG) | Adding an identity/auto-incrementing column (table rewrite) |
+| [MC0013](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0013.md) | Error (PG, MySQL) | Adding a stored generated column (table rewrite) |
+| [MC0014](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0014.md) | Error (PG, MySQL) | Adding an identity/auto-incrementing column (table rewrite) |
 | [MC0015](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0015.md) | Error (PG) | Adding a unique constraint (ACCESS EXCLUSIVE) |
 | [MC0016](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0016.md) | Warning (PG) | Adding a `json` column (docs recommend `jsonb`) |
 | [MC0017](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0017.md) | Info | Non-unique index over more than three columns |
@@ -360,11 +360,19 @@ the official documentation the behavior came from.
   (2016+), and the 2012+/Enterprise metadata-only fast path for constant defaults. MC0003/MC0004 are
   Warning rather than Error where the docs leave nuance; MC0005 and MC0013–MC0016 stay silent because
   their facts are not verified for SQL Server.
+- **MySQL** — modeled from the verified MySQL 8.4 *InnoDB Online DDL Operations* reference. MySQL is
+  unusually online, so several rules deliberately stay **silent**: creating/dropping an index (MC0003,
+  MC0018) permits concurrent DML, and adding a column is instant (MC0011). What fires: MC0005 (a type
+  change is COPY-only; the one no-rewrite case is an in-place VARCHAR widening within the same
+  length-byte class), MC0004 (Warning — in-place rebuild, writes continue), MC0006 (COPY under
+  `foreign_key_checks`), MC0013/MC0014 (stored generated / auto-increment rebuild the table). MC0012 and
+  MC0015 stay silent (no verified fact). **MariaDB is not covered** — its online-DDL behavior differs and
+  is not verified; a `mariadb` provider resolves to unknown.
 - **Unknown / other** — only provider-agnostic rules (MC0001, MC0002, MC0007, MC0009, MC0010) run.
 
 **MigrationGuard never claims something is safe on an unverified fact.** Where a database behavior could
 not be confirmed from official documentation it is marked `⚠️ TODO` in the rule page and the rule stays
-at Warning rather than Error. Both providers are covered end-to-end by real `dotnet ef`-generated
+at Warning rather than Error. All three providers are covered end-to-end by real `dotnet ef`-generated
 fixture migrations.
 
 ---

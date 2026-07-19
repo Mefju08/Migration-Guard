@@ -10,5 +10,7 @@ public static class DbProvider
 
     public static ProviderProfile SqlServer(int version) => new SqlServerProfile(version);
 
+    public static ProviderProfile MySql(int version) => new MySqlProfile(version);
+
     public static ProviderProfile Unknown(string? activeProvider = null) => new UnknownProviderProfile(activeProvider);
 }

@@ -22,6 +22,18 @@ public class CreateIndexRuleTests
     }
 
     [Fact]
+    public void Analyze_CreateIndex_OnMySql_IsSilent()
+    {
+        // "The table remains available for read and write operations while the index is being created"
+        // (MySQL 8.4 InnoDB online DDL) — nothing to flag.
+        MigrationInfo migration = Build.Migration(
+            "005_IndexEmail",
+            [Build.CreateIndex("Users", "IX_Users_Email", "Email")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.MySql()));
+    }
+
+    [Fact]
     public void Analyze_CreateIndex_OnUnknownProvider_IsSilent()
     {
         MigrationInfo migration = Build.Migration(

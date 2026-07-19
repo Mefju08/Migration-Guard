@@ -36,6 +36,29 @@ public class LockTimeoutRuleTests
     }
 
     [Fact]
+    public void Analyze_LargeTableWithoutLockTimeout_OnMySql_ReportsInfo()
+    {
+        MigrationInfo migration = Build.Migration("005_Large", [Build.AddColumn("users", "age")]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.MySql(8, "users")));
+
+        Assert.Equal(RuleIds.MC0008, diagnostic.RuleId);
+        Assert.Contains("lock_wait_timeout", diagnostic.SafeAlternative);
+    }
+
+    [Fact]
+    public void Analyze_LargeTableWithLockWaitTimeoutSql_OnMySql_IsSilent()
+    {
+        // MySQL's own advice uses lock_wait_timeout, which does not contain the substring "lock_timeout"
+        // — a migration that follows the advice must not still be flagged.
+        MigrationInfo migration = Build.Migration(
+            "006_Large",
+            [Build.Sql("SET SESSION lock_wait_timeout = 5"), Build.AddColumn("users", "age")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.MySql(8, "users")));
+    }
+
+    [Fact]
     public void Analyze_OnUnknownProvider_IsSilent()
     {
         MigrationInfo migration = Build.Migration("004_Large", [Build.AddColumn("users", "age")]);

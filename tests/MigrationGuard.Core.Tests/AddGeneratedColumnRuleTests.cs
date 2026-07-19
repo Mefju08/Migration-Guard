@@ -32,6 +32,32 @@ public class AddGeneratedColumnRuleTests
     }
 
     [Fact]
+    public void Analyze_StoredGeneratedColumn_OnMySql_ReportsError()
+    {
+        // "ADD COLUMN is not an in-place operation for stored columns ... the table is rebuilt" and
+        // concurrent DML is not permitted (MySQL 8.4).
+        MigrationInfo migration = Build.Migration(
+            "007_Generated",
+            [Build.GeneratedColumn("Orders", "TotalWithTax", stored: true)]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.MySql()));
+
+        Assert.Equal(Severity.Error, diagnostic.Severity);
+        Assert.Contains("VIRTUAL", diagnostic.SafeAlternative);
+    }
+
+    [Fact]
+    public void Analyze_VirtualGeneratedColumn_OnMySql_IsSilent()
+    {
+        // A VIRTUAL generated column is instant/in-place on MySQL — the rule only fires on IsStored.
+        MigrationInfo migration = Build.Migration(
+            "008_Generated",
+            [Build.GeneratedColumn("Orders", "TotalWithTax", stored: false)]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.MySql()));
+    }
+
+    [Fact]
     public void Analyze_PlainColumn_IsSilent()
     {
         MigrationInfo migration = Build.Migration("003_Add", [Build.AddColumn("Orders", "Note")]);

@@ -11,6 +11,9 @@ public static class ConfigLoader
     /// <summary>SQL Server major version assumed when the config names the provider but omits a version.</summary>
     public const int DefaultSqlServerVersion = 2022;
 
+    /// <summary>MySQL major version assumed when the config names the provider but omits a version.</summary>
+    public const int DefaultMySqlVersion = 8;
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         ReadCommentHandling = JsonCommentHandling.Skip,
@@ -55,6 +58,9 @@ public static class ConfigLoader
         {
             "postgresql" or "postgres" or "npgsql" => DbProvider.PostgreSql(dto.ProviderVersion ?? DefaultPostgreSqlVersion),
             "sqlserver" or "mssql" or "sql-server" => DbProvider.SqlServer(dto.ProviderVersion ?? DefaultSqlServerVersion),
+            "mysql" => DbProvider.MySql(dto.ProviderVersion ?? DefaultMySqlVersion),
+            // "mariadb" is deliberately NOT mapped: its online-DDL behavior differs from MySQL and is
+            // not verified here, so it falls through to Unknown (only provider-agnostic rules run).
             null or "" => DbProvider.Unknown(),
             _ => DbProvider.Unknown(dto.Provider),
         };

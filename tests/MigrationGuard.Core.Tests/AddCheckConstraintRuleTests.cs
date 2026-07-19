@@ -42,6 +42,16 @@ public class AddCheckConstraintRuleTests
     }
 
     [Fact]
+    public void Analyze_OnMySql_IsSilent()
+    {
+        // CHECK constraints are not on the MySQL online-DDL page — no verified fact, so the rule stays
+        // silent for MySQL rather than invent a lock claim.
+        MigrationInfo migration = Build.Migration("005_Check", [Build.AddCheckConstraint("Orders", "CK_Orders_Qty")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.MySql()));
+    }
+
+    [Fact]
     public void Analyze_AddColumn_IsSilent()
     {
         MigrationInfo migration = Build.Migration("004_Add", [Build.AddColumn("Orders", "Note")]);

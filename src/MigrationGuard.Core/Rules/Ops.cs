@@ -163,7 +163,10 @@ internal static class Ops
         return statement[i..];
     }
 
-    public static bool MentionsLockTimeout(string? sql) => Mentions(sql, "lock_timeout");
+    // PostgreSQL/SQL Server use "lock_timeout"; MySQL uses "lock_wait_timeout" (and
+    // "innodb_lock_wait_timeout"), which does not contain the substring "lock_timeout".
+    public static bool MentionsLockTimeout(string? sql) =>
+        Mentions(sql, "lock_timeout") || Mentions(sql, "lock_wait_timeout");
 
     public static bool LooksLikeCreateIndexWithoutConcurrently(string? sql) =>
         Mentions(sql, "CREATE INDEX") && !Mentions(sql, "CONCURRENTLY");

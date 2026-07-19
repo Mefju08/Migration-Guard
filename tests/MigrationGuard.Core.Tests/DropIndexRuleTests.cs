@@ -43,6 +43,15 @@ public class DropIndexRuleTests
     }
 
     [Fact]
+    public void Analyze_OnMySql_IsSilent()
+    {
+        // Dropping an index is in-place, metadata-only and permits concurrent DML on MySQL 8.4.
+        MigrationInfo migration = Build.Migration("005_Drop", [Build.DropIndex("Orders", "IX_Orders_CustomerId")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.MySql()));
+    }
+
+    [Fact]
     public void Analyze_OnUnknownProvider_IsSilent()
     {
         MigrationInfo migration = Build.Migration("004_Drop", [Build.DropIndex("Orders", "IX_Orders_CustomerId")]);

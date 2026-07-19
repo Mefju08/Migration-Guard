@@ -1,0 +1,129 @@
+namespace MigrationGuard.Core;
+
+/// <summary>
+/// MySQL provider profile. Behaviors are sourced from the MySQL 8.4 "InnoDB Online DDL Operations"
+/// reference (see docs/rules/*.md), which tabulates per operation whether it rebuilds the table and
+/// whether it permits concurrent DML. MySQL is unusually online: creating or dropping an index and
+/// adding a column are metadata-only, so several rules that fire on PostgreSQL stay silent here.
+/// MariaDB is intentionally NOT covered by this profile — its online-DDL history differs and is not
+/// verified. <paramref name="version"/> is the major version (8 = MySQL 8.0+).
+/// </summary>
+public sealed class MySqlProfile : ProviderProfile
+{
+    /// <summary>MySQL 8.0 made ADD COLUMN an INSTANT, metadata-only operation (INSTANT from 8.0.12).</summary>
+    private const int InstantAddColumnVersion = 8;
+
+    public MySqlProfile(int version) => Version = version;
+
+    public int Version { get; }
+
+    public override string DisplayName => "MySQL";
+
+    public override string ActiveProvider => "Pomelo.EntityFrameworkCore.MySql";
+
+    // Intentionally silent (conservative defaults kept), each for a verified reason:
+    //   MC0003 — "The table remains available for read and write operations while the index is being
+    //     created." Secondary index creation is in-place and permits concurrent DML.
+    //   MC0018 — dropping an index is in-place, metadata-only, concurrent DML permitted.
+    //   MC0015 — a unique index is a secondary index (concurrent DML permitted); the online-DDL page
+    //     has no dedicated "unique index" row, so no distinct locking fact is claimed.
+    //   MC0012 — CHECK constraints are not on the online-DDL page: no verified fact (see docs/rules).
+    //   MC0016 — MySQL has a single json type, with no jsonb analogue to prefer.
+
+    // MC0004 — "Rebuilds the table in place. ... Data is reorganized substantially, making it an
+    // expensive operation" but "Permits Concurrent DML: Yes". Warning, not Error.
+    public override bool AnalyzesSetNotNull => true;
+
+    public override Severity SetNotNullSeverity => Severity.Warning;
+
+    public override string? SetNotNullRisk =>
+        "On MySQL this rebuilds the table in place — data is reorganized substantially, making it an " +
+        "expensive operation on large tables — though reads and writes continue during the rebuild.";
+
+    public override string? SetNotNullSafeAlternative =>
+        "Backfill any NULLs first, then apply the change in a low-traffic window: the rebuild permits " +
+        "concurrent reads and writes but is expensive on large tables.";
+
+    // MC0005 — "Changing the column data type ... is only supported with ALGORITHM=COPY" and does not
+    // permit concurrent DML. Error. The one documented no-rewrite change is a VARCHAR size increase that
+    // stays within the same length-byte class (see ColumnTypeChangeRequiresRewrite).
+    public override bool AnalyzesColumnTypeChange => true;
+
+    public override string? ColumnTypeChangeSafeAlternative =>
+        "A type change is only supported with ALGORITHM=COPY, which rebuilds the table and blocks " +
+        "concurrent writes. Add a new column of the target type, backfill in batches, switch " +
+        "reads/writes, then drop the old column across separate releases.";
+
+    // The docs speak in BYTES ("in-place ALTER TABLE only supports increasing VARCHAR column size from
+    // 0 to 255 bytes, or from 256 bytes to a greater size"); EF gives us CHARACTERS and the charset
+    // (1-4 bytes/char for utf8mb4) is unknown. A widening is therefore safe only when it stays in the
+    // same length-byte class under every possible charset multiplier.
+    public override bool ColumnTypeChangeRequiresRewrite(string? oldColumnType, string? newColumnType)
+    {
+        MySqlColumnType? oldType = MySqlColumnType.TryParse(oldColumnType);
+        MySqlColumnType? newType = MySqlColumnType.TryParse(newColumnType);
+        if (oldType is null || newType is null)
+            return true;
+
+        if (oldType.BaseName != "varchar" || newType.BaseName != "varchar")
+            return true;
+        if (oldType.Modifiers.Count != 1 || newType.Modifiers.Count != 1)
+            return true;
+
+        int oldChars = oldType.Modifiers[0];
+        int newChars = newType.Modifiers[0];
+        if (newChars < oldChars)
+            return true;   // "Decreasing VARCHAR size ... requires a table copy."
+
+        for (int bytesPerChar = 1; bytesPerChar <= 4; bytesPerChar++)
+        {
+            bool oldFitsOneLengthByte = oldChars * bytesPerChar <= 255;
+            bool newFitsOneLengthByte = newChars * bytesPerChar <= 255;
+            if (oldFitsOneLengthByte != newFitsOneLengthByte)
+                return true;   // crosses the 1-byte/2-byte length-prefix boundary under some charset
+        }
+
+        return false;
+    }
+
+    // MC0006 — "The INPLACE algorithm is supported when foreign_key_checks is disabled. Otherwise, only
+    // the COPY algorithm is supported." EF migrations run with foreign_key_checks enabled, so the FK is
+    // added with ALGORITHM=COPY, which rebuilds the table and blocks concurrent DML. Warning.
+    public override bool AddForeignKeyValidatesUnderLock => true;
+
+    public override string? AddForeignKeySafeAlternative =>
+        "EF migrations run with foreign_key_checks enabled, so MySQL adds the constraint with " +
+        "ALGORITHM=COPY — the table is rebuilt and concurrent writes are blocked. Add it in a " +
+        "low-traffic window, and make sure the referencing data is already consistent.";
+
+    // MC0008 — MySQL's lock wait timeout is a session variable, in seconds.
+    public override string? LockTimeoutRecommendation =>
+        "Set a lock wait timeout early in the migration: migrationBuilder.Sql(\"SET SESSION lock_wait_timeout = 5\") (seconds).";
+
+    // MC0011 — from MySQL 8.0, ADD COLUMN is INSTANT/in-place and metadata-only, so a NOT NULL column
+    // with a default does not rewrite -> no rewrite verdict, the rule stays silent. Below 8 the behavior
+    // is not verified here, so it is not analyzed at all.
+    public override bool AnalyzesAddNotNullColumnWithDefault => Version >= InstantAddColumnVersion;
+
+    public override bool AddNotNullColumnWithDefaultRewrites(bool defaultIsConstant) => false;
+
+    // MC0013 — "ADD COLUMN is not an in-place operation for stored columns ... the table is rebuilt"
+    // and concurrent DML is not permitted. Error. A VIRTUAL generated column is instant and is not
+    // flagged (the rule only fires on IsStored).
+    public override bool AddStoredGeneratedColumnRewrites => true;
+
+    public override string? AddStoredGeneratedColumnSafeAlternative =>
+        "Adding a STORED generated column rebuilds the table and blocks concurrent writes. Use a VIRTUAL " +
+        "generated column (computed on read, no rewrite) or add a plain column and backfill it in batches.";
+
+    // MC0014 — "Concurrent DML is not permitted when adding an auto-increment column. Data is
+    // reorganized substantially, making it an expensive operation." Error. Pomelo marks the column with
+    // MySql:ValueGenerationStrategy (its value contains "IdentityColumn", matched by the rule).
+    public override bool AddIdentityColumnRewrites => true;
+
+    public override string? IdentityValueGenerationAnnotation => "MySql:ValueGenerationStrategy";
+
+    public override string? AddIdentityColumnSafeAlternative =>
+        "Adding an AUTO_INCREMENT column blocks concurrent writes and rebuilds the table. Add a plain " +
+        "column, backfill it in batches, then introduce the auto-increment in a separate migration.";
+}

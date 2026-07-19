@@ -19,6 +19,9 @@ internal static class Build
     public static AnalysisContext SqlServer(int version = 2022, params string[] largeTables) =>
         new(DbProvider.SqlServer(version), largeTables);
 
+    public static AnalysisContext MySql(int version = 8, params string[] largeTables) =>
+        new(DbProvider.MySql(version), largeTables);
+
     public static AnalysisContext UnknownProvider() => new(DbProvider.Unknown());
 
     // Operation factories -------------------------------------------------
@@ -107,6 +110,13 @@ internal static class Build
     {
         var operation = new AddColumnOperation { Table = table, Name = name, ClrType = typeof(int) };
         operation.AddAnnotation("Npgsql:ValueGenerationStrategy", strategy);
+        return operation;
+    }
+
+    public static AddColumnOperation MySqlIdentityColumn(string table, string name, string strategy = "IdentityColumn")
+    {
+        var operation = new AddColumnOperation { Table = table, Name = name, ClrType = typeof(int) };
+        operation.AddAnnotation("MySql:ValueGenerationStrategy", strategy);
         return operation;
     }
 

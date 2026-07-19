@@ -54,6 +54,35 @@ public class ConfigLoaderTests
     }
 
     [Fact]
+    public void Parse_MySqlProvider_ResolvesToMySqlProfileWithDefaultVersion()
+    {
+        MigrationGuardConfiguration config = ConfigLoader.Parse("""{ "provider": "mysql" }""");
+
+        MySqlProfile provider = Assert.IsType<MySqlProfile>(config.Provider);
+        Assert.Equal(ConfigLoader.DefaultMySqlVersion, provider.Version);
+    }
+
+    [Fact]
+    public void Parse_MySqlWithVersion_UsesIt()
+    {
+        MigrationGuardConfiguration config = ConfigLoader.Parse("""{ "provider": "mysql", "providerVersion": 8 }""");
+
+        MySqlProfile provider = Assert.IsType<MySqlProfile>(config.Provider);
+        Assert.Equal(8, provider.Version);
+    }
+
+    [Fact]
+    public void Parse_MariaDb_ResolvesToUnknown()
+    {
+        // MariaDB's online-DDL behavior differs from MySQL and is not verified — it must not silently
+        // borrow the MySQL profile.
+        MigrationGuardConfiguration config = ConfigLoader.Parse("""{ "provider": "mariadb" }""");
+
+        UnknownProviderProfile provider = Assert.IsType<UnknownProviderProfile>(config.Provider);
+        Assert.Equal("mariadb", provider.ActiveProvider);
+    }
+
+    [Fact]
     public void Parse_UnsupportedProvider_ResolvesToUnknownCarryingItsName()
     {
         MigrationGuardConfiguration config = ConfigLoader.Parse("""{ "provider": "oracle" }""");

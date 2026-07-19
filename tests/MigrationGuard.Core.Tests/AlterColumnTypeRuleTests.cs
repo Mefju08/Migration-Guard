@@ -81,6 +81,49 @@ public class AlterColumnTypeRuleTests
     }
 
     [Fact]
+    public void Analyze_IntToBigint_OnMySql_ReportsError()
+    {
+        // "Changing the column data type ... is only supported with ALGORITHM=COPY", no concurrent DML.
+        MigrationInfo migration = Build.Migration(
+            "008_Widen",
+            [Build.AlterColumnType("Orders", "Id", typeof(int), typeof(long), "int", "bigint")]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.MySql()));
+
+        Assert.Equal(Severity.Error, diagnostic.Severity);
+        Assert.Contains("ALGORITHM=COPY", diagnostic.SafeAlternative);
+    }
+
+    [Theory]
+    // Same length-byte class under every charset multiplier (1-4 B/char) -> in-place, no rewrite.
+    [InlineData("varchar(40)", "varchar(60)")]     // 40*4=160, 60*4=240, both <=255
+    [InlineData("varchar(100)", "varchar(120)")]   // cross to 2-byte together at m=3 (300/360)
+    [InlineData("varchar(300)", "varchar(400)")]   // both already 2-byte for every m
+    public void Analyze_VarcharWideningSameByteClass_OnMySql_IsSilent(string oldType, string newType)
+    {
+        MigrationInfo migration = Build.Migration(
+            "009_Widen",
+            [Build.AlterColumnType("Users", "Label", typeof(string), typeof(string), oldType, newType)]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.MySql()));
+    }
+
+    [Theory]
+    // Crosses the 255/256-byte length-prefix boundary under some charset, or shrinks -> COPY.
+    [InlineData("varchar(63)", "varchar(64)")]     // 64*4=256 crosses at utf8mb4
+    [InlineData("varchar(80)", "varchar(90)")]     // 80*3=240 vs 90*3=270 crosses at m=3
+    [InlineData("varchar(255)", "varchar(256)")]   // crosses at m=1
+    [InlineData("varchar(100)", "varchar(50)")]    // shrink
+    public void Analyze_VarcharChangeCrossingByteClass_OnMySql_ReportsError(string oldType, string newType)
+    {
+        MigrationInfo migration = Build.Migration(
+            "010_Widen",
+            [Build.AlterColumnType("Users", "Label", typeof(string), typeof(string), oldType, newType)]);
+
+        Assert.Single(_rule.Analyze(migration, Build.MySql()));
+    }
+
+    [Fact]
     public void Analyze_OnUnknownProvider_IsSilent()
     {
         MigrationInfo migration = Build.Migration(

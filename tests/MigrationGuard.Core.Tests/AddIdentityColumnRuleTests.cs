@@ -24,6 +24,33 @@ public class AddIdentityColumnRuleTests
     }
 
     [Fact]
+    public void Analyze_MySqlIdentityColumn_ReportsError()
+    {
+        // Pomelo marks an AUTO_INCREMENT column with MySql:ValueGenerationStrategy = IdentityColumn;
+        // "Concurrent DML is not permitted when adding an auto-increment column" (MySQL 8.4).
+        MigrationInfo migration = Build.Migration(
+            "005_Identity",
+            [Build.MySqlIdentityColumn("Orders", "Sequence")]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.MySql()));
+
+        Assert.Equal(RuleIds.MC0014, diagnostic.RuleId);
+        Assert.Equal(Severity.Error, diagnostic.Severity);
+        Assert.Contains("Sequence", diagnostic.Message);
+    }
+
+    [Fact]
+    public void Analyze_PostgresIdentityAnnotation_OnMySql_IsSilent()
+    {
+        // The MySQL profile only reads MySql:ValueGenerationStrategy — an Npgsql annotation is ignored.
+        MigrationInfo migration = Build.Migration(
+            "006_Identity",
+            [Build.IdentityColumn("Orders", "Sequence")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.MySql()));
+    }
+
+    [Fact]
     public void Analyze_PlainColumn_IsSilent()
     {
         MigrationInfo migration = Build.Migration("002_Add", [Build.AddColumn("Orders", "Note")]);

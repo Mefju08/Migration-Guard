@@ -53,6 +53,19 @@ public class SetNotNullRuleTests
     }
 
     [Fact]
+    public void Analyze_OnMySql_ReportsWarningAndSaysWritesContinue()
+    {
+        // "Rebuilds the table in place ... expensive operation" but "Permits Concurrent DML: Yes".
+        MigrationInfo migration = Build.Migration("006_NotNull", [Build.SetNotNull("Users", "Email")]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.MySql()));
+
+        Assert.Equal(Severity.Warning, diagnostic.Severity);
+        Assert.Contains("rebuilds the table in place", diagnostic.Message);
+        Assert.Contains("reads and writes continue", diagnostic.Message);
+    }
+
+    [Fact]
     public void Analyze_AddColumn_IsSilent()
     {
         MigrationInfo migration = Build.Migration("004_Add", [Build.AddColumn("Users", "Age")]);
