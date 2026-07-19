@@ -34,6 +34,13 @@ public class ToolIntegrationTests
         return path;
     }
 
+    private static string WriteMySqlConfig()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"mg-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, """{ "provider": "mysql", "providerVersion": 8 }""");
+        return path;
+    }
+
     private static (int Exit, string Output, string Error) Run(RunOptions options, MigrationAnalyzer? analyzer = null)
     {
         var output = new StringWriter();
@@ -103,6 +110,25 @@ public class ToolIntegrationTests
         Assert.DoesNotContain("could not analyze", output);
         Assert.Contains("0 not analyzed", output);
         Assert.Contains("MC0003 warning:", output);  // SQL Server index build -> Warning, not Error
+    }
+
+    [Fact]
+    public void Run_AgainstMySqlContext_LoadsPomeloAndAnalyzesEveryMigration()
+    {
+        // The MySQL context's migrations reference Pomelo/MySqlConnector types, so this proves the
+        // isolated load context resolves a third provider from the target directory.
+        (int exit, string output, _) = Run(new RunOptions
+        {
+            AssemblyPath = FixturesAssemblyPath(),
+            ContextName = "MySqlFixturesContext",
+            ConfigPath = WriteMySqlConfig(),
+        });
+
+        Assert.Equal(1, exit);
+        Assert.DoesNotContain("could not analyze", output);
+        Assert.Contains("0 not analyzed", output);
+        Assert.Contains("MC0005 error:", output);  // type change is COPY-only on MySQL
+        Assert.DoesNotContain("MC0003", output);    // index creation is online -> silent
     }
 
     [Fact]
