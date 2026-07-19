@@ -420,3 +420,53 @@ carries `tools/net8.0` + `tools/net10.0`.
 ### Follow-ups for the human (not code-side)
 - Add the GitHub `origin` remote and push (git policy: human-only) — this clears the local SourceLink "no remote" warnings and activates CI.
 - Optional: confirm SQL Server behaviors flagged `⚠️ TODO` in MC0005/MC0011 and lift them from conservative Warning if verified.
+
+## P1 — MySQL, auto-detekcja providera, split-layout CLI (2026-07-19)
+
+Batch "zasięgu" (0.3). Sześć commitów, wszystkie testy green (312 przebiegów: 193 Core, 77 Testing,
+21+21 Tool×TFM).
+
+**SQL Server — research negatywny (MC0005/MC0013).** Sprawdzono stronę Microsoft "Specify computed
+columns in a table" (PERSISTED) i ALTER TABLE/ALTER COLUMN: żadna nie dokumentuje kosztu rebuild/lock
+przy dodaniu PERSISTED ani listy no-rewrite dla zmiany typu. Zgodnie z polityką faktów obie reguły
+milczą dla SQL Server; wynik negatywny zapisany datą, by nie powtarzać researchu.
+
+**Profil MySQL (Pomelo) — z cytatów MySQL 8.4 "InnoDB Online DDL Operations".** MySQL jest wyjątkowo
+online, więc część reguł celowo milczy: MC0003/MC0018 (index create/drop permit concurrent DML),
+MC0011 (ADD COLUMN INSTANT od 8.0), MC0012/MC0015 (brak zweryfikowanego faktu), MC0016 (jeden typ
+json). Firują: MC0004 (Warning — rebuild in place, writes continue), MC0005 (Error — COPY-only),
+MC0006 (Warning — COPY pod foreign_key_checks), MC0013 (STORED rebuild), MC0014 (AUTO_INCREMENT).
+Kluczowa subtelność MC0005: jedyny no-rewrite to in-place VARCHAR widening w tej samej klasie
+length-byte — docs liczą BAJTY, EF daje ZNAKI, charset nieznany, więc `safe` tylko gdy oba `chars*m`
+po tej samej stronie granicy 255/256 dla każdego m∈{1..4} (worst-case utf8mb4). MariaDB celowo poza
+zakresem (inna historia online-DDL) — `mariadb` spada do Unknown. Fix `Ops.MentionsLockTimeout`:
+MySQL używa `lock_wait_timeout`, który nie zawiera podciągu `lock_timeout` — inaczej MC0008 flagowałby
+migrację stosującą własną poradę.
+
+**Fixtures MySQL — 11 realnych migracji dotnet-ef (Pomelo 8.0.3).** Prefiks `My` (nie psuje asercji
+izolacji `_Sql`). Kontrakt exact-set per migracja ujawnił realne zachowanie: `MyMakeWidgetCodeRequired`
+daje `[MC0004, MC0007]`, bo Pomelo emituje `UPDATE` (NULL→default) przed `AlterColumn`. Zweryfikowane
+w trakcie: annotacja Pomelo to `MySql:ValueGenerationStrategy` = `IdentityColumn` (R2); plain
+`ValueGeneratedOnAdd` na nie-kluczowej kolumnie NIE emituje annotacji → fixture używa
+`UseMySqlIdentityColumn`; typy kolumn to czyste `varchar(n)` bez sufiksu charset (R6). Gotcha:
+`dotnet ef migrations remove --force` cofnął snapshot, ale nie skasował plików (lock OneDrive) i przy
+okazji wywalił sąsiednią migrację — łańcuch trzeba było przebudować od zera.
+
+**Split-layout CLI.** `ToolRunner.ResolveContextType`, gdy nie znajdzie kontekstu w targecie,
+przeszukuje assembly referencowane — przez TEN SAM ALC (kontekst z innego load context zawiódłby
+reference-equality check w `DiscoverMigrationTypes` i dałby ciche „no migrations"). `UnifiedWithHost`
+teraz internal static. Nowa para fixture SplitFixtures.Domain (deklaruje kontekst, bez providera) +
+SplitFixtures.Migrations (Npgsql, MigrationsAssembly). Domyka jedyny scenariusz split-layout, którego
+CLI dotąd nie obsługiwał (Testing miało to od P0 przez `o.MigrationsAssembly`).
+
+**Auto-detekcja providera.** `ProviderDetector` (public): brak providera → wykryj z
+`GetReferencedAssemblies` (Npgsql→PG16, SqlServer→2022, Pomelo→MySql8) + nota z założoną wersją.
+0 matchy → null; **≥2 matche → null (ambiguous, nigdy nie zgadujemy)** — to też mrozi wszystkie
+testy bez providera na wspólnym Fixtures (referencuje 3 providerów). `IsUnconfigured` odróżnia „nie
+ustawiono" (pusty Unknown) od jawnego `Unknown()`/`"oracle"`. Nota płynie przez `AnalysisOptions.Notes`
+(silnik dokleja PRZED notą unknown-provider). Wykrycie przed Build/Load, bo `ActiveProvider` musi być
+ustawiony na czas materializacji annotacji (MC0014).
+
+Świadomie NIE zamknięte: 3 checki MySQL/MariaDB-only ze strong_migrations nie zostały indywidualnie
+re-benchmarkowane wobec nowego profilu (modelowanego z docs MySQL, nie z listy strong_migrations);
+MariaDB; MC0012/MC0015 na MySQL (brak zweryfikowanego faktu).

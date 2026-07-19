@@ -453,11 +453,13 @@ the migration was not fully checked, rather than being silently passed.
 
 ## Parity with strong_migrations
 
-Benchmarked against [`strong_migrations`](https://github.com/ankane/strong_migrations)' 24 checks. Six
+Benchmarked against [`strong_migrations`](https://github.com/ankane/strong_migrations)' 24 checks. Three
 cannot apply to EF Core (`force: true` is an ActiveRecord concept; exclusion constraints and enum renames
-have no EF operation — they surface as raw SQL via MC0010; and 3 are MySQL/MariaDB-only). Of the 18 that
-do apply, **17 are fully covered and one partially**: *renaming a schema* is caught only when it arrives
-as a `RenameTable` with a new schema, because a standalone schema rename has no EF Core operation.
+have no EF operation — they surface as raw SQL via MC0010). Of the 18 provider-neutral checks that do
+apply, **17 are fully covered and one partially**: *renaming a schema* is caught only when it arrives as
+a `RenameTable` with a new schema, because a standalone schema rename has no EF Core operation. The 3
+MySQL/MariaDB-specific checks have not yet been individually re-benchmarked against the new MySQL profile
+(which is modeled from the MySQL 8.4 InnoDB Online DDL reference, not from strong_migrations' list).
 
 Feature parity: `safety_assured` → `[SafeToRun]` · `start_after` → baseline · `target_version` →
 `providerVersion` · custom checks → `IMigrationRule` · disabling a check → `o.Disable("MC0017")`.
