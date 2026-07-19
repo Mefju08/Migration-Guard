@@ -42,8 +42,19 @@ public static class MigrationCheck
     {
         var options = new MigrationGuardOptions();
         configure?.Invoke(options);
-        MigrationGuardConfiguration config = options.Build();
         Assembly migrationsAssembly = options.MigrationsAssembly ?? typeof(TContext).Assembly;
+
+        // Auto-detect the provider only when the caller left it unset — before Build/Load, so the
+        // detected ActiveProvider still drives which provider-specific annotations materialize
+        // (MC0014). An explicit DbProvider.Unknown() is non-null and correctly suppresses detection.
+        string? detectionNote = null;
+        if (options.Provider is null && ProviderDetector.TryDetect(migrationsAssembly) is { } detection)
+        {
+            options.Provider = detection.Provider;
+            detectionNote = detection.Note;
+        }
+
+        MigrationGuardConfiguration config = options.Build();
 
         IReadOnlyList<MigrationInfo> migrations =
             MigrationLoader.Load(migrationsAssembly, typeof(TContext), config.Provider.ActiveProvider);
@@ -60,7 +71,10 @@ public static class MigrationCheck
 
         return MigrationAnalyzer
             .CreateDefault()
-            .Analyze(migrations, config.CreateContext(), config.CreateOptions(baseline));
+            .Analyze(
+                migrations,
+                config.CreateContext(),
+                config.CreateOptions(baseline, detectionNote is null ? null : [detectionNote]));
     }
 
     /// <summary>

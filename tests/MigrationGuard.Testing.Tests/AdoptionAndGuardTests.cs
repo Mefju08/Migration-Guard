@@ -54,6 +54,19 @@ public class AdoptionAndGuardTests
     }
 
     [Fact]
+    public void Analyze_AmbiguousProviderReferences_StaysUnknown()
+    {
+        // The shared Fixtures assembly references three providers (Npgsql + SqlServer + Pomelo), so
+        // auto-detection must fail closed rather than guess — leaving the unknown-provider behavior.
+        AnalysisResult result = MigrationCheck.Analyze<FixturesContext>();
+
+        Assert.Contains(result.Notes, n => n.Contains("provider not configured", StringComparison.Ordinal));
+        Assert.DoesNotContain(result.Notes, n => n.Contains("auto-detected", StringComparison.Ordinal));
+        Assert.DoesNotContain(result.Diagnostics, d => d.RuleId == RuleIds.MC0003); // provider-specific -> silent
+        Assert.Contains(result.Diagnostics, d => d.RuleId == RuleIds.MC0001);       // provider-agnostic -> fires
+    }
+
+    [Fact]
     public void WriteBaseline_RoundTrips_AndMakesTheCurrentHistoryPassClean()
     {
         string path = Path.Combine(Path.GetTempPath(), $"mg-baseline-{Guid.NewGuid():N}.json");

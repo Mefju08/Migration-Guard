@@ -84,7 +84,7 @@ public sealed class MigrationAnalyzer
             }
         }
 
-        var notes = new List<string>();
+        var notes = new List<string>(options.Notes);
         if (ctx.Provider is UnknownProviderProfile)
             notes.Add(
                 "provider not configured — provider-specific rules did not run. Set it to enable them: " +

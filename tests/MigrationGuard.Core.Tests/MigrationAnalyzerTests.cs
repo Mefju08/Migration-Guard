@@ -112,6 +112,20 @@ public class MigrationAnalyzerTests
     }
 
     [Fact]
+    public void Analyze_OptionsNotes_FlowIntoResultNotesAheadOfEngineNotes()
+    {
+        // A caller-supplied note (e.g. auto-detection) is surfaced, and precedes any note the engine
+        // adds itself. Here the provider is concrete, so the caller note is the only one.
+        MigrationInfo migration = Build.Migration("001_AddAge", [Build.AddColumn("Users", "Age")]);
+        var options = new AnalysisOptions { Notes = ["provider auto-detected as PostgreSQL"] };
+
+        AnalysisResult result = _analyzer.Analyze([migration], _pg, options);
+
+        string note = Assert.Single(result.Notes);
+        Assert.Equal("provider auto-detected as PostgreSQL", note);
+    }
+
+    [Fact]
     public void Analyze_SeverityOverride_DowngradesRuleAndClearsErrors()
     {
         MigrationInfo migration = Build.Migration("001_Index", [Build.CreateIndex("Users", "IX_Users_Name", "Name")]);

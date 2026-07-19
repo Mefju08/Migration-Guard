@@ -73,4 +73,45 @@ public class SplitAssemblyTests
         Assert.Equal(2, exit);
         Assert.Contains("DbContext 'NoSuchContext' not found", errorText);
     }
+
+    [Fact]
+    public void Run_WithoutConfig_AutoDetectsNpgsqlAndReportsTheNote()
+    {
+        var output = new StringWriter();
+        var error = new StringWriter();
+        int exit = ToolRunner.Run(
+            new RunOptions { AssemblyPath = SplitMigrationsAssemblyPath(), ContextName = "SplitContext" },
+            output,
+            error);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("auto-detected as PostgreSQL", output.ToString());
+        Assert.Contains("MC0003", output.ToString());  // detected PG -> index build is an error
+    }
+
+    [Fact]
+    public void Run_ConfigWithUnsupportedProvider_DoesNotAutoDetect()
+    {
+        string configPath = Path.Combine(Path.GetTempPath(), $"mg-{Guid.NewGuid():N}.json");
+        File.WriteAllText(configPath, """{ "provider": "oracle" }""");
+
+        var output = new StringWriter();
+        var error = new StringWriter();
+        int exit = ToolRunner.Run(
+            new RunOptions
+            {
+                AssemblyPath = SplitMigrationsAssemblyPath(),
+                ContextName = "SplitContext",
+                ConfigPath = configPath,
+            },
+            output,
+            error);
+
+        // An unsupported provider string is a *named* Unknown, not "unconfigured" — no detection, and
+        // the provider-specific MC0003 stays silent.
+        Assert.Equal(0, exit);
+        Assert.DoesNotContain("auto-detected", output.ToString());
+        Assert.Contains("provider not configured", output.ToString());
+        Assert.DoesNotContain("MC0003", output.ToString());
+    }
 }

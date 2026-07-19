@@ -51,6 +51,18 @@ internal static class ToolRunner
             return Fail(error, $"failed to load assembly: {ex.Message}");
         }
 
+        // Auto-detect only when no provider was configured (no --config, or a config that omitted the
+        // provider). Done before the per-migration Read below so the detected ActiveProvider drives
+        // which provider-specific annotations materialize. An unsupported provider string in the config
+        // resolves to a *named* Unknown and is left alone.
+        string? detectionNote = null;
+        if (ProviderDetector.IsUnconfigured(config.Provider)
+            && ProviderDetector.TryDetect(targetAssembly) is { } detection)
+        {
+            config = config.WithProvider(detection.Provider);
+            detectionNote = detection.Note;
+        }
+
         Type? contextType = ResolveContextType(targetAssembly, loadContext, options.ContextName!, out Exception? typeLoadFailure);
         if (contextType is null)
         {
@@ -123,7 +135,10 @@ internal static class ToolRunner
         try
         {
             result = (analyzer ?? MigrationAnalyzer.CreateDefault())
-                .Analyze(migrations, config.CreateContext(), config.CreateOptions(baseline));
+                .Analyze(
+                    migrations,
+                    config.CreateContext(),
+                    config.CreateOptions(baseline, detectionNote is null ? null : [detectionNote]));
 
             if (format == "sarif")
                 output.WriteLine(SarifReport.Render(result.Diagnostics));

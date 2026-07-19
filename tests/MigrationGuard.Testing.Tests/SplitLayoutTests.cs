@@ -35,4 +35,30 @@ public class SplitLayoutTests
         Assert.ThrowsAny<Exception>(() =>
             MigrationCheck.Analyze<SplitContext>(o => o.Provider = DbProvider.PostgreSql(16)));
     }
+
+    [Fact]
+    public void Analyze_SplitLayoutWithoutProvider_AutoDetectsPostgresAndNotes()
+    {
+        // No provider set: the migrations assembly references only Npgsql, so it is auto-detected.
+        AnalysisResult result = MigrationCheck.Analyze<SplitContext>(o =>
+            o.MigrationsAssembly = typeof(SplitContextFactory).Assembly);
+
+        Assert.Contains(result.Diagnostics, d => d.RuleId == RuleIds.MC0003);
+        Assert.Contains(result.Notes, n => n.Contains("auto-detected as PostgreSQL", StringComparison.Ordinal));
+        Assert.DoesNotContain(result.Notes, n => n.Contains("provider not configured", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Analyze_ExplicitUnknownProvider_SuppressesDetection()
+    {
+        // An explicit Unknown() must NOT trigger detection — the caller said "no provider" on purpose.
+        AnalysisResult result = MigrationCheck.Analyze<SplitContext>(o =>
+        {
+            o.Provider = DbProvider.Unknown();
+            o.MigrationsAssembly = typeof(SplitContextFactory).Assembly;
+        });
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.RuleId == RuleIds.MC0003);
+        Assert.Contains(result.Notes, n => n.Contains("provider not configured", StringComparison.Ordinal));
+    }
 }

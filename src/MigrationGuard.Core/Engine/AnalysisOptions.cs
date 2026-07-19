@@ -13,4 +13,10 @@ public sealed class AnalysisOptions
     /// <summary>Migration ids that predate adoption of the tool; skipped entirely.</summary>
     public IReadOnlySet<string> Baseline { get; init; } =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Notes to surface in the report ahead of any the engine produces itself — e.g. the caller
+    /// auto-detected the provider and wants to say so. Rules never read these.
+    /// </summary>
+    public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
 }

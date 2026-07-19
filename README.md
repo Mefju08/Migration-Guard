@@ -192,7 +192,7 @@ dotnet migration-check \
 |---|---|---|
 | `--assembly` | yes | Path to the compiled assembly containing the migrations |
 | `--context` | yes | DbContext name — simple (`AppDbContext`) or full |
-| `--config` | no | Path to `migrationguard.json`; without it the provider is unknown and only provider-agnostic rules run |
+| `--config` | no | Path to `migrationguard.json`; without it the provider is auto-detected from the assembly's references (a default version is assumed — a `note:` says so), falling back to provider-agnostic rules only |
 | `--format` | no | `text` (default) or `sarif` |
 | `--write-baseline` | no | Write every discovered migration id to this file and exit — adoption in an existing project |
 
@@ -218,8 +218,10 @@ note: a reviewed-and-accepted operation can be acknowledged with [SafeToRun("MC0
 ```
 
 Docs links point at this build's own version tag, so they stay valid even after files move on `master`.
-When the analysis runs without a configured provider, the report says so in a `note:` — provider-specific
-rules are inactive in that mode, and silence would read as a clean bill of health.
+When you don't configure a provider, MigrationGuard auto-detects it from the assembly's references and
+says so in a `note:` (with the assumed version to pin); if it can't — ambiguous or no provider
+reference — the report notes that provider-specific rules are inactive, so silence never reads as a
+clean bill of health.
 
 **Exit codes:** `0` clean · `1` violations at Error severity · `2` tool failure — bad arguments, the
 assembly or context could not be loaded, or a migration could not be analyzed. Exit 2 is deliberate:
@@ -369,6 +371,13 @@ the official documentation the behavior came from.
   MC0015 stay silent (no verified fact). **MariaDB is not covered** — its online-DDL behavior differs and
   is not verified; a `mariadb` provider resolves to unknown.
 - **Unknown / other** — only provider-agnostic rules (MC0001, MC0002, MC0007, MC0009, MC0010) run.
+
+**Auto-detection.** If you don't set a provider, MigrationGuard detects it from the assemblies your
+migrations reference (Npgsql → PostgreSQL, `Microsoft.EntityFrameworkCore.SqlServer` → SQL Server,
+Pomelo → MySQL) and assumes a default version, saying so in a `note:`. The server version can't be
+detected, so pin it explicitly (`o.Provider = DbProvider.PostgreSql(17)` or `"provider"` in
+`migrationguard.json`) to drive version-dependent rules. Detection deliberately does nothing when the
+references are ambiguous (more than one provider) or when you set `DbProvider.Unknown()` on purpose.
 
 **MigrationGuard never claims something is safe on an unverified fact.** Where a database behavior could
 not be confirmed from official documentation it is marked `⚠️ TODO` in the rule page and the rule stays
