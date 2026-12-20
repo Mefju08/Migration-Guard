@@ -470,3 +470,44 @@ ustawiony na czas materializacji annotacji (MC0014).
 Świadomie NIE zamknięte: 3 checki MySQL/MariaDB-only ze strong_migrations nie zostały indywidualnie
 re-benchmarkowane wobec nowego profilu (modelowanego z docs MySQL, nie z listy strong_migrations);
 MariaDB; MC0012/MC0015 na MySQL (brak zweryfikowanego faktu).
+
+## Wydanie 0.4.0: restore, .NET 11 / EF Core 11, nowa nazwa repo (2026-12-20)
+
+**Restore padał na SDK 11.0.101** dla każdego projektu z celem net10.0: NuGet audytuje zależności
+przechodnie, gdy którykolwiek framework projektu to net10.0 lub wyższy, a `TreatWarningsAsErrors`
+zamienia NU1902/NU1903 w błąd. Dwie przyczyny:
+- `Microsoft.Build.Tasks.Git` 8.0.0 (przechodnio z `Microsoft.SourceLink.GitHub` 8.0.0) ma lukę bez
+  poprawionej wersji 8.x. Referencja do pakietu zniknęła: SDK od .NET 8 ma SourceLink dla GitHuba
+  wbudowany i włączony domyślnie (`PublishRepositoryUrl` zostaje).
+- Fixture EF 10 ciągnął podatne `System.Security.Cryptography.Xml`/`Pkcs`. Npgsql EF 10.0.4 i EF Design
+  10.0.16 nie mają ich w grafie, więc przypięcie zniknęło. Migracje EF 10.0.0 zostały bez regeneracji
+  i nadal się analizują.
+
+Testowe projekty net8.0 audytują tylko zależności bezpośrednie, więc restore przechodził, ale
+`dotnet list package --vulnerable --include-transitive` pokazywał podatne pakiety w `Fixtures`.
+Decyzja: providery EF 8 w fixture do 8.0.34 (SqlServer, Design) i 8.0.11 (Npgsql) plus jawny
+`MySqlConnector` 2.6.1, bo Pomelo 8.0.3 to ostatnie wydanie 8.x i trzyma 2.3.5 (GHSA-473q-m89c-ghf8).
+Pakiet Core nadal deklaruje dolną granicę EF Core 8.0.10. Koszt: `Testing.Tests` rozwiązuje teraz EF Core
+8.0.34 (na 8.0.10 działa już tylko `Core.Tests`), a testy narzędzia na EF 8 idą przez przekierowanie
+niezależne od wersji (narzędzie ma 8.0.10, fixture 8.0.34) — przypadek identycznych wersji nie jest już
+testowany.
+
+**.NET 11 / EF Core 11.** Narzędzie dostało build net11.0 i `RollForward=LatestMajor` (ADR-002,
+§ ALC vs EF Core 11 and runtime selection). Pod `Major` build net10.0 startował na runtime 10 i nie
+ładował celu net11 (kod 2). Nowe przypięcia: fixture `FixturesEf11` (migracje z `dotnet-ef` 11.0.1
+zainstalowanego do katalogu tymczasowego, nie globalnie), `Ef11TargetTests` na każdym hoście,
+`RuntimeSelectionTests` (buildy net8.0 i net10.0 narzędzia uruchamiane jako procesy na celu net11;
+pod `Major` padały kodem 2) oraz osobny projekt `MigrationGuard.Testing.Ef11.Tests` (tryb w procesie;
+providery EF 8 z `Fixtures` nie mieszczą się w jednym grafie z EF 11). Gotcha: EF 11 nazywa klasy
+migracji `_<id>_<Nazwa>`; identyfikator nadal pochodzi z `[Migration]`. Gotcha 2: Npgsql 11.0.0 obok
+Design 11.0.1 daje dwie wersje EF Core i CS1705 w procesie — fixture referuje Relational 11.0.1 jawnie.
+Podpowiedź przy zbyt starym runtime zaleca instalację runtime'u, nie reinstalację narzędzia.
+
+**Polityka frameworków** (decyzja usera): Core, Testing i build net8.0 narzędzia zostają na net8.0,
+dolna granica EF Core 8.0.10; net8.0 porzucamy dopiero decyzją, np. gdy SDK zacznie zgłaszać
+NETSDK1138.
+
+**Nowa nazwa repo** `Mefju08/Migration-Guard`: metadane pakietów, `RuleDocs.RepositoryUrl` (diagnostyki
+i SARIF), README, komentarz polityki Trusted Publishing w `release.yml`. Pakiety 0.1.0–0.3.0 mają stary
+adres i działają dzięki przekierowaniu 301 — pod kontem `Mefju08` nie zakładać repo `Migration-Analyzer`.
+Przed tagiem `v0.4.0` polityka Trusted Publishing na nuget.org musi wskazywać nową nazwę.
