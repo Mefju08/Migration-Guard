@@ -24,8 +24,8 @@
     <PackageTags>efcore;entity-framework-core;migrations;safety;zero-downtime;postgresql;sqlserver;ci;strong-migrations</PackageTags>
     <Description>Analyzes EF Core migrations and fails the build on operations that are dangerous on a production database.</Description>
     <RepositoryType>git</RepositoryType>
-    <RepositoryUrl>https://github.com/Mefju08/Migration-Analyzer</RepositoryUrl>
-    <PackageProjectUrl>https://github.com/Mefju08/Migration-Analyzer</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Mefju08/Migration-Guard</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/Mefju08/Migration-Guard</PackageProjectUrl>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>

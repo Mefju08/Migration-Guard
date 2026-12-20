@@ -11,7 +11,7 @@ name: Release
 #
 # The matching policy on nuget.org (your profile → Trusted Publishing) must be:
 #   Repository owner: Mefju08
-#   Repository:       Migration-Analyzer
+#   Repository:       Migration-Guard
 #   Workflow file:    release.yml      ← filename only, no .github/workflows/ prefix
 #   Environment:      (leave empty — this workflow uses none)
 on:

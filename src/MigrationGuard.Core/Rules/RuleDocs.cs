@@ -9,7 +9,7 @@ public static class RuleDocs
     /// The project repository. Single source for every user-facing link: the <c>docs:</c> line of each
     /// diagnostic and the SARIF tool <c>informationUri</c>.
     /// </summary>
-    public static string RepositoryUrl => "https://github.com/Mefju08/Migration-Analyzer";
+    public static string RepositoryUrl => "https://github.com/Mefju08/Migration-Guard";
 
     /// <summary>
     /// Git ref the docs links point at: this build's own version tag (releases are tag-driven, so
