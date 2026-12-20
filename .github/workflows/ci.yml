@@ -19,11 +19,13 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          # 8.0.x builds the packages; 10.0.x is needed by the EF Core 10 fixture and the Tool's
-          # net10.0 target (a net8 process cannot load net10-targeted migration assemblies).
+          # One runtime per Tool build and test host (net8.0, net10.0, net11.0): a process cannot load
+          # migration assemblies targeting a newer runtime major. The newest SDK (11.0.x) builds
+          # everything; the EF Core 10 and 11 fixtures need their runtimes to be analyzed.
           dotnet-version: |
             8.0.x
             10.0.x
+            11.0.x
 
       - name: Restore
         run: dotnet restore MigrationGuard.sln

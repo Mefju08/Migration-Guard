@@ -220,10 +220,47 @@ Two findings, both pinned by `Ef10TargetTests` (which runs on both of the Tool's
    the EF version, is the first compatibility boundary. **Consequence: `MigrationGuard.Tool`
    multi-targets `net8.0;net10.0`** (like `dotnet-ef`), so the tool host picks a runtime that can load
    the user's assembly.
+   *Superseded 2026-12-20 — a build per runtime major alone breaks again with every new major; see
+   § ALC vs EF Core 11 and runtime selection.*
 2. **On a net10 host the redirect works EF 10 → EF 8**: Npgsql 10 resolves in the isolated context, the
    EF trio redirects to the host's 8.0.10, and both fixture migrations analyze (`0 not analyzed`,
    MC0001 + MC0003 reported, exit 1). The `MigrationOperation` surface is unchanged across
    8 → 9 → 10, now verified at every hop the tool supports.
+
+## ALC vs EF Core 11 and runtime selection (2026-12-20)
+
+Observed with SDK 11.0.101 and runtimes 8.0.34, 10.0.16 and 11.0.1 installed, first in a scratch project,
+then pinned by a committed fixture (`tests/MigrationGuard.FixturesEf11`: net11.0, EF Core 11.0.1,
+Npgsql 11.0.0, migrations scaffolded by `dotnet-ef` 11.0.1).
+
+1. **`net8.0;net10.0` with `RollForward=Major` fails on .NET 11 targets.** The tool host started the
+   net10.0 build on runtime 10 (the newest matching major), which cannot load a net11 assembly
+   (`System.Runtime, Version=11.0.0.0`) — exit 2. The same builds forced onto runtime 11
+   (`DOTNET_ROLL_FORWARD=LatestMajor`) analyzed EF 8, EF 10 and EF 11 targets alike (`0 not analyzed`,
+   exit 1). As with EF 10, the runtime major is the boundary, not EF.
+2. **The redirect works EF 11 → EF 8.** On a net11 host Npgsql 11 resolves in the isolated context and the
+   EF trio redirects to the bundled 8.0.10; the `MigrationOperation` surface is unchanged across
+   8 → 11. EF 11 scaffolds migration classes named `_<id>_<Name>` with file-scoped namespaces; the id
+   still comes from `[Migration]`, so reports are unaffected.
+3. **The Testing package works in-process on EF Core 11**: a net11 test process unifies EF Core to 11.0.1
+   and the EF-8-compiled engine reads the migrations. The fixture references
+   `Microsoft.EntityFrameworkCore.Relational` 11.0.1 explicitly, because Npgsql 11.0.0 floors EF Core at
+   11.0.0 while Design is 11.0.1, and mixed EF versions fail to compile in-process (CS1705).
+
+**Consequence: the Tool ships `net8.0`, `net10.0` and `net11.0` builds with `RollForward=LatestMajor`.**
+It runs on the newest installed runtime, so a target needs only its runtime installed, not a tool
+release that knows its major. The cost is that the tool may run on a future runtime it was never tested
+on; the fail-safe above (exit 2, never "clean") covers that, and the setting is one line to revert.
+Two runtime rules apply unchanged: a release build never rolls forward onto a preview runtime, and a
+user's `DOTNET_ROLL_FORWARD` takes precedence over the tool's runtimeconfig. Pinned by `Ef11TargetTests`
+(per host TFM), `RuntimeSelectionTests` (the net8.0 and net10.0 builds launched as processes on a
+net11 target) and `MigrationGuard.Testing.Ef11.Tests`.
+
+**Framework policy.** `MigrationGuard.Core`, `MigrationGuard.Testing` and the Tool's `net8.0` build stay
+on `net8.0` past its end of support, with EF Core 8.0.10 as the lower bound: the package version is a
+floor, the same binaries work up to EF Core 11 (above), and raising it would cut off .NET 8 and 9
+projects. `net8.0` is dropped only by an explicit decision — e.g. when the SDK starts reporting
+NETSDK1138 for it, which `TreatWarningsAsErrors` turns into a build error.
 
 ## Decision
 
@@ -243,6 +280,9 @@ Concretely for v1:
    - document the compatibility contract in the Tool's README.
 3. **The Core engine is identical in both modes** (SPEC §7). Nothing in Phases 1–3 depends on the Tool;
    the loader is isolated to `MigrationGuard.Tool`.
+4. **The Tool picks the newest installed runtime** (added 2026-12-20): `net8.0`, `net10.0` and `net11.0`
+   builds with `RollForward=LatestMajor`, so it can load a target built for any installed runtime
+   (§ ALC vs EF Core 11 and runtime selection).
 
 ## Consequences
 

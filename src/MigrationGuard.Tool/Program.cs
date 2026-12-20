@@ -3,7 +3,7 @@ using MigrationGuard.Tool;
 
 var assemblyOption = new Option<string>("--assembly")
 {
-    Description = "Path to the compiled assembly containing the migrations (e.g. bin/Debug/net8.0/MyApp.dll).",
+    Description = "Path to the compiled assembly containing the migrations (e.g. bin/Debug/net10.0/MyApp.dll).",
 };
 var contextOption = new Option<string>("--context")
 {

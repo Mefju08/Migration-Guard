@@ -6,7 +6,7 @@ migrations and fails the build when one contains an operation that is risky on a
 ```
 MC0001 error: 20260716160227_DropCustomerBio: Drops column "Bio" from "Customers". During a rolling deploy, old app instances still read/write this column.
     safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
-    docs: https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0001.md
+    docs: https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0001.md
 ```
 
 It catches four families of problem:
@@ -16,8 +16,7 @@ It catches four families of problem:
 - **Table rewrites** — changing a column type, or adding a stored generated / identity column.
 - **Irreversible data loss** — a `Down` that throws away what `Up` backfilled.
 
-It is the .NET equivalent of Ruby's [`strong_migrations`](https://github.com/ankane/strong_migrations),
-which had no counterpart in the .NET ecosystem.
+It is a .NET counterpart of Ruby's [`strong_migrations`](https://github.com/ankane/strong_migrations).
 
 ---
 
@@ -51,12 +50,12 @@ MigrationGuard found 5 issues in 4 of 19 migrations:
 20260716160205_CreateCustomerEmailIndex
   MC0003 error: Creates index "IX_Customers_Email" on "Customers". On PostgreSQL a plain index build holds table locks for the duration of the build.
       safe: Build the index without holding a write lock: migrationBuilder.Sql("CREATE INDEX CONCURRENTLY ...", suppressTransaction: true). CONCURRENTLY cannot run inside a transaction.
-      docs: https://github.com/Mefju08/Migration-Analyzer/blob/v0.3.0/docs/rules/MC0003.md
+      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.4.0/docs/rules/MC0003.md
 
 20260716160227_DropCustomerBio
   MC0001 error: Drops column "Bio" from "Customers". During a rolling deploy, old app instances still read/write this column.
       safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
-      docs: https://github.com/Mefju08/Migration-Analyzer/blob/v0.3.0/docs/rules/MC0001.md
+      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.4.0/docs/rules/MC0001.md
 
 …
 
@@ -71,7 +70,7 @@ any unit test and runs anywhere.
 
 > **Why `MigrationCheck` and not `MigrationGuard`?** A type named `MigrationGuard` cannot coexist with
 > the library's `MigrationGuard.*` namespaces — the compiler rejects it with `CS0434`. See
-> [ADR-003](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/adr/ADR-003-entry-point-naming.md).
+> [ADR-003](https://github.com/Mefju08/Migration-Guard/blob/master/docs/adr/ADR-003-entry-point-naming.md).
 
 ---
 
@@ -148,7 +147,7 @@ MigrationCheck.WriteBaseline<AppDbContext>("migrationguard.baseline.json");
 ```
 
 ```bash
-dotnet migration-check --assembly bin/Debug/net8.0/MyApp.dll --context AppDbContext \
+dotnet migration-check --assembly bin/Debug/net10.0/MyApp.dll --context AppDbContext \
     --write-baseline migrationguard.baseline.json
 ```
 
@@ -183,7 +182,7 @@ For pipelines that analyze a **compiled** assembly rather than running your test
 dotnet tool install --global MigrationGuard.Tool
 
 dotnet migration-check \
-    --assembly src/MyApp/bin/Release/net8.0/MyApp.dll \
+    --assembly src/MyApp/bin/Release/net10.0/MyApp.dll \
     --context AppDbContext \
     --config migrationguard.json
 ```
@@ -204,7 +203,7 @@ MigrationGuard found 3 issues in 2 of 19 migrations:
 20260716160227_DropCustomerBio
   MC0001 error: Drops column "Bio" from "Customers". …
       safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
-      docs: https://github.com/Mefju08/Migration-Analyzer/blob/v0.3.0/docs/rules/MC0001.md
+      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.4.0/docs/rules/MC0001.md
 
 20260717063332_AddOrderSummaryWithBackfill
   MC0007 warning: Mixes a data change (UPDATE/DELETE) with schema changes …
@@ -225,7 +224,7 @@ clean bill of health.
 
 **Exit codes:** `0` clean · `1` violations at Error severity · `2` tool failure — bad arguments, the
 assembly or context could not be loaded, or a migration could not be analyzed. Exit 2 is deliberate:
-an unanalyzable migration must never be reported as clean ([ADR-002](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/adr/ADR-002-assembly-loading.md)).
+an unanalyzable migration must never be reported as clean ([ADR-002](https://github.com/Mefju08/Migration-Guard/blob/master/docs/adr/ADR-002-assembly-loading.md)).
 
 **Point `--assembly` at the application's build output** (the startup project's `bin/`, or `dotnet
 publish` output) — the tool resolves your EF provider and other dependencies from that directory.
@@ -235,6 +234,10 @@ library's build output has no NuGet dependencies in it, so the run fails with
 migrations dll is copied there too), or make the class library self-contained by adding
 `<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>` to its `.csproj`. The tool
 detects this case and prints the same guidance as a `hint:` line.
+
+**The tool runs on the newest .NET runtime installed on the machine**, so it can load an assembly built
+for any runtime you have. If the target needs a runtime that is not installed, the run ends with exit 2
+and a `hint:` to install it — never as clean.
 
 ---
 
@@ -259,7 +262,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - run: dotnet build src/MyApp/MyApp.csproj -c Release
       - run: dotnet tool install --global MigrationGuard.Tool
@@ -269,7 +272,7 @@ jobs:
         continue-on-error: true     # let the upload run, then fail explicitly below
         run: |
           dotnet migration-check \
-            --assembly src/MyApp/bin/Release/net8.0/MyApp.dll \
+            --assembly src/MyApp/bin/Release/net10.0/MyApp.dll \
             --context AppDbContext \
             --config migrationguard.json \
             --format sarif > migrationguard.sarif
@@ -332,24 +335,24 @@ small table their operations are harmless: MC0011 (adding a NOT NULL column with
 
 | Rule | Default severity | What it catches |
 |------|------------------|-----------------|
-| [MC0001](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0001.md) | Error | Dropping a column/table (breaks old instances during rolling deploy) |
-| [MC0002](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0002.md) | Error | Renaming a column/table (drop+add for the running old version) |
-| [MC0003](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0003.md) | Error (PG) / Warning (SQL Server) | Creating an index (blocking build; silent on MySQL — online) |
-| [MC0004](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0004.md) | Error (PG) / Warning (SQL Server, MySQL) | Making a column NOT NULL (blocking scan / Sch-M lock / in-place rebuild) |
-| [MC0005](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0005.md) | Error (PG, MySQL) | Changing a column type (table rewrite) |
-| [MC0006](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0006.md) | Warning | Adding a foreign key (validation under lock) |
-| [MC0007](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0007.md) | Warning | Data change (UPDATE/DELETE) inside a migration |
-| [MC0008](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0008.md) | Info | No `lock_timeout` on a large table |
-| [MC0009](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0009.md) | Warning | `Down` would destroy data that `Up` backfilled |
-| [MC0010](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0010.md) | Info | Raw SQL that cannot be analyzed |
-| [MC0011](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0011.md) | Warning | Adding a NOT NULL column with a default to a large table |
-| [MC0012](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0012.md) | Error | Adding a check constraint (validation under lock) |
-| [MC0013](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0013.md) | Error (PG, MySQL) | Adding a stored generated column (table rewrite) |
-| [MC0014](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0014.md) | Error (PG, MySQL) | Adding an identity/auto-incrementing column (table rewrite) |
-| [MC0015](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0015.md) | Error (PG) | Adding a unique constraint (ACCESS EXCLUSIVE) |
-| [MC0016](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0016.md) | Warning (PG) | Adding a `json` column (docs recommend `jsonb`) |
-| [MC0017](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0017.md) | Info | Non-unique index over more than three columns |
-| [MC0018](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/rules/MC0018.md) | Error (PG) | Dropping an index (ACCESS EXCLUSIVE; also fires on the implicit drop when EF replaces an index) |
+| [MC0001](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0001.md) | Error | Dropping a column/table (breaks old instances during rolling deploy) |
+| [MC0002](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0002.md) | Error | Renaming a column/table (drop+add for the running old version) |
+| [MC0003](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0003.md) | Error (PG) / Warning (SQL Server) | Creating an index (blocking build; silent on MySQL — online) |
+| [MC0004](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0004.md) | Error (PG) / Warning (SQL Server, MySQL) | Making a column NOT NULL (blocking scan / Sch-M lock / in-place rebuild) |
+| [MC0005](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0005.md) | Error (PG, MySQL) | Changing a column type (table rewrite) |
+| [MC0006](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0006.md) | Warning | Adding a foreign key (validation under lock) |
+| [MC0007](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0007.md) | Warning | Data change (UPDATE/DELETE) inside a migration |
+| [MC0008](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0008.md) | Info | No `lock_timeout` on a large table |
+| [MC0009](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0009.md) | Warning | `Down` would destroy data that `Up` backfilled |
+| [MC0010](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0010.md) | Info | Raw SQL that cannot be analyzed |
+| [MC0011](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0011.md) | Warning | Adding a NOT NULL column with a default to a large table |
+| [MC0012](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0012.md) | Error | Adding a check constraint (validation under lock) |
+| [MC0013](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0013.md) | Error (PG, MySQL) | Adding a stored generated column (table rewrite) |
+| [MC0014](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0014.md) | Error (PG, MySQL) | Adding an identity/auto-incrementing column (table rewrite) |
+| [MC0015](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0015.md) | Error (PG) | Adding a unique constraint (ACCESS EXCLUSIVE) |
+| [MC0016](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0016.md) | Warning (PG) | Adding a `json` column (docs recommend `jsonb`) |
+| [MC0017](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0017.md) | Info | Non-unique index over more than three columns |
+| [MC0018](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0018.md) | Error (PG) | Dropping an index (ACCESS EXCLUSIVE; also fires on the implicit drop when EF replaces an index) |
 
 Each rule's page states what EF generates, why it hurts, the safe alternative with code, and links to
 the official documentation the behavior came from.
@@ -445,8 +448,8 @@ IReadOnlyList<MigrationOperation> ops = migration.UpOperations;   // ← rules p
 ```
 
 No Roslyn, no SQL parsing, no database connection. The rationale, and what that buys and costs, is in
-[ADR-001](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/adr/ADR-001-analysis-layer.md); the CLI's isolated assembly loading is in
-[ADR-002](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/adr/ADR-002-assembly-loading.md).
+[ADR-001](https://github.com/Mefju08/Migration-Guard/blob/master/docs/adr/ADR-001-analysis-layer.md); the CLI's isolated assembly loading is in
+[ADR-002](https://github.com/Mefju08/Migration-Guard/blob/master/docs/adr/ADR-002-assembly-loading.md).
 
 The one thing it cannot read is raw `migrationBuilder.Sql(...)` — that is reported as MC0010 so you know
 the migration was not fully checked, rather than being silently passed.
@@ -477,6 +480,13 @@ advises on `lock_timeout`, it does not execute anything.
 | `MigrationGuard.Tool` | global tool | `dotnet migration-check` |
 | `MigrationGuard.Core` | — | Engine, rules, provider profiles; comes with the others |
 
+## Compatibility
+
+.NET 8, 9, 10 and 11 with EF Core 8 through 11. `MigrationGuard.Testing` and `MigrationGuard.Core`
+target `net8.0` and need EF Core 8.0.10 or later; your project's newer EF Core is used as-is.
+`MigrationGuard.Tool` ships `net8.0`, `net10.0` and `net11.0` builds and runs on the newest installed
+runtime. The repository's tests exercise EF Core 8, 10 and 11.
+
 ## Building
 
 ```bash
@@ -484,8 +494,8 @@ dotnet build MigrationGuard.sln
 dotnet test  MigrationGuard.sln
 ```
 
-Requires the .NET 8 SDK. CI (build + test + pack) runs in [GitHub Actions](https://github.com/Mefju08/Migration-Analyzer/blob/master/.github/workflows/ci.yml).
-Design decisions live in [docs/adr](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/adr), and a running decision log in [docs/NOTES.md](https://github.com/Mefju08/Migration-Analyzer/blob/master/docs/NOTES.md).
+Requires the .NET 11 SDK; the full test suite also needs the .NET 8, 10 and 11 runtimes. CI (build + test + pack) runs in [GitHub Actions](https://github.com/Mefju08/Migration-Guard/blob/master/.github/workflows/ci.yml).
+Design decisions live in [docs/adr](https://github.com/Mefju08/Migration-Guard/blob/master/docs/adr), and a running decision log in [docs/NOTES.md](https://github.com/Mefju08/Migration-Guard/blob/master/docs/NOTES.md).
 
 ## License
 

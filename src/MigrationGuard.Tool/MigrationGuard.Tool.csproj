@@ -2,15 +2,16 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <!-- Multi-targeted like dotnet-ef: a net8 process cannot load a net10-targeted migrations
-         assembly at all (System.Runtime 10.0.0.0), so the tool must ship a TFM per runtime major
-         it wants to analyze. The tool host picks the build matching an installed runtime. -->
-    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <!-- A process cannot load a migrations assembly targeting a newer runtime major (System.Runtime
+         10.0.0.0 / 11.0.0.0), so the tool ships a build per supported major and runs on the newest
+         installed runtime (RollForward=LatestMajor below): a target needs only its runtime installed,
+         not a tool release that knows it. See ADR-002 § ALC vs EF Core 11 and runtime selection. -->
+    <TargetFrameworks>net8.0;net10.0;net11.0</TargetFrameworks>
     <PackageId>MigrationGuard.Tool</PackageId>
     <Description>Global tool (dotnet migration-check) that analyzes a compiled EF Core migrations assembly for production-dangerous operations.</Description>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>migration-check</ToolCommandName>
-    <RollForward>Major</RollForward>
+    <RollForward>LatestMajor</RollForward>
   </PropertyGroup>
 
   <ItemGroup>

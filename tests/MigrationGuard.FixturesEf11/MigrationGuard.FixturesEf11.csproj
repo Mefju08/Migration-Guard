@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- Copy NuGet dependencies next to the dll so the Tool's ALC loader can resolve the EF 11
+         provider from the target directory, mimicking a real application's output. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <!-- Deliberately EF Core 11 on net11.0: pins the ADR-002 version-agnostic redirect against a target
+       three majors newer than the EF 8 the Tool bundles, and the runtime selection (a net11 target
+       needs the tool to run on .NET 11). -->
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
+    <!-- Npgsql 11.0.0 floors EF Core at 11.0.0 while Design is 11.0.1; the explicit reference unifies
+         EF Core on one version (otherwise in-process consumers fail with CS1705). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+</Project>

@@ -12,7 +12,7 @@ A tool that analyzes EF Core migrations **before they are merged** and fails the
 when a migration contains an operation that is dangerous on a production database:
 long locks, table rewrites, rolling-deploy breakage, irreversible data loss.
 
-Equivalent of Ruby's `strong_migrations`, which does not exist in the .NET ecosystem.
+Equivalent of Ruby's `strong_migrations`.
 
 Two consumption modes:
 
