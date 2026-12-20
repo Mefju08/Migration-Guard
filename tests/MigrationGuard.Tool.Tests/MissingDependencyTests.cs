@@ -70,6 +70,21 @@ public class MissingDependencyTests
     }
 
     [Fact]
+    public void DescribeMissingDependency_MissingSystemRuntime_AdvisesInstallingARuntimeNotReinstallingTheTool()
+    {
+        // The tool rolls forward to the newest installed runtime (RollForward=LatestMajor, ADR-002), so
+        // installing a matching runtime is enough — reinstalling the tool would change nothing.
+        var ex = new FileNotFoundException("could not load", "System.Runtime, Version=11.0.0.0, Culture=neutral");
+
+        string? hint = ToolRunner.DescribeMissingDependency(ex);
+
+        Assert.NotNull(hint);
+        Assert.Contains("newer .NET runtime", hint);
+        Assert.Contains("Install a .NET runtime", hint);
+        Assert.DoesNotContain("reinstall", hint, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void DescribeMissingDependency_UnrelatedFailure_ReturnsNull()
     {
         Assert.Null(ToolRunner.DescribeMissingDependency(new InvalidOperationException("boom")));

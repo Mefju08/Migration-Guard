@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- net8.0 exercises the EF 8 fixtures; net10.0 additionally exercises the ALC against the
-         EF Core 10 fixture, which a net8 host cannot even load (System.Runtime 10.0.0.0). -->
-    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <!-- One host per Tool build: net8.0 exercises the EF 8 fixtures; net10.0 and net11.0 additionally
+         exercise the ALC against the EF Core 10 and EF Core 11 fixtures, which an older host cannot
+         even load (System.Runtime 10.0.0.0 / 11.0.0.0). -->
+    <TargetFrameworks>net8.0;net10.0;net11.0</TargetFrameworks>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
@@ -28,9 +29,21 @@
                       ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+  <!-- Mirrors the NET10_0_OR_GREATER branch of Ef10TargetTests. -->
+  <ItemGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net10.0'))">
     <ProjectReference Include="..\MigrationGuard.FixturesEf10\MigrationGuard.FixturesEf10.csproj"
                       ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
+    <ProjectReference Include="..\MigrationGuard.FixturesEf11\MigrationGuard.FixturesEf11.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+    <!-- RuntimeSelectionTests launch the Tool's net8.0 and net10.0 builds as separate processes; build
+         them even when only this host is tested. -->
+    <ProjectReference Include="..\..\src\MigrationGuard.Tool\MigrationGuard.Tool.csproj"
+                      SetTargetFramework="TargetFramework=net8.0" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\src\MigrationGuard.Tool\MigrationGuard.Tool.csproj"
+                      SetTargetFramework="TargetFramework=net10.0" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,25 @@
+using MigrationGuard.Core;
+using MigrationGuard.FixturesEf11;
+
+namespace MigrationGuard.Testing.Ef11.Tests;
+
+/// <summary>
+/// The primary (in-process) mode on EF Core 11: the Testing package, compiled against EF Core 8.0.10
+/// (its lower bound), analyzes migrations scaffolded by the EF 11 toolchain inside a net11 test process.
+/// </summary>
+public class Ef11InProcessTests
+{
+    [Fact]
+    public void Assert_Ef11Context_ThrowsWithMC0001ForTheDropMigrationOnly()
+    {
+        MigrationGuardException ex = Assert.Throws<MigrationGuardException>(() =>
+            MigrationCheck.Assert<Ef11Context>(o => o.Provider = DbProvider.PostgreSql(17)));
+
+        // The id comes from [Migration], not from EF 11's "_<id>_<Name>" class name. The InitialCreate
+        // index sits on a brand-new table, so it is not flagged (MC0003 new-table exemption).
+        Diagnostic diagnostic = Assert.Single(ex.Diagnostics);
+        Assert.Equal(RuleIds.MC0001, diagnostic.RuleId);
+        Assert.Equal("20261220211251_Ef11DropWidgetLegacy", diagnostic.MigrationId);
+        Assert.Contains("MC0001", ex.Message);
+    }
+}

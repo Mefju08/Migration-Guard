@@ -210,11 +210,12 @@ internal static class ToolRunner
 
         // A missing CORE framework assembly (never a NuGet package — always shipped with the runtime) is
         // not a stray dependency: the target assembly targets a newer .NET than the process the tool is
-        // running on (see ADR-002 § ALC vs EF Core 10).
+        // running on (see ADR-002 § ALC vs EF Core 10). The tool rolls forward to the newest installed
+        // runtime (RollForward=LatestMajor), so installing a matching runtime is the whole fix.
         if (shortName is "System.Runtime" or "System.Private.CoreLib" or "mscorlib" or "netstandard")
             return $"the target assembly requires a newer .NET runtime than the tool is running on " +
-                   $"('{fullName}'). Install the matching .NET SDK and reinstall MigrationGuard.Tool " +
-                   "so the tool host can run on it.";
+                   $"('{fullName}'). Install a .NET runtime that matches the target's framework; " +
+                   "the tool runs on the newest installed runtime.";
 
         return $"'{shortName}' was not found next to the target assembly. A class library's build " +
                "output has no NuGet dependencies in it — point --assembly at the application's build " +

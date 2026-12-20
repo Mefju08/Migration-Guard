@@ -6,7 +6,7 @@ namespace MigrationGuard.Tool.Tests;
 /// The EF Core 10 fixture pins both halves of the cross-version story (ADR-002 § Field validation):
 /// a net10 tool host analyzes an EF 10 target through the version-agnostic ALC redirect (host EF 8),
 /// while a net8 host cannot load a net10-targeted assembly at all and must fail safe — which is why
-/// the Tool multi-targets net8.0;net10.0 in the first place.
+/// the Tool ships a build per runtime major and rolls forward to the newest installed runtime.
 /// </summary>
 public class Ef10TargetTests
 {
@@ -30,16 +30,24 @@ public class Ef10TargetTests
     {
         var output = new StringWriter();
         var error = new StringWriter();
-        int exit = ToolRunner.Run(
-            new RunOptions
-            {
-                AssemblyPath = Ef10FixturesAssemblyPath(),
-                ContextName = "Ef10Context",
-                ConfigPath = WritePostgresConfig(),
-            },
-            output,
-            error);
-        return (exit, output.ToString(), error.ToString());
+        string configPath = WritePostgresConfig();
+        try
+        {
+            int exit = ToolRunner.Run(
+                new RunOptions
+                {
+                    AssemblyPath = Ef10FixturesAssemblyPath(),
+                    ContextName = "Ef10Context",
+                    ConfigPath = configPath,
+                },
+                output,
+                error);
+            return (exit, output.ToString(), error.ToString());
+        }
+        finally
+        {
+            File.Delete(configPath);
+        }
     }
 
 #if NET10_0_OR_GREATER
