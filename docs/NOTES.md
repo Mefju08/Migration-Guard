@@ -271,16 +271,15 @@ Worth doing once published: reserve the `MigrationGuard.*` id prefix on nuget.or
 
 ## First real-world use (2026-07-17)
 
-Dogfooded `MigrationGuard.Testing` 0.1.0 in a production service, `pr.sites.cms` — net10.0, EF Core
-10.0.8, Npgsql, Wolverine, xunit v3, Central Package Management. Consumed from a local folder feed
-because 0.1.0 is not on nuget.org yet.
+Dogfooded `MigrationGuard.Testing` 0.1.0 in a production service — net10.0, EF Core 10.0.8, Npgsql.
+Consumed from a local folder feed because 0.1.0 is not on nuget.org yet.
 
 **It worked and it found real issues on the first run**: two blocking unique-index builds
-(`IX_Sites_Host`, `IX_Sites_Name`) in a migration that shipped in December 2025. All 5 of the project's
+(`IX_Tenants_Host`, `IX_Tenants_Name`) in a migration that had already shipped. All 5 of the project's
 migrations were analyzed (`0 not analyzed`) in ~0.5 s with no database and no container.
 
-Resolution followed the README's own decision guide: `Sites` holds ~20 rows, so the finding is formally
-correct but practically harmless — the honest answer is `[SafeToRun("MC0003", "Sites ma ~20 wierszy …")]`
+Resolution followed the README's own decision guide: `Tenants` holds ~20 rows, so the finding is formally
+correct but practically harmless — the honest answer is `[SafeToRun("MC0003", "Tenants holds ~20 rows …")]`
 on that migration, **not** a baseline (which would have hidden every other rule on it too) and **not** a
 severity override (which would have disabled MC0003 for future, genuinely dangerous migrations). Test
 went green.
@@ -292,8 +291,8 @@ went green.
   needs none of the ALC machinery.
 - The package split earned its keep: `Annotations` (netstandard2.0, zero deps) is what the *production*
   Infrastructure project references for `[SafeToRun]`, while `Testing` stays in the test project.
-- Nothing about xunit v3 or CPM needed special handling — the Testing package depends on no test
-  framework, by design.
+- The host's test framework and package-management setup needed no special handling — the Testing
+  package depends on no test framework, by design.
 
 ## Batch U1–U5 + czytelność raportu (2026-07-17, po review użyteczności)
 
@@ -344,9 +343,9 @@ BaselineAndGuardTests, roll-upy w MigrationAnalyzerTests, literały w DataAndSch
 
 ## CLI: hint dla brakujących zależności (2026-07-17, po walidacji polowej 0.1.1)
 
-Walidacja 0.1.1 na pr.sites.cms znalazła lukę użyteczności CLI: `--assembly` wycelowane w `bin`
+Walidacja 0.1.1 na serwisie produkcyjnym znalazła lukę użyteczności CLI: `--assembly` wycelowane w `bin`
 **biblioteki klas** (classlib nie kopiuje zależności NuGet do output — 9 plików zamiast 72 w bin
-aplikacji) kończyło się surowym `Could not load file or assembly 'Pr.BuildingBlocks.Cms.Core'` bez
+aplikacji) kończyło się surowym `Could not load file or assembly '<internal package>'` bez
 słowa o przyczynie. Ta sama przyczyna wychodzi trzema powierzchniami, zależnie od tego jak głęboko
 siedzi brakujące assembly: (1) `failed to enumerate migrations` — RTLE z `GetTypes()`, gdy brakująca
 paczka jest bazą typu (przypadek polowy); (2) `could not analyze` per migracja — FileNotFound przy
