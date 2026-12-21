@@ -4,7 +4,7 @@ using MigrationGuard.Tool;
 namespace MigrationGuard.Tool.Tests;
 
 /// <summary>
-/// The most common CLI mistake in the field (seen on pr.sites.cms): pointing --assembly at a class
+/// The most common CLI mistake in the field (seen in a production service): pointing --assembly at a class
 /// library's bin folder, which has no NuGet dependencies in it. The raw failure ("Could not load file
 /// or assembly 'X'") does not say that — these tests pin the actionable hint on top of it.
 /// </summary>
@@ -45,12 +45,12 @@ public class MissingDependencyTests
     {
         var ex = new ReflectionTypeLoadException(
             [null],
-            [new FileNotFoundException("could not load", "Pr.BuildingBlocks.Cms.Core, Version=2.0.6.0, Culture=neutral")]);
+            [new FileNotFoundException("could not load", "Contoso.Shared.Core, Version=1.0.0.0, Culture=neutral")]);
 
         string? hint = ToolRunner.DescribeMissingDependency(ex);
 
         Assert.NotNull(hint);
-        Assert.Contains("'Pr.BuildingBlocks.Cms.Core'", hint);
+        Assert.Contains("'Contoso.Shared.Core'", hint);
         Assert.Contains("CopyLocalLockFileAssemblies", hint);
         Assert.Contains("dotnet publish", hint);
     }

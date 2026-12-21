@@ -186,7 +186,7 @@ versions. That is an empirical property, not a guarantee — see residual risk b
 
 ## Field validation (2026-07-17, real project)
 
-`MigrationGuard.Testing` 0.1.0 was consumed by a production service (`pr.sites.cms`: **net10.0**,
+`MigrationGuard.Testing` 0.1.0 was consumed by a production service (**net10.0**,
 **EF Core 10.0.8**, Npgsql, Wolverine, xunit v3, Central Package Management) — i.e. the host's EF Core is
 **two majors newer** than the 8.0.10 this library compiles against.
 
