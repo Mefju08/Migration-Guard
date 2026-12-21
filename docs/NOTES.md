@@ -271,9 +271,9 @@ Worth doing once published: reserve the `MigrationGuard.*` id prefix on nuget.or
 
 ## First real-world use (2026-07-17)
 
-Dogfooded `MigrationGuard.Testing` 0.1.0 in a production service — net10.0, EF Core
-10.0.8, Npgsql, Wolverine, xunit v3, Central Package Management. Consumed from a local folder feed
-because 0.1.0 is not on nuget.org yet.
+Dogfooded `MigrationGuard.Testing` 0.1.0 in a production service — net10.0, EF Core 10.0.8, Npgsql,
+xunit v3, Central Package Management. Consumed from a local folder feed because 0.1.0 is not on
+nuget.org yet.
 
 **It worked and it found real issues on the first run**: two blocking unique-index builds
 (`IX_Tenants_Host`, `IX_Tenants_Name`) in a migration that shipped in December 2025. All 5 of the project's
