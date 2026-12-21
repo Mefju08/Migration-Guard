@@ -42,8 +42,10 @@ Rules pattern-match on operation subtypes (`AddColumnOperation`, `CreateIndexOpe
 - It moves the tool into the business of being a correct, provider-specific SQL parser for every provider and
   version — enormous surface, endless edge cases, exactly the maintenance sink the project wants to avoid.
 - SPEC §8 forbids it outright ("Do not implement SQL parsing anywhere").
-- The one place raw SQL appears is `SqlOperation`; per SPEC (MC0010) we treat it as opaque and only do a
-  best-effort case-insensitive `Contains` hint — not parsing.
+- The one place raw SQL appears is `SqlOperation`; its text is scanned, never parsed (SPEC §8). One shared scan
+  splits on `;` outside literals and comments and looks at how each statement starts (MC0007, MC0009, and
+  MC0010 for the statements the tool itself recommends). The rest are best-effort case-insensitive `Contains`
+  checks (MC0008, the MC0010 hint). SQL that MC0010 does not recognize is reported for manual review.
 
 **Why the semantic model wins**
 - It is EF Core's own public API, stable across versions (verified in ADR-002: `CreateTable`/`AddColumn`/
