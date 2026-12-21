@@ -58,6 +58,15 @@ internal static partial class Ops
                 || StartsStatement(sql.Sql, "DROP")
                 || StartsStatement(sql.Sql, "TRUNCATE")));
 
+    /// <summary>True for raw SQL no rule can analyze: a <see cref="SqlOperation"/> that is not made only of
+    /// the statements the tool itself recommends. Shared by MC0010 and the coverage counts.</summary>
+    public static bool IsUnanalyzedSql(MigrationOperation op) => op is SqlOperation sql && !IsOwnAdvice(sql);
+
+    /// <summary>True when the operation carries the boolean annotation set to <c>true</c> — the condition
+    /// the providers' SQL generators test.</summary>
+    public static bool HasTrueAnnotation(MigrationOperation op, string? annotationName) =>
+        annotationName is not null && op.FindAnnotation(annotationName)?.Value is true;
+
     /// <summary>
     /// True when any statement in <paramref name="sql"/> begins with <paramref name="keyword"/>, after
     /// skipping leading <c>--</c> line comments and <c>/* ... */</c> block comments. Statements are

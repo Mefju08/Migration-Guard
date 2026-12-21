@@ -17,7 +17,7 @@ namespace MigrationGuard.Fixtures.Migrations.SqlServer
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.10")
+                .HasAnnotation("ProductVersion", "8.0.34")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -71,6 +71,9 @@ namespace MigrationGuard.Fixtures.Migrations.SqlServer
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("Code")
+                        .HasAnnotation("SqlServer:Online", true);
 
                     b.HasIndex("Name");
 

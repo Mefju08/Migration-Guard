@@ -19,6 +19,12 @@ public abstract class ProviderProfile
     public virtual Severity IndexCreationSeverity => Severity.Error;
     public virtual string? ConcurrentIndexSafeAlternative => null;
 
+    /// <summary>
+    /// Provider annotation that, when <c>true</c>, makes the provider build the index without blocking
+    /// writes (e.g. <c>Npgsql:CreatedConcurrently</c>), or null when the provider has none.
+    /// </summary>
+    public virtual string? NonBlockingIndexAnnotation => null;
+
     // MC0004 — ALTER COLUMN ... SET NOT NULL -------------------------------
     public virtual bool AnalyzesSetNotNull => false;
     public virtual Severity SetNotNullSeverity => Severity.Error;
@@ -60,6 +66,13 @@ public abstract class ProviderProfile
     /// <summary>Provider-specific sentence describing why dropping an index hurts.</summary>
     public virtual string? DropIndexRisk => null;
     public virtual string? ConcurrentDropIndexSafeAlternative => null;
+
+    /// <summary>
+    /// Lowest major version of the provider package that honors <see cref="NonBlockingIndexAnnotation"/>
+    /// when dropping an index, or null when no version does. Older versions ignore the annotation there
+    /// and generate a plain, blocking drop.
+    /// </summary>
+    public virtual int? NonBlockingDropIndexProviderMajorVersion => null;
 
     // MC0013 — ADD stored generated column ---------------------------------
     public virtual bool AddStoredGeneratedColumnRewrites => false;

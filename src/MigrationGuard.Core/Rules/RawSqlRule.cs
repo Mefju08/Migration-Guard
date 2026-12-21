@@ -16,7 +16,7 @@ internal sealed class RawSqlRule : IMigrationRule
     {
         SqlOperation[] unrecognized = migration.UpOperations
             .OfType<SqlOperation>()
-            .Where(sql => !Ops.IsOwnAdvice(sql))
+            .Where(Ops.IsUnanalyzedSql)
             .ToArray();
         if (unrecognized.Length == 0)
             yield break;

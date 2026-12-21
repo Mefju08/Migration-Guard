@@ -76,4 +76,78 @@ public class CreateIndexRuleTests
 
         Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
     }
+
+    [Fact]
+    public void Analyze_IndexCreatedConcurrentlyByNpgsql_OnPostgreSql_IsSilent()
+    {
+        // Npgsql generates CREATE INDEX CONCURRENTLY outside the transaction for this annotation, which is
+        // exactly what the rule asks for.
+        MigrationInfo migration = Build.Migration(
+            "008_Concurrent",
+            [Build.Annotated(Build.CreateIndex("t", "IX_a", "c"), "Npgsql:CreatedConcurrently", true)]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
+    }
+
+    [Fact]
+    public void Analyze_IndexCreatedOnline_OnSqlServer_IsSilent()
+    {
+        MigrationInfo migration = Build.Migration(
+            "009_Online",
+            [Build.Annotated(Build.CreateIndex("t", "IX_b", "c"), "SqlServer:Online", true)]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.SqlServer()));
+    }
+
+    [Theory]
+    [InlineData("Npgsql:CreatedConcurrently", false)]
+    [InlineData("Npgsql:CreatedConcurrently", null)]
+    [InlineData("SqlServer:Online", true)] // another provider's annotation: Npgsql ignores it
+    public void Analyze_AnnotationNpgsqlDoesNotActOn_StillReportsError(string annotation, object? value)
+    {
+        MigrationInfo migration = Build.Migration(
+            "010_Blocking",
+            [Build.Annotated(Build.CreateIndex("t", "IX_a", "c"), annotation, value)]);
+
+        Assert.Equal(Severity.Error, Assert.Single(_rule.Analyze(migration, Build.PostgreSql())).Severity);
+    }
+
+    [Theory]
+    [InlineData("SqlServer:Online", false)]
+    [InlineData("Npgsql:CreatedConcurrently", true)]
+    public void Analyze_AnnotationSqlServerDoesNotActOn_StillReportsWarning(string annotation, object? value)
+    {
+        MigrationInfo migration = Build.Migration(
+            "011_Offline",
+            [Build.Annotated(Build.CreateIndex("t", "IX_b", "c"), annotation, value)]);
+
+        Assert.Equal(Severity.Warning, Assert.Single(_rule.Analyze(migration, Build.SqlServer())).Severity);
+    }
+
+    [Fact]
+    public void Analyze_OnPostgreSql_AdviceNamesBothWaysAndTheIdempotentScriptLimit()
+    {
+        MigrationInfo migration = Build.Migration("012_Advice", [Build.CreateIndex("t", "IX_a", "c")]);
+
+        string? advice = Assert.Single(_rule.Analyze(migration, Build.PostgreSql())).SafeAlternative;
+
+        Assert.Contains("CREATE INDEX CONCURRENTLY", advice);
+        Assert.Contains("suppressTransaction: true", advice);
+        Assert.Contains("IsCreatedConcurrently()", advice);
+        Assert.Contains("--idempotent", advice);
+        Assert.Contains("dotnet ef database update", advice);
+        Assert.Contains("migration bundle", advice);
+    }
+
+    [Fact]
+    public void Analyze_OnSqlServer_AdviceNamesTheProviderWayAndTheEdition()
+    {
+        MigrationInfo migration = Build.Migration("013_Advice", [Build.CreateIndex("t", "IX_b", "c")]);
+
+        string? advice = Assert.Single(_rule.Analyze(migration, Build.SqlServer())).SafeAlternative;
+
+        Assert.Contains("ONLINE = ON", advice);
+        Assert.Contains("IsCreatedOnline()", advice);
+        Assert.Contains("edition", advice);
+    }
 }

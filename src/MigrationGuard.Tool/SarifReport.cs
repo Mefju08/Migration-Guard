@@ -7,9 +7,9 @@ namespace MigrationGuard.Tool;
 /// <summary>
 /// Renders an analysis result as SARIF 2.1.0 (drives GitHub PR annotations). Beyond the findings, it
 /// carries the same signals the text report shows so nothing goes silently missing in SARIF mode:
-/// per-migration read failures become an unsuccessful invocation with error notifications, notes (e.g.
-/// "provider not configured") become note notifications, and <c>[SafeToRun]</c> acknowledgements appear
-/// as SARIF-suppressed results. stdout stays pure JSON.
+/// per-migration read failures become an unsuccessful invocation with error notifications, the coverage
+/// line and notes (e.g. "provider not configured") become note notifications, and <c>[SafeToRun]</c>
+/// acknowledgements appear as SARIF-suppressed results. stdout stays pure JSON.
 /// </summary>
 internal static class SarifReport
 {
@@ -37,7 +37,7 @@ internal static class SarifReport
         var notifications = new JsonArray();
         foreach (string failure in failures)
             notifications.Add(Notification("error", $"could not analyze: {failure}"));
-        foreach (string note in result.Notes)
+        foreach (string note in Notes(result))
             notifications.Add(Notification("note", note));
 
         var invocation = new JsonObject { ["executionSuccessful"] = failures.Count == 0 };
@@ -74,9 +74,12 @@ internal static class SarifReport
     {
         foreach (string failure in failures)
             error.WriteLine($"could not analyze: {failure}");
-        foreach (string note in result.Notes)
+        foreach (string note in Notes(result))
             error.WriteLine($"note: {note}");
     }
+
+    private static IEnumerable<string> Notes(AnalysisResult result) =>
+        DiagnosticFormatter.FormatCoverage(result) is { } coverage ? [coverage, .. result.Notes] : result.Notes;
 
     private static JsonObject ResultObject(Diagnostic d, bool suppressed, string? reason)
     {

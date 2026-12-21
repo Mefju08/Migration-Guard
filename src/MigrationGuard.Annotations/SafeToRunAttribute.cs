@@ -2,7 +2,8 @@ namespace MigrationGuard.Annotations;
 
 /// <summary>
 /// Suppresses a specific MigrationGuard rule for the annotated migration. The reason is required
-/// so the escape hatch stays auditable (who decided this is safe, and why).
+/// so the escape hatch stays auditable (who decided this is safe, and why): with an empty or
+/// whitespace-only reason the attribute suppresses nothing, and the report says so.
 /// </summary>
 /// <example>
 /// <code>
@@ -22,6 +23,6 @@ public sealed class SafeToRunAttribute : Attribute
     /// <summary>The rule to suppress, e.g. <c>"MC0003"</c>.</summary>
     public string RuleId { get; }
 
-    /// <summary>Human-readable justification recorded next to the code.</summary>
+    /// <summary>Human-readable justification recorded next to the code. Must not be blank.</summary>
     public string Reason { get; }
 }

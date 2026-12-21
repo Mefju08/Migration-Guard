@@ -13,6 +13,12 @@ public sealed class PostgreSqlProfile : ProviderProfile
     /// <summary>PostgreSQL 18 added virtual generated columns and made them the default kind.</summary>
     private const int VirtualGeneratedColumnVersion = 18;
 
+    /// <summary>EF Core wraps every statement of an idempotent script in a <c>DO</c> block, where PostgreSQL
+    /// rejects CONCURRENTLY — whether it comes from raw SQL or from the provider.</summary>
+    private const string NoIdempotentScript =
+        "PostgreSQL also rejects it in a script generated with --idempotent: deploy with a plain script, " +
+        "'dotnet ef database update' or a migration bundle.";
+
     public PostgreSqlProfile(int version) => Version = version;
 
     public int Version { get; }
@@ -26,8 +32,12 @@ public sealed class PostgreSqlProfile : ProviderProfile
     public override bool IndexCreationBlocksWrites => true;
 
     public override string? ConcurrentIndexSafeAlternative =>
-        "Build the index without holding a write lock: migrationBuilder.Sql(\"CREATE INDEX CONCURRENTLY ...\", " +
-        "suppressTransaction: true). CONCURRENTLY cannot run inside a transaction.";
+        "Build the index without holding a write lock: configure it with IsCreatedConcurrently() in the model, " +
+        "or use migrationBuilder.Sql(\"CREATE INDEX CONCURRENTLY ...\", suppressTransaction: true). " +
+        "CONCURRENTLY cannot run inside a transaction. " + NoIdempotentScript;
+
+    // Npgsql's MigrationsSqlGenerator appends CONCURRENTLY and suppresses the transaction when this is true.
+    public override string? NonBlockingIndexAnnotation => "Npgsql:CreatedConcurrently";
 
     // MC0018 — "A normal DROP INDEX acquires an ACCESS EXCLUSIVE lock on the table, blocking other
     // accesses until the index drop can be completed." https://www.postgresql.org/docs/current/sql-dropindex.html
@@ -39,8 +49,14 @@ public sealed class PostgreSqlProfile : ProviderProfile
 
     public override string? ConcurrentDropIndexSafeAlternative =>
         "Drop the index without blocking: migrationBuilder.Sql(\"DROP INDEX CONCURRENTLY ...\", " +
-        "suppressTransaction: true). CONCURRENTLY cannot run inside a transaction, cannot drop indexes " +
-        "backing UNIQUE/PRIMARY KEY constraints, and does not work on partitioned tables.";
+        "suppressTransaction: true). With Npgsql EF 11 or newer, removing an index configured with " +
+        "IsCreatedConcurrently() generates it for you; older versions block. CONCURRENTLY cannot run inside " +
+        "a transaction, cannot drop indexes backing UNIQUE/PRIMARY KEY constraints, and does not work on " +
+        "partitioned tables. " + NoIdempotentScript;
+
+    // Checked: Npgsql EF 8.0.11, 10.0.3 and 10.0.4 ignore the annotation on DropIndexOperation and generate
+    // a plain DROP INDEX; 11.0.0 generates DROP INDEX CONCURRENTLY.
+    public override int? NonBlockingDropIndexProviderMajorVersion => 11;
 
     // MC0004 — SET NOT NULL scans the whole table (under ACCESS EXCLUSIVE) unless a valid CHECK
     // constraint already proves no NULL exists. https://www.postgresql.org/docs/current/sql-altertable.html

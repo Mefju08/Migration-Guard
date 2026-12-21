@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 
 namespace MigrationGuard.Core;
 
@@ -85,7 +86,32 @@ public static class MigrationLoader
         return new MigrationInfo(
             MigrationIdOf(migrationType),
             migration.UpOperations,
-            migration.DownOperations,
-            SafeToRunReader.Read(migrationType));
+            ReadDownOperations(migration),
+            SafeToRunReader.Read(migrationType),
+            ProviderPackageVersion(migrationType.Assembly, activeProvider));
     }
+
+    /// <summary>
+    /// The <c>Down</c> operations, or none when the migration declares itself irreversible: the base
+    /// <c>Migration.Down</c> throws <see cref="NotSupportedException"/> when it is not overridden, and
+    /// throwing that or <see cref="NotImplementedException"/> by hand says the same. Any other exception
+    /// means the migration could not be read and must surface (ADR-002).
+    /// </summary>
+    private static IReadOnlyList<MigrationOperation> ReadDownOperations(Migration migration)
+    {
+        try
+        {
+            return migration.DownOperations;
+        }
+        catch (Exception ex) when (ex is NotSupportedException or NotImplementedException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>A provider package's assembly is named after its <c>ActiveProvider</c> string.</summary>
+    private static Version? ProviderPackageVersion(Assembly migrationsAssembly, string activeProvider) =>
+        migrationsAssembly.GetReferencedAssemblies()
+            .FirstOrDefault(reference => string.Equals(reference.Name, activeProvider, StringComparison.OrdinalIgnoreCase))
+            ?.Version;
 }

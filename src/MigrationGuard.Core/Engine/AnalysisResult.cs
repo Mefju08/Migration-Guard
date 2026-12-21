@@ -13,13 +13,17 @@ public sealed class AnalysisResult
         IReadOnlyList<SuppressedDiagnostic> suppressed,
         int analyzedMigrationCount,
         int baselinedMigrationCount,
-        IReadOnlyList<string> notes)
+        IReadOnlyList<string> notes,
+        int operationCount = 0,
+        int unanalyzedSqlCount = 0)
     {
         Diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
         Suppressed = suppressed ?? throw new ArgumentNullException(nameof(suppressed));
         AnalyzedMigrationCount = analyzedMigrationCount;
         BaselinedMigrationCount = baselinedMigrationCount;
         Notes = notes ?? throw new ArgumentNullException(nameof(notes));
+        OperationCount = operationCount;
+        UnanalyzedSqlCount = unanalyzedSqlCount;
     }
 
     public IReadOnlyList<Diagnostic> Diagnostics { get; }
@@ -35,6 +39,18 @@ public sealed class AnalysisResult
 
     /// <summary>Number of migrations skipped entirely because they are listed in the baseline.</summary>
     public int BaselinedMigrationCount { get; }
+
+    /// <summary>
+    /// Number of <c>Up</c> operations in the analyzed migrations (baselined ones excluded). 0 when unknown
+    /// (hand-built results).
+    /// </summary>
+    public int OperationCount { get; }
+
+    /// <summary>
+    /// How many of <see cref="OperationCount"/> are raw SQL the rules cannot analyze. Counted by the engine
+    /// with the definition MC0010 uses, but regardless of whether that rule is disabled or acknowledged.
+    /// </summary>
+    public int UnanalyzedSqlCount { get; }
 
     /// <summary>Configuration-level remarks (e.g. "provider not configured") rendered by the reports.</summary>
     public IReadOnlyList<string> Notes { get; }

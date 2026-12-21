@@ -34,6 +34,7 @@ public class SqlServerEndToEndTests
     [InlineData("SqlAddProductCategory", RuleIds.MC0003, RuleIds.MC0006)]     // FK validated WITH CHECK under Sch-M
     [InlineData("SqlDropProductLegacy", RuleIds.MC0001)]                      // provider-agnostic rule still fires
     [InlineData("SqlAddProductVersion")]                                      // MC0011 only when the table is declared large
+    [InlineData("SqlCreateProductCodeIndexOnline")]                           // the provider builds it WITH (ONLINE = ON)
     public void SqlServerMigration_ProducesExactlyTheExpectedRules(string migrationSuffix, params string[] expectedRules)
     {
         AnalysisResult result = AnalyzeSqlServer();

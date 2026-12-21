@@ -40,6 +40,9 @@ public class SqlServerFixturesContext : DbContext
         modelBuilder.Entity<Product>().Property(p => p.Code).HasMaxLength(50);
         modelBuilder.Entity<Product>().HasIndex(p => p.Name);
 
+        // Built WITH (ONLINE = ON) by the provider, so MC0003 stays silent.
+        modelBuilder.Entity<Product>().HasIndex(p => p.Code).IsCreatedOnline();
+
         // A constant (non-volatile) default: metadata-only on PostgreSQL 11+, but SQL Server's
         // behavior is edition-dependent and unverified, so MC0011 stays conservative here (MC0011 doc).
         modelBuilder.Entity<Product>().Property(p => p.Version).HasDefaultValue(1);

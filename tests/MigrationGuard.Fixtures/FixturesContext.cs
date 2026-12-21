@@ -21,11 +21,9 @@ public class Order
     public string Remarks { get; set; } = "";
     public long Quantity { get; set; }
     public DateTime CreatedAt { get; set; }
-    public string? Summary { get; set; }
     public decimal TotalWithTax { get; set; }
     public int Sequence { get; set; }
     public string Code { get; set; } = "";
-    public string? Payload { get; set; }
     public int CustomerId { get; set; }
     public Customer Customer { get; set; } = null!;
 }
@@ -46,6 +44,9 @@ public class FixturesContext : DbContext
     {
         modelBuilder.Entity<Customer>().HasIndex(c => c.Email);
         modelBuilder.Entity<Order>().HasIndex(o => o.Total);
+
+        // Built with CREATE INDEX CONCURRENTLY by Npgsql, so MC0003 stays silent.
+        modelBuilder.Entity<Customer>().HasIndex(c => c.Name).IsCreatedConcurrently();
 
         modelBuilder.Entity<Customer>()
             .HasOne(c => c.ReferredBy)
@@ -69,9 +70,7 @@ public class FixturesContext : DbContext
         modelBuilder.Entity<Order>().Property(o => o.Code).HasDefaultValue("");
         modelBuilder.Entity<Order>().HasAlternateKey(o => o.Code);
 
-        // json (not jsonb): the PostgreSQL docs recommend jsonb for most applications (MC0016).
-        modelBuilder.Entity<Order>().Property(o => o.Payload).HasColumnType("json");
-
+        // The json column from AddOrderPayloadJson (MC0016) was later dropped by DropOrderPayloadBlankReason.
         // The four-column index from CreateWideOrderIndex (MC0017) was later removed from the model:
         // the DropWideOrderIndex migration exercises MC0018 (DROP INDEX under ACCESS EXCLUSIVE).
     }

@@ -14,7 +14,7 @@ public sealed class BaselineRefProcessTests : BaselineRefTestBase
         (int exit, string output, string error) = await RunProcess("--baseline-ref", "HEAD");
 
         Assert.True(exit == 0, $"exit {exit}\nstdout:\n{output}\nstderr:\n{error}");
-        Assert.Contains("19 migration(s) present on HEAD", output);
+        Assert.Contains($"{FixtureMigrationCount} migration(s) present on HEAD", output);
     }
 
     [Theory]

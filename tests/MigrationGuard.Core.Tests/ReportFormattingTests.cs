@@ -102,4 +102,39 @@ public class ReportFormattingTests
         Assert.Contains("MigrationGuard found 1 issue:", report);
         Assert.DoesNotContain(" of ", report.Split('\n')[0]);
     }
+
+    private static AnalysisResult Covered(int operations, int rawSql, params Diagnostic[] diagnostics) =>
+        new(
+            diagnostics,
+            Array.Empty<SuppressedDiagnostic>(),
+            analyzedMigrationCount: 1,
+            baselinedMigrationCount: 0,
+            Array.Empty<string>(),
+            operations,
+            rawSql);
+
+    [Fact]
+    public void FormatReport_WithRawSql_SaysHowManyOperationsTheRulesDidNotSee()
+    {
+        string report = DiagnosticFormatter.FormatReport(Covered(43, 2, Error("001_First")));
+
+        Assert.Single(
+            report.Split('\n'),
+            "Coverage: rules ran on 41 of 43 operations; 2 raw SQL operation(s) were not analyzed.");
+    }
+
+    [Fact]
+    public void FormatReport_CleanRun_StillShowsCoverage()
+    {
+        string report = DiagnosticFormatter.FormatReport(Covered(5, 0));
+
+        Assert.Equal("MigrationGuard: no issues found.\nCoverage: rules ran on 5 of 5 operations.", report);
+    }
+
+    [Fact]
+    public void FormatReport_NoOperationsOrHandBuiltResult_HasNoCoverageLine()
+    {
+        Assert.DoesNotContain("Coverage:", DiagnosticFormatter.FormatReport(Covered(0, 0)));
+        Assert.DoesNotContain("Coverage:", DiagnosticFormatter.FormatReport([Error("001_First")]));
+    }
 }

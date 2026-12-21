@@ -14,8 +14,8 @@ public sealed class BaselineRefTests : BaselineRefTestBase
         (int exit, string output, string error) = Run("main");
 
         Assert.Equal((0, ""), (exit, error));
-        Assert.Contains("0 analyzed, 19 baselined", output);
-        Assert.Contains($"note: 19 migration(s) present on main ({Repository.HeadSha()[..7]}) were skipped (--baseline-ref).", output);
+        Assert.Contains($"0 analyzed, {FixtureMigrationCount} baselined", output);
+        Assert.Contains($"note: {FixtureMigrationCount} migration(s) present on main ({Repository.HeadSha()[..7]}) were skipped (--baseline-ref).", output);
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public sealed class BaselineRefTests : BaselineRefTestBase
         Assert.Contains("found 1 issue in 1 of 1 migration:", output);
         Assert.Contains(DropCustomerBio, output);
         Assert.Contains("MC0001 error:", output);
-        Assert.Contains("18 migration(s) present on HEAD~1", output);
+        Assert.Contains($"{FixtureMigrationCount - 1} migration(s) present on HEAD~1", output);
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class BaselineRefTests : BaselineRefTestBase
         (int exit, string output, _) = Run("HEAD~1");
 
         Assert.Equal(1, exit);
-        Assert.Contains("of 19 migrations:", output);
+        Assert.Contains($"of {FixtureMigrationCount} migrations:", output);
         Assert.Contains("note: 0 migration(s) present on HEAD~1 (", output);
     }
 
@@ -72,7 +72,7 @@ public sealed class BaselineRefTests : BaselineRefTestBase
         (int exit, string output, _) = Run("HEAD", workingDirectory: subdirectory);
 
         Assert.Equal(0, exit);
-        Assert.Contains("19 migration(s) present on HEAD", output);
+        Assert.Contains($"{FixtureMigrationCount} migration(s) present on HEAD", output);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class BaselineRefTests : BaselineRefTestBase
         (int exit, string output, _) = Run("HEAD");
 
         Assert.Equal(1, exit);
-        Assert.Contains("of 17 migrations:", output);
+        Assert.Contains($"of {FixtureMigrationCount - 2} migrations:", output);
         Assert.Contains("2 baselined.", output);
         Assert.Contains("1 migration(s) present on HEAD", output);
         Assert.DoesNotContain(DropCustomerBio, output);
@@ -107,6 +107,6 @@ public sealed class BaselineRefTests : BaselineRefTestBase
             .GetProperty("toolExecutionNotifications").EnumerateArray());
         Assert.Equal("note", notification.GetProperty("level").GetString());
         Assert.StartsWith(
-            "19 migration(s) present on HEAD (", notification.GetProperty("message").GetProperty("text").GetString());
+            $"{FixtureMigrationCount} migration(s) present on HEAD (", notification.GetProperty("message").GetProperty("text").GetString());
     }
 }

@@ -31,8 +31,11 @@ public sealed class SqlServerProfile : ProviderProfile
     public override Severity IndexCreationSeverity => Severity.Warning;
 
     public override string? ConcurrentIndexSafeAlternative =>
-        "Create the index WITH (ONLINE = ON) to avoid long-term table locks. Online index operations are " +
-        "not available in every SQL Server edition (typically Enterprise) — confirm for your edition.";
+        "Create the index WITH (ONLINE = ON) to avoid long-term table locks: configure it with " +
+        "IsCreatedOnline() in the model, or use raw SQL. Online index operations are not available in every " +
+        "SQL Server edition (typically Enterprise) — confirm for your edition.";
+
+    public override string? NonBlockingIndexAnnotation => "SqlServer:Online";
 
     // MC0004 — ALTER TABLE holds a schema modification (Sch-M) lock for the duration; tightening
     // nullability must validate the data. Warning (not Error): the scan itself is not spelled out in the
