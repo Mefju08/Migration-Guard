@@ -4,6 +4,8 @@ name: Release
 # never whatever happened to be in Directory.Build.props:
 #   git tag v0.1.0 && git push origin v0.1.0
 #
+# The tag needs its release notes in docs/releases/<tag>.md.
+#
 # Packages are published with nuget.org Trusted Publishing (OIDC): no long-lived API key is
 # stored anywhere. GitHub issues a short-lived OIDC token, nuget.org verifies it against the
 # trusted-publishing policy and hands back a temporary API key.
@@ -14,16 +16,22 @@ name: Release
 #   Repository:       Migration-Guard
 #   Workflow file:    release.yml      ← filename only, no .github/workflows/ prefix
 #   Environment:      (leave empty — this workflow uses none)
+#
+# When a job fails, use "Re-run failed jobs", not "Re-run all jobs": publishing and the draft release then use
+# the packages that were already built and attested. A new build can differ from what nuget.org already has.
 on:
   push:
     tags: [ 'v*' ]
 
+permissions: {}
+
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write   # required: lets GitHub issue the OIDC token nuget.org exchanges for a key
+    outputs:
+      version: ${{ steps.version.outputs.version }}
 
     steps:
       - uses: actions/checkout@v4
@@ -39,23 +47,113 @@ jobs:
 
       - name: Derive version from tag
         id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::the tag '$GITHUB_REF_NAME' is not v<major>.<minor>.<patch>"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
 
+      - name: Collect the release notes
+        run: |
+          notes="docs/releases/$GITHUB_REF_NAME.md"
+          if [ ! -s "$notes" ]; then
+            echo "::error::$notes is missing or empty"
+            exit 1
+          fi
+          mkdir -p artifacts
+          cp "$notes" artifacts/release-notes.md
+
+      # The version matters here too: see create-sboms.sh.
       - name: Restore
-        run: dotnet restore MigrationGuard.sln
+        run: dotnet restore MigrationGuard.sln -p:Version="$RELEASE_VERSION"
 
       - name: Build
-        run: dotnet build MigrationGuard.sln -c Release --no-restore -p:Version=${{ steps.version.outputs.version }}
+        run: dotnet build MigrationGuard.sln -c Release --no-restore -p:Version="$RELEASE_VERSION"
 
       # Never publish something that is not green.
       - name: Test
         run: dotnet test MigrationGuard.sln -c Release --no-build
 
       - name: Pack
-        run: dotnet pack MigrationGuard.sln -c Release --no-build -o artifacts -p:Version=${{ steps.version.outputs.version }}
+        run: dotnet pack MigrationGuard.sln -c Release --no-build -o artifacts -p:Version="$RELEASE_VERSION"
+
+      - name: Create the SBOMs
+        run: bash .github/scripts/create-sboms.sh "$RELEASE_VERSION" artifacts
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-packages
+          path: artifacts/*
+
+  # Separate from the build, so that nothing the build runs (packages, tests, tools) can get an OIDC token: the
+  # policy on nuget.org trusts every job of this workflow.
+  attest:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write       # signs the attestations
+      attestations: write   # stores them
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nuget-packages
+          path: artifacts
+
+      - name: Attest the origin of the packages
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            artifacts/*.nupkg
+            artifacts/*.snupkg
+
+      - name: Attest the SBOM of MigrationGuard.Annotations
+        uses: actions/attest@v4
+        with:
+          subject-path: artifacts/MigrationGuard.Annotations.${{ needs.build.outputs.version }}.nupkg
+          sbom-path: artifacts/MigrationGuard.Annotations.${{ needs.build.outputs.version }}.cdx.json
+
+      - name: Attest the SBOM of MigrationGuard.Core
+        uses: actions/attest@v4
+        with:
+          subject-path: artifacts/MigrationGuard.Core.${{ needs.build.outputs.version }}.nupkg
+          sbom-path: artifacts/MigrationGuard.Core.${{ needs.build.outputs.version }}.cdx.json
+
+      - name: Attest the SBOM of MigrationGuard.Testing
+        uses: actions/attest@v4
+        with:
+          subject-path: artifacts/MigrationGuard.Testing.${{ needs.build.outputs.version }}.nupkg
+          sbom-path: artifacts/MigrationGuard.Testing.${{ needs.build.outputs.version }}.cdx.json
+
+      - name: Attest the SBOM of MigrationGuard.Tool
+        uses: actions/attest@v4
+        with:
+          subject-path: artifacts/MigrationGuard.Tool.${{ needs.build.outputs.version }}.nupkg
+          sbom-path: artifacts/MigrationGuard.Tool.${{ needs.build.outputs.version }}.cdx.json
+
+  publish:
+    needs: attest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # required: lets GitHub issue the OIDC token nuget.org exchanges for a key
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nuget-packages
+          path: artifacts
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
 
       # Deliberately the last step before the push: the temporary key is valid for one hour and can
-      # only be issued once per token, so it is requested only after the slow work has succeeded.
+      # only be issued once per token.
       - name: NuGet login (OIDC → short-lived key)
         id: login
         uses: NuGet/login@v1
@@ -67,15 +165,40 @@ jobs:
           user: ${{ vars.NUGET_USER }}
 
       - name: Publish to NuGet
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
           # Matching .snupkg symbol packages next to each .nupkg are pushed automatically.
           dotnet nuget push "artifacts/*.nupkg" \
-            --api-key ${{ steps.login.outputs.NUGET_API_KEY }} \
+            --api-key "$NUGET_API_KEY" \
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate
 
-      - name: Upload packages
-        uses: actions/upload-artifact@v4
+  # nuget.org adds its own signature to a package, so only the files attached here match the attestations.
+  # The job runs no code from the repository, because it is the only one that can write to it.
+  draft-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v4
         with:
-          name: nuget-packages-${{ steps.version.outputs.version }}
-          path: artifacts/*
+          name: nuget-packages
+          path: artifacts
+
+      - name: Create a draft release for the owner to check and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          releases=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')   # drafts included
+          if grep --quiet --line-regexp --fixed-strings -- "$GITHUB_REF_NAME" <<< "$releases"; then
+            echo "::error::a release or a draft for $GITHUB_REF_NAME already exists. If it is an incomplete draft, delete it and re-run this job."
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "MigrationGuard ${GITHUB_REF_NAME#v}" \
+            --notes-file artifacts/release-notes.md \
+            artifacts/*.nupkg artifacts/*.snupkg artifacts/*.cdx.json

@@ -39,8 +39,14 @@ jobs:
       - name: Pack
         run: dotnet pack MigrationGuard.sln --configuration Release --no-build --output ./artifacts
 
+      # The release attests these files; running the same script here keeps a release from being its first try.
+      - name: Create the SBOMs
+        run: bash .github/scripts/create-sboms.sh "$(dotnet msbuild src/MigrationGuard.Core -getProperty:Version)" artifacts
+
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
           name: nuget-packages
-          path: ./artifacts/*.nupkg
+          path: |
+            ./artifacts/*.nupkg
+            ./artifacts/*.cdx.json
