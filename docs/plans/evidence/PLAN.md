@@ -2,7 +2,7 @@
 
 Zadanie: etap „Dowód” rozwoju MigrationGuard, w pięciu punktach: (1) laboratorium blokad w CI, które dla każdej reguły, silnika i wspieranej wersji wykonuje operację na jednorazowej bazie, odczytuje blokady i przepisanie tabeli i publikuje macierz wyników; (2) korpus co najmniej 10 publicznych projektów EF Core z powtarzalnym raportem fałszywych alarmów i odsetkiem migracji z surowym SQL; (3) zasada, kiedy reguła może mieć `Error` i `Warning`, oparta na korpusie; (4) edycja SQL Server i lista obsługiwanych providerów MySQL z testami; (5) zakres transakcji zależny od wersji EF Core. Jeżeli pomiar podważy regułę, plan mówi, jak ją poprawić · Zadanie finansowe: nie
 
-Skrót źródła „pełnomocnictwo” znaczy: pełnomocnictwo właściciela z 2026-12-21 do samodzielnego rozstrzygania decyzji na korzyść jakości; przed 1.0 zgodność wstecz nie jest ograniczeniem. Pełnomocnictwo nie obejmuje akceptacji licencji Microsoftu ani zgody na uruchamianie obcego kodu. Licencje SQL Server zaakceptowano osobno 2026-12-22; zgoda na obcy kod jest niżej na liście właściciela.
+Skrót źródła „pełnomocnictwo” znaczy: pełnomocnictwo właściciela z 2026-12-21 do samodzielnego rozstrzygania decyzji na korzyść jakości; przed 1.0 zgodność wstecz nie jest ograniczeniem. Pełnomocnictwo nie obejmuje akceptacji licencji Microsoftu ani zgody na uruchamianie obcego kodu. Obie zgody udzielono osobno 2026-12-22; ich zakres jest niżej na liście właściciela.
 
 Plan obejmuje dwa wydania: 0.7.0 „pomiar silników” (etapy e1–e7) i 0.8.0 „korpus” (etapy c1–c5). Produkt nadal nie łączy się z bazą, nie wykonuje migracji i nie parsuje SQL. Bazy i obce projekty uruchamia tylko CI tego repozytorium.
 
@@ -182,7 +182,7 @@ Kod: `master` `f60cd53`, 2026-12-21. „Zmierzone” znaczy: wykonane 2026-12-21
   4. Z kontenera wychodzi jeden plik JSON. Zadanie, które go czyta, traktuje go jako dane niezaufane: sprawdza rozmiar i schemat, a tekst koduje przed wstawieniem do Markdown.
   5. Workflow z obcymi projektami ma tylko `contents: read`, checkout bez zapisanych poświadczeń, nie używa sekretów ani pamięci podręcznej i uruchamia się wyłącznie ręcznie, z dowolnej gałęzi tego repozytorium, nigdy z PR. Raport powstaje w osobnym zadaniu, które nie uruchamia obcego kodu.
   6. Izolację sprawdza przy każdym PR, który ją zmienia, nasz własny projekt testowy udający wrogi. To nie jest obcy kod, więc może działać na `pull_request`.
-  7. Bezpośrednio na maszynie programisty obcych projektów się nie buduje.
+  7. Na maszynie programisty obcych projektów się nie buduje, także w lokalnym Dockerze — źródło: decyzja właściciela 2026-12-22.
 
   Źródło: zadanie („kontener bez sekretów, przypięte commity, licencje”); pełnomocnictwo.
 - **Licencje.** W repo są tylko: adres, SHA, licencja, ścieżka projektu, nazwa kontekstu, identyfikator migracji, numer operacji, kształt operacji i nasz werdykt. Cudzego kodu, treści surowego SQL, zbudowanych plików ani nazw tabel i kolumn nie zapisujemy ani nie publikujemy jako artefaktu; raport prowadzi do pliku w oryginalnym repozytorium — źródło: zadanie; pełnomocnictwo.
@@ -335,7 +335,7 @@ Każdy etap to osobny PR. „0.6.0-e1” i „0.6.0-e2” to etapy planu `releas
 
 **Wydanie 0.8.0**
 - c1: izolacja i wrogi projekt testowy, bez obcego kodu — pliki: `corpus/run/`, `corpus/hostile/`, `.github/workflows/corpus.yml` — zależy od: brak. Weryfikuje się na własnym PR
-- c2: manifest, runner i pierwsze przebiegi na prawdziwych projektach — pliki: `corpus/manifest.json`, `corpus/README.md`, `corpus/run/`, `tools/MigrationGuard.Corpus/`, `.github/workflows/corpus.yml` — zależy od: c1 na `master` (GitHub uruchamia ręcznie tylko workflow znany gałęzi domyślnej), e1, 0.6.0-e2 i zgody właściciela na uruchamianie obcego kodu
+- c2: manifest, runner i pierwsze przebiegi na prawdziwych projektach — pliki: `corpus/manifest.json`, `corpus/README.md`, `corpus/run/`, `tools/MigrationGuard.Corpus/`, `.github/workflows/corpus.yml` — zależy od: c1 na `master` (GitHub uruchamia ręcznie tylko workflow znany gałęzi domyślnej), e1, 0.6.0-e2. Zgoda właściciela na uruchamianie obcego kodu jest udzielona, tylko dla GitHub Actions
 - c3: werdykty i raport — pliki: `corpus/verdicts/`, `docs/evidence/`, `MigrationGuard.sln` — zależy od: c2, e7
 - c4: test poziomów, korekty reguł i poziomów — pliki: `src/MigrationGuard.Core/`, `docs/rules/`, `docs/adr/`, `docs/evidence/`, `corpus/verdicts/`, `tests/` — zależy od: c3
 - c5: README i wydanie 0.8.0 — pliki: `README.md`, `docs/NOTES.md`, `docs/releases/v0.8.0.md`, `Directory.Build.props` — zależy od: c4
@@ -355,7 +355,7 @@ Etapy e1–e7 idą po kolei, bo zmieniają te same profile i reguły. c1 może r
 Kroki właściciela:
 1. Plan na `master` przed startem etapów.
 2. Zrobione 2026-12-22: akceptacja licencji SQL Server dla laboratorium, także w GitHub Actions (Developer 2017–2025, Express 2017–2022). Przeczytano tylko warunki dla 2025. Zgodność użycia w CI z licencją to nasz wniosek z jej tekstu, nie porada prawna.
-3. Przed c2: zgoda na budowanie i uruchamianie projektów z listy w opisanej izolacji, z podaniem miejsca (GitHub Actions albo także lokalny Docker). Próba lokalna 2026-12-21 została zablokowana przez kontrolę uprawnień sesji i nie była ponawiana.
+3. Zrobione 2026-12-22: zgoda na budowanie i uruchamianie projektów z listy w opisanej izolacji, tylko w GitHub Actions. Lokalny Docker nie jest nią objęty. Próba lokalna 2026-12-21 została zablokowana przez kontrolę uprawnień sesji i nie była ponawiana.
 4. Przejrzenie próbki werdyktów przed c5: 30 losowych kształtów. Bez tego raport zostaje z dopiskiem, że oceniał je tylko model.
 5. Merge PR, tagi `v0.7.0` i `v0.8.0`, publikacja szkiców Release.
 
@@ -476,7 +476,7 @@ ADR-006 zapisuje zasadę poziomów i oba wybory. Koszt odwrócenia jest mały: l
 ## Ryzyka
 
 - Większość projektów może się nie zbudować w izolacji → 4 projekty rezerwowe. Jeżeli mimo to zostanie mniej niż 10, c2 kończy się zapisem przyczyn i zgłoszeniem do właściciela; wydanie 0.8.0 czeka.
-- Restore wykonuje obcy kod z dostępem do sieci → w kontenerze nie ma nic do wykradzenia; maszyna GitHuba jest jednorazowa. Kontener nie jest pełną granicą bezpieczeństwa, więc zalecane miejsce to GitHub Actions, nie laptop.
+- Restore wykonuje obcy kod z dostępem do sieci → w kontenerze nie ma nic do wykradzenia; maszyna GitHuba jest jednorazowa. Kontener nie jest pełną granicą bezpieczeństwa, więc jedyne dozwolone miejsce to GitHub Actions, nie laptop.
 - Werdykty modelu mogą być błędne w ten sam sposób → prawda o blokadach z laboratorium, niepewne liczone jak fałszywe, próbka dla właściciela.
 - Korpus ma głównie EF Core 10 i niewiele małych aplikacji → raport podaje rozkład wersji i nie uogólnia.
 - Wyniki są z małych tabel bez obciążenia → macierz mówi o rodzaju blokady i o tym, czy praca rośnie z tabelą, a nie o czasie w produkcji.
@@ -500,3 +500,4 @@ ADR-006 zapisuje zasadę poziomów i oba wybory. Koszt odwrócenia jest mały: l
 - 2026-12-22: przepływ jest w tym pliku jako Mermaid zamiast osobnej strony; składni diagramu nie sprawdzono narzędziem. Właściciel nie oglądał planu: sesja `/spec` uznała go za gotowy na podstawie ogólnego pełnomocnictwa.
 - 2026-12-22: licencje SQL Server zaakceptowane przez użytkownika w sesji `/spec`. Zmierzone 2017, 2019, 2022 i 2025 w dwóch edycjach każda. Skutek: cztery reguły, które na SQL Server milczą, dostają poziom Error w e5, lista stałych T-SQL jest potwierdzona, a rady MC0003, MC0006 i MC0012 dla SQL Server są poprawione. Te zmiany powstały po recenzji `plan-reviewer`.
 - 2026-12-22: `claims-checker` sprawdził 17 twierdzeń o SQL Server względem surowych wyników: 15 potwierdzonych. Poprawione dwa zbyt szerokie: o zapisie w trakcie operacji online i o identycznych wynikach wszystkich wersji.
+- 2026-12-22: właściciel zgodził się na budowanie obcych projektów w izolacji, tylko w GitHub Actions. Etap c2 nie czeka już na zgodę, a jedynie na c1 na `master`, e1 i 0.6.0-e2.
