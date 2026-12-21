@@ -510,3 +510,31 @@ NETSDK1138.
 i SARIF), README, komentarz polityki Trusted Publishing w `release.yml`. Pakiety 0.1.0–0.3.0 mają stary
 adres i działają dzięki przekierowaniu 301 — pod kontem `Mefju08` nie zakładać repo `Migration-Analyzer`.
 Przed tagiem `v0.4.0` polityka Trusted Publishing na nuget.org musi wskazywać nową nazwę.
+
+## Wydanie 0.5.0: baseline względem gita, własne reguły, cichsze MC0010 (2026-12-21)
+
+**`--baseline-ref <ref>` w CLI** (ADR-004). Nowa migracja to taka, której identyfikatora nie ma w żadnym
+atrybucie `[Migration("…")]` w plikach `.cs` drzewa refu. Zachowanie gita sprawdzone na prawdziwym
+repozytorium (git 2.56.1), zanim powstał kod. Trzy rzeczy wyszły inaczej, niż zakładał plan:
+- `git grep -I` pomija pliki oznaczone w `.gitattributes` jako `-diff`, co jest częste dla
+  `*.Designer.cs`, więc narzędzie używa `-a`.
+- `git rev-parse --verify --quiet '^HEAD^{commit}'` kończy się kodem 0 i wypisuje `^<sha>`, więc wynik
+  musi być dokładnie jednym identyfikatorem obiektu.
+- `Process.Start("git")` na Windows uruchamia `git.exe` leżący w bieżącym katalogu, czyli w analizowanym
+  checkoucie. Narzędzie szuka gita tylko w bezwzględnych wpisach `PATH`.
+
+Klon częściowy: `git grep` sam dociągałby pliki z serwera; decyzja usera: zablokować
+(`GIT_NO_LAZY_FETCH=1`), kod 2.
+
+**`o.AddRule(...)`** dokłada reguły projektu do zestawu wbudowanego w `MigrationCheck`. Prostuje to zdanie
+z wpisu o README („`MigrationCheck.Assert` always uses the built-in set, so custom rules mean composing
+`MigrationLoader` + `MigrationAnalyzer` yourself”): składanie silnika ręcznie jest już tylko wariantem.
+Identyfikatory `MC` + cztery cyfry są zarezerwowane, żeby nowa reguła wbudowana nie zderzyła się z regułą
+użytkownika. Reguły jadą przez publiczne `MigrationGuardConfiguration.Rules`, bo pakiet Testing nie widzi
+typów wewnętrznych Core. Do publicznego API doszły dwa człony i żaden nowy typ.
+
+**MC0010: jedno znalezisko na migrację**, z liczbą operacji, i bez operacji złożonych wyłącznie z
+instrukcji, które zaleca samo narzędzie (MC0003, MC0008, MC0018). Decyzja usera: `SET lock_timeout` jest
+pomijane tylko wtedy, gdy po wartości nic już nie ma, bo T-SQL nie wymaga średnika, a `SET` w MySQL
+przyjmuje listę — dopasowanie samego początku ukryłoby np. `UPDATE`. SPEC §8 poprawiony.
+**Uwaga do notatki wydania:** kto podniósł MC0010 do Error, przestaje dostawać błąd za te instrukcje.
