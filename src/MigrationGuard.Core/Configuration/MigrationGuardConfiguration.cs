@@ -17,6 +17,10 @@ public sealed class MigrationGuardConfiguration
     /// <summary>Path to the baseline JSON file, if configured. Loaded by consumers (Phase 2+).</summary>
     public string? BaselinePath { get; init; }
 
+    /// <summary>The project's own rules (<see cref="MigrationGuardOptions.AddRule"/>), run after the
+    /// built-in ones. Always empty for a configuration read from <c>migrationguard.json</c>.</summary>
+    public IReadOnlyList<IMigrationRule> Rules { get; internal init; } = Array.Empty<IMigrationRule>();
+
     public AnalysisContext CreateContext() => new(Provider, LargeTables);
 
     public AnalysisOptions CreateOptions(IReadOnlySet<string>? baseline = null, IReadOnlyList<string>? notes = null) => new()
@@ -34,5 +38,6 @@ public sealed class MigrationGuardConfiguration
         LargeTables = LargeTables,
         SeverityOverrides = SeverityOverrides,
         BaselinePath = BaselinePath,
+        Rules = Rules,
     };
 }

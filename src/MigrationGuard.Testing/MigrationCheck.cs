@@ -84,8 +84,7 @@ public static class MigrationCheck
             .OrderBy(m => m.Id, StringComparer.Ordinal)
             .ToArray();
 
-        return MigrationAnalyzer
-            .CreateDefault()
+        return new MigrationAnalyzer([.. MigrationAnalyzer.DefaultRules(), .. config.Rules])
             .Analyze(
                 migrations,
                 config.CreateContext(),
