@@ -4,9 +4,11 @@
 migrations and fails the build when one contains an operation that is risky on a live database.
 
 ```
-MC0001 error: 20260716160227_DropCustomerBio: Drops column "Bio" from "Customers". During a rolling deploy, old app instances still read/write this column.
-    safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
-    docs: https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0001.md
+20260716160227_DropCustomerBio
+  MC0001 error: Drops column "Bio" from "Customers". During a rolling deploy, old app instances still read/write this column.
+      at: tests/MigrationGuard.Fixtures/Migrations/20260716160227_DropCustomerBio.cs:13
+      safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
+      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.6.0/docs/rules/MC0001.md
 ```
 
 It catches four families of problem:
@@ -45,28 +47,33 @@ public class MigrationSafetyTests
 **3. Run it.** The test fails with the full report as its message:
 
 ```
-MigrationGuard found 5 issues in 4 of 19 migrations:
+MigrationGuard found 23 issues in 17 of 24 migrations:
 
 20260716160205_CreateCustomerEmailIndex
   MC0003 error: Creates index "IX_Customers_Email" on "Customers". On PostgreSQL a plain index build holds table locks for the duration of the build.
-      safe: Build the index without holding a write lock: migrationBuilder.Sql("CREATE INDEX CONCURRENTLY ...", suppressTransaction: true). CONCURRENTLY cannot run inside a transaction.
-      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.5.0/docs/rules/MC0003.md
+      at: /src/tests/MigrationGuard.Fixtures/Migrations/20260716160205_CreateCustomerEmailIndex.cs:13
+      safe: Build the index without holding a write lock: configure it with IsCreatedConcurrently() in the model, or use migrationBuilder.Sql("CREATE INDEX CONCURRENTLY ...", suppressTransaction: true). …
+      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.6.0/docs/rules/MC0003.md
 
 20260716160227_DropCustomerBio
   MC0001 error: Drops column "Bio" from "Customers". During a rolling deploy, old app instances still read/write this column.
+      at: /src/tests/MigrationGuard.Fixtures/Migrations/20260716160227_DropCustomerBio.cs:13
       safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
-      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.5.0/docs/rules/MC0001.md
+      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.6.0/docs/rules/MC0001.md
 
 …
 
-Summary: 5 error(s), 0 warning(s), 0 info.
+Summary: 17 error(s), 4 warning(s), 2 info, 2 acknowledged.
+Coverage: rules ran on 31 of 32 operations; 1 raw SQL operation(s) were not analyzed.
+…
 note: a reviewed-and-accepted operation can be acknowledged with [SafeToRun("MC0003", "why it is safe here")] on the migration class.
 ```
 
-*(abridged — that is real output from this repo's fixture migrations)*
+*(abridged — output from this repo's fixture migrations, with the checkout folder shortened to `/src`)*
 
 No database is involved. MigrationGuard reads EF Core's own operation model, so the test is as fast as
-any unit test and runs anywhere.
+any unit test and runs anywhere. What the `at:` and `Coverage:` lines say is explained in
+[Reading the report](#reading-the-report).
 
 > **Why `MigrationCheck` and not `MigrationGuard`?** A type named `MigrationGuard` cannot coexist with
 > the library's `MigrationGuard.*` namespaces — the compiler rejects it with `CS0434`. See
@@ -81,14 +88,27 @@ You have four options, roughly in order of preference.
 ### 1. Fix it — follow the `safe:` line
 
 Every diagnostic carries the safe alternative for that exact operation, and the `docs:` link explains
-what the database does and why. For MC0003 on PostgreSQL:
+what the database does and why. For MC0003 on PostgreSQL, let Npgsql build the index without blocking writes:
+
+```csharp
+// in OnModelCreating; the next migration then gets .Annotation("Npgsql:CreatedConcurrently", true)
+modelBuilder.Entity<Customer>().HasIndex(c => c.Email).IsCreatedConcurrently();
+```
+
+MC0003 recognizes that annotation and stays silent. On SQL Server the counterpart is `IsCreatedOnline()`, which
+needs an edition with online index operations. You can also write the statement yourself:
 
 ```csharp
 // instead of migrationBuilder.CreateIndex(...)
 migrationBuilder.Sql(
-    "CREATE INDEX CONCURRENTLY IX_Customers_Email ON \"Customers\" (\"Email\")",
+    "CREATE INDEX CONCURRENTLY \"IX_Customers_Email\" ON \"Customers\" (\"Email\")",
     suppressTransaction: true);
 ```
+
+> **Do you deploy with `dotnet ef migrations script --idempotent`?** PostgreSQL cannot run either form
+> of `CONCURRENTLY` inside such a script, and once the index is concurrent MigrationGuard does not warn about it. Use
+> a plain script, `dotnet ef database update` or a migration bundle; see
+> [MC0003](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0003.md#deploying-a-concurrent-index-with---idempotent).
 
 ### 2. Suppress one rule on one migration — `[SafeToRun]`
 
@@ -101,6 +121,8 @@ using MigrationGuard.Annotations;
 [SafeToRun("MC0003", "table has 200 rows, verified 2026-07-12")]
 public partial class AddUserIndex : Migration { }
 ```
+
+An empty or blank reason suppresses nothing: the finding stays, and a `note:` names the migration and the rule.
 
 > This attribute goes on the migration, so the project that **owns your migrations** needs
 > `dotnet add package MigrationGuard.Annotations`. It is netstandard2.0 with zero dependencies — that
@@ -193,6 +215,22 @@ It needs `git` on `PATH` and the ref's history in the checkout; see the
 
 ---
 
+## Reading the report
+
+**`at:` — where the operation is.** The file and line of the statement in `Up` that added the operation, or the first
+line of `Up` when the exact statement cannot be determined. Where they come from, and what to do when the line is
+missing: [Files and lines](#files-and-lines).
+
+**`Coverage:` — how much was checked.** It counts the `Up` operations of the analyzed migrations and says how many
+were raw SQL that MigrationGuard cannot read. "Rules ran on" does not mean "proved safe": only the kinds of operation
+in the [rule catalog](#rule-catalog) have a rule. The line stays when you disable or acknowledge MC0010.
+
+**A migration without `Down`** is analyzed like any other. When `Down` is missing, or throws
+`NotSupportedException` or `NotImplementedException`, only its `Up` is checked. Any other exception from `Down`, and
+every exception from `Up`, means that the migration could not be read, and the run fails.
+
+---
+
 ## Command-line tool
 
 For pipelines that analyze a **compiled** assembly rather than running your test suite:
@@ -215,25 +253,20 @@ dotnet migration-check \
 | `--write-baseline` | no | Write every discovered migration id to this file and exit — adoption in an existing project |
 | `--baseline-ref` | no | Skip migrations already present on this git ref, e.g. `origin/main`. Runs `git` in the current directory, so run the tool inside the repository, with the ref fetched (`fetch-depth: 0` in GitHub Actions). Cannot be combined with `--write-baseline` |
 
-Real output — findings grouped per migration, `[SafeToRun]` acknowledgements kept visible for audit:
+The report is the same as in the [quick start](#quick-start), with paths relative to the repository.
+`[SafeToRun]` acknowledgements stay visible for audit:
 
 ```
-MigrationGuard found 3 issues in 2 of 19 migrations:
+…
 
-20260716160227_DropCustomerBio
-  MC0001 error: Drops column "Bio" from "Customers". …
-      safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
-      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.5.0/docs/rules/MC0001.md
+acknowledged by [SafeToRun] (2):
+  MC0003 20260716160326_CreateOrderTotalIndexSafe — Orders is small in this fixture; a blocking index build is acceptable here.
+  …
 
-20260717063332_AddOrderSummaryWithBackfill
-  MC0007 warning: Mixes a data change (UPDATE/DELETE) with schema changes …
-  MC0010 info: Raw SQL that MigrationGuard cannot analyze (1 operation(s)) — review it manually …
-
-acknowledged by [SafeToRun] (1):
-  MC0003 20260716160326_CreateOrderTotalIndexSafe — Orders is small here; a blocking index build is acceptable.
-
-Summary: 1 error(s), 1 warning(s), 1 info, 0 not analyzed, 1 acknowledged.
-note: a reviewed-and-accepted operation can be acknowledged with [SafeToRun("MC0001", "why it is safe here")] on the migration class.
+Summary: 17 error(s), 4 warning(s), 2 info, 0 not analyzed, 2 acknowledged.
+Coverage: rules ran on 31 of 32 operations; 1 raw SQL operation(s) were not analyzed.
+note: [SafeToRun] for MC0001 on 20261221224140_DropOrderPayloadBlankReason has no reason, so it suppresses nothing — say why the operation is safe, or remove the attribute.
+…
 ```
 
 Docs links point at this build's own version tag, so they stay valid even after files move on `master`.
@@ -246,6 +279,10 @@ clean bill of health.
 assembly or context could not be loaded, the `--baseline-ref` could not be read, or a migration could not
 be analyzed. Exit 2 is deliberate:
 an unanalyzable migration must never be reported as clean ([ADR-002](https://github.com/Mefju08/Migration-Guard/blob/master/docs/adr/ADR-002-assembly-loading.md)).
+
+**The tool runs the code of your migrations.** Do not point it at an assembly you do not trust, such as one built from
+a stranger's pull request in a job that has secrets
+([security policy](https://github.com/Mefju08/Migration-Guard/blob/master/SECURITY.md)).
 
 **Point `--assembly` at the application's build output** (the startup project's `bin/`, or `dotnet
 publish` output) — the tool resolves your EF provider and other dependencies from that directory.
@@ -270,7 +307,7 @@ and a `hint:` to install it — never as clean.
 - run: dotnet test              # if you use the Testing package, you are already done
 ```
 
-**Or run the CLI and get inline PR annotations via SARIF:**
+**Or run the CLI and get PR annotations on the migration's own line via SARIF:**
 
 ```yaml
 jobs:
@@ -298,7 +335,7 @@ jobs:
             --config migrationguard.json \
             --format sarif > migrationguard.sarif
 
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: migrationguard.sarif
 
@@ -328,9 +365,36 @@ jobs:
             --baseline-ref "origin/$BASE_REF"
 ```
 
-SARIF maps `Error → error`, `Warning → warning`, `Info → note`, and each result links back to that
-rule's documentation page. Note that a **tool failure** (exit 2) writes the reason to stderr and
-produces no SARIF, so check the step log when the upload has nothing to read.
+SARIF maps `Error → error`, `Warning → warning`, `Info → note`. Each result points at the file and line of the
+operation and links back to that rule's documentation page. `[SafeToRun]` acknowledgements, the coverage line and
+notes are in the file as notifications, so they open no alerts.
+
+GitHub shows a finding in the pull request when its line is part of the diff, and rejects the whole file if a
+result has no source file. The tool prints a `warning:` in that case; [Files and lines](#files-and-lines) says how to
+fix it. A pull request from a fork gets a read-only token and cannot upload.
+
+A **tool failure** (exit 2) writes the reason to stderr. If the assembly, the context or an option was the problem,
+there is no SARIF, so check the step log when the upload has nothing to read. If a migration could not be analyzed,
+the file has the findings of the others and the reason as a notification.
+
+### Files and lines
+
+Files and lines come from the debug symbols (PDB) of the assembly with your migrations, not from the source code.
+Portable symbols are the .NET SDK default, so usually there is nothing to set up. They never affect what is found
+or the exit code.
+
+- **No `at:` lines?** The symbols are missing or do not match the assembly. Build with `DebugType` `portable` and
+  keep the `.pdb` next to the `.dll`, or set `DebugType` to `embedded`.
+- **The CLI prints paths relative to the repository**, which is the nearest folder with `.git` at or above the
+  current directory (without one, the current directory). For an assembly built elsewhere, such as on a CI agent or
+  with deterministic `/_/…` paths, it drops leading folders from the recorded path until the rest exists in the
+  repository.
+- **Built in a container?** Keep the repository's folder layout there. `/app/src/App/Migrations/X.cs` matches
+  `src/App/Migrations/X.cs`, but if only the contents of `src` were copied, `/app/App/Migrations/X.cs` matches
+  nothing. Such a finding keeps the recorded path, and a `note:` says so.
+- **Paths of the build machine can show up in the report and in SARIF** when a file cannot be matched. Keep that in
+  mind if you publish either of them.
+- **`MigrationCheck` prints the path as the compiler recorded it**, so an IDE can open it after a local build.
 
 ---
 
@@ -405,9 +469,9 @@ the official documentation the behavior came from.
 - **PostgreSQL** — fully modeled (all 18 rules).
 - **SQL Server** — modeled from verified Microsoft documentation: the Sch-M lock taken by ALTER TABLE,
   WITH CHECK validation of new constraints (safe path: `WITH NOCHECK` + re-check), `ONLINE = ON`
-  (2016+), and the 2012+/Enterprise metadata-only fast path for constant defaults. MC0003/MC0004 are
-  Warning rather than Error where the docs leave nuance; MC0005 and MC0013–MC0016 stay silent because
-  their facts are not verified for SQL Server.
+  (2016+; MC0003 is silent for an index created with `IsCreatedOnline()`), and the 2012+/Enterprise
+  metadata-only fast path for constant defaults. MC0003/MC0004 are Warning rather than Error where the docs
+  leave nuance; MC0005 and MC0013–MC0016 stay silent because their facts are not verified for SQL Server.
 - **MySQL** — modeled from the verified MySQL 8.4 *InnoDB Online DDL Operations* reference. MySQL is
   unusually online, so several rules deliberately stay **silent**: creating/dropping an index (MC0003,
   MC0018) permits concurrent DML, and adding a column is instant (MC0011). What fires: MC0005 (a type
@@ -452,13 +516,16 @@ public sealed class NoTruncateRule : IMigrationRule
                 yield return new Diagnostic(
                     Id, Severity.Error, migration.Id,
                     "TRUNCATE in a migration empties the table with no way back.",
-                    "Delete in batches from a maintenance job instead.");
+                    "Delete in batches from a maintenance job instead.",
+                    Location: migration.LocationOf(op));
         }
     }
 }
 ```
 
-Add it to the built-in set (requires `MigrationGuard.Testing` 0.5.0 or later):
+`Location` gives the finding its `at:` line. If a rule leaves it out, the finding points at the first line of `Up`.
+
+Add the rule to the built-in set (`AddRule` needs `MigrationGuard.Testing` 0.5.0 or later, `LocationOf` 0.6.0):
 
 ```csharp
 MigrationCheck.Assert<AppDbContext>(o =>
@@ -485,15 +552,17 @@ IReadOnlyList<MigrationInfo> migrations = MigrationLoader.Load(
 var analyzer = new MigrationAnalyzer([.. MigrationAnalyzer.DefaultRules(), new NoTruncateRule()]);
 AnalysisResult result = analyzer.Analyze(migrations, new AnalysisContext(provider));
 
-Assert.False(result.HasErrors, DiagnosticFormatter.FormatReport(result.Diagnostics));
+Assert.False(result.HasErrors, DiagnosticFormatter.FormatReport(result));
 ```
+
+Pass the whole `result`, not only `result.Diagnostics`: the coverage line, acknowledgements and notes come from it.
 
 ---
 
 ## How it works
 
-MigrationGuard analyzes the **EF Core semantic model** — `Migration.UpOperations`, the same operation
-list EF itself turns into SQL. Not source code, not SQL text:
+MigrationGuard analyzes the **EF Core semantic model** — the same operation list EF itself turns into SQL. Not
+source code, not SQL text. In short:
 
 ```csharp
 var migration = (Migration)Activator.CreateInstance(migrationType)!;
@@ -501,9 +570,13 @@ migration.ActiveProvider = "Npgsql.EntityFrameworkCore.PostgreSQL";
 IReadOnlyList<MigrationOperation> ops = migration.UpOperations;   // ← rules pattern-match on these
 ```
 
+Reading the operations means running `Up`. The loader passes it a `MigrationBuilder` of its own, which also notes the
+statement that added each operation; the debug symbols turn that into a file and a line.
+
 No Roslyn, no SQL parsing, no database connection. The rationale, and what that buys and costs, is in
 [ADR-001](https://github.com/Mefju08/Migration-Guard/blob/master/docs/adr/ADR-001-analysis-layer.md); the CLI's isolated assembly loading is in
-[ADR-002](https://github.com/Mefju08/Migration-Guard/blob/master/docs/adr/ADR-002-assembly-loading.md).
+[ADR-002](https://github.com/Mefju08/Migration-Guard/blob/master/docs/adr/ADR-002-assembly-loading.md), and the files and lines are in
+[ADR-005](https://github.com/Mefju08/Migration-Guard/blob/master/docs/adr/ADR-005-source-locations.md).
 
 The one thing it cannot read is raw `migrationBuilder.Sql(...)` — that is reported as MC0010, once per
 migration, so you know it was not fully checked rather than silently passed. A few statements the tool itself
@@ -542,6 +615,41 @@ advises on `lock_timeout`, it does not execute anything.
 target `net8.0` and need EF Core 8.0.10 or later; your project's newer EF Core is used as-is.
 `MigrationGuard.Tool` ships `net8.0`, `net10.0` and `net11.0` builds and runs on the newest installed
 runtime. The repository's tests exercise EF Core 8, 10 and 11.
+
+## Versioning and support
+
+MigrationGuard follows [Semantic Versioning](https://semver.org). All four packages always share one version number,
+so update them together.
+
+- **Before 1.0 a minor version can contain breaking changes.** Its
+  [release notes](https://github.com/Mefju08/Migration-Guard/releases) list every one of them. A patch version
+  contains none.
+- **A new rule, or a rule raised to a higher severity, comes only in a minor version**, because it can fail your
+  build. A patch can remove a false positive.
+- **Supported .NET and EF Core versions** are those under [Compatibility](#compatibility). One is dropped only in a
+  minor version, and the release notes announce it.
+- **Security:** the [security policy](https://github.com/Mefju08/Migration-Guard/blob/master/SECURITY.md) says which
+  versions get fixes and how to report a vulnerability privately.
+
+## Verifying a release
+
+From 0.6.0 on, the packages attached to a [GitHub release](https://github.com/Mefju08/Migration-Guard/releases) have a
+signed attestation that this repository's workflow built them, and every `.nupkg` has an SBOM (CycloneDX). Check them
+with the [GitHub CLI](https://cli.github.com), with the version in place of `X.Y.Z`:
+
+```bash
+gh release download vX.Y.Z -R Mefju08/Migration-Guard --pattern "MigrationGuard.Tool.X.Y.Z.nupkg"
+
+# where the package was built
+gh attestation verify MigrationGuard.Tool.X.Y.Z.nupkg -R Mefju08/Migration-Guard
+
+# its list of components
+gh attestation verify MigrationGuard.Tool.X.Y.Z.nupkg -R Mefju08/Migration-Guard \
+    --predicate-type https://cyclonedx.org/bom
+```
+
+**Use the file from the GitHub release, not the one from nuget.org.** nuget.org adds its own signature to every
+package, which changes the file, so its copy does not match the attestation.
 
 ## Building
 

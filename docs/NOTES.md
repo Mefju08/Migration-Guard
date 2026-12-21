@@ -538,3 +538,29 @@ instrukcji, które zaleca samo narzędzie (MC0003, MC0008, MC0018). Decyzja user
 pomijane tylko wtedy, gdy po wartości nic już nie ma, bo T-SQL nie wymaga średnika, a `SET` w MySQL
 przyjmuje listę — dopasowanie samego początku ukryłoby np. `UPDATE`. SPEC §8 poprawiony.
 **Uwaga do notatki wydania:** kto podniósł MC0010 do Error, przestaje dostawać błąd za te instrukcje.
+
+## Wydanie 0.6.0: plik i linia, mniej fałszywych alarmów, atestacje paczek (2026-12-22)
+
+Plan i dzienniki etapów: `docs/plans/release-0-6-0/`. Zmiany łamiące i kroki po aktualizacji: `docs/releases/v0.6.0.md`.
+Od tego wydania nota leży w repo, bo workflow wydania wkleja ją do szkicu GitHub Release, a bez niej przerywa
+wydanie przed budowaniem.
+
+**Plik i linia znaleziska.** Mechanizm, zapasowa linia i wyniki prób wgrania SARIF do GitHuba są w ADR-005. SARIF z
+wersji do 0.5.0 nigdy nie dawał adnotacji, które obiecywało README, bo GitHub odrzucał cały plik.
+
+**Indeksy bez blokady.** MC0003 i MC0018 czytają adnotacje providera; warunki i sprawdzone wersje Npgsql są na
+stronach tych reguł. Prostuje to wcześniejsze założenie, że model EF nie zna indeksu współbieżnego.
+
+**Migracja bez `Down`** daje pustą listę operacji zamiast wyjątku. Każdy inny wyjątek nadal przerywa analizę (ADR-002).
+
+**Pusty powód w `[SafeToRun]`** niczego nie wycisza. Sprawdza to silnik, a nie konstruktor atrybutu, bo wyjątek z
+refleksji nie miałby nazwy migracji.
+
+**Linia `Coverage:`** mówi „rules ran on”, a nie „checked”, bo nie dla każdej operacji istnieje reguła.
+
+**Wydanie z tagu** ma cztery zadania: budowanie, atestacje, nuget.org i szkic GitHub Release. Atestacje są osobno, bo
+polityka Trusted Publishing ufa każdemu zadaniu workflow, a kod uruchamiany przy budowaniu nie może dostać tokenu
+OIDC. nuget.org dopisuje do paczek swój podpis i zmienia ich hash, więc atestacje da się sprawdzić tylko na plikach
+z GitHub Release. Nowa paczka wymaga wpisu w `.github/scripts/create-sboms.sh` i własnego kroku atestacji SBOM.
+
+**Polityka wersji** jest w README („Versioning and support”), zgłaszanie podatności w `SECURITY.md`.
