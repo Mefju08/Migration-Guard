@@ -35,7 +35,8 @@ internal sealed class AddNotNullColumnRule : IMigrationRule
                 migration.Id,
                 $"Adds NOT NULL column \"{add.Name}\" with a default to large table \"{add.Table}\"; this may rewrite the entire table.",
                 ctx.Provider.AddNotNullColumnWithDefaultSafeAlternative,
-                RuleDocs.Link(Id));
+                RuleDocs.Link(Id),
+                migration.LocationOf(op));
         }
     }
 }

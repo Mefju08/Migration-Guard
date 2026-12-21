@@ -40,4 +40,30 @@ public class RuleDocsTests
         Assert.Equal("https://github.com/Mefju08/Migration-Guard", RuleDocs.RepositoryUrl);
         Assert.Matches(@"/blob/v\d+\.\d+\.\d+/docs/rules/MC0001\.md$", RuleDocs.Link(RuleIds.MC0001));
     }
+
+    [Fact]
+    public void Title_IsTheHeadingOfTheRulePageWithoutTheSeverity()
+    {
+        foreach (IMigrationRule rule in MigrationAnalyzer.DefaultRules())
+        {
+            string heading = File.ReadLines(Path.Combine(RepositoryRoot(), "docs", "rules", $"{rule.Id}.md")).First();
+            // "# MC0004 — Making a column NOT NULL (Error on PostgreSQL, ...)" -> "Making a column NOT NULL"
+            string expected = heading[$"# {rule.Id} — ".Length..heading.LastIndexOf(" (", StringComparison.Ordinal)]
+                .Replace("`", "", StringComparison.Ordinal);
+
+            Assert.Equal(expected, RuleDocs.Title(rule.Id));
+            Assert.EndsWith(".", RuleDocs.Summary(rule.Id) ?? "", StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void TitleAndSummary_ReadAsPlainSentences()
+    {
+        Assert.Equal("Creating an index", RuleDocs.Title(RuleIds.MC0003));
+        Assert.Equal(
+            "Building an index on an existing table can block writes until the build finishes.",
+            RuleDocs.Summary(RuleIds.MC0003));
+        Assert.Null(RuleDocs.Title("ACME001"));
+        Assert.Null(RuleDocs.Summary("ACME001"));
+    }
 }

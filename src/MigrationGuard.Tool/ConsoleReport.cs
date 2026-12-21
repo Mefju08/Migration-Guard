@@ -49,6 +49,8 @@ internal static class ConsoleReport
                     string severity = d.Severity.ToString().ToLowerInvariant();
                     string label = useColor ? $"{ColorFor(d.Severity)}{severity}{Reset}" : severity;
                     output.WriteLine($"  {d.RuleId} {label}: {d.Message}");
+                    if (d.Location is { } location)
+                        output.WriteLine($"      at: {location.FilePath}:{location.Line}");
                     if (d.SafeAlternative is not null)
                         output.WriteLine($"      safe: {d.SafeAlternative}");
                     if (d.DocsLink is not null)

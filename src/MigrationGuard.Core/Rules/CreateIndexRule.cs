@@ -38,7 +38,8 @@ internal sealed class CreateIndexRule : IMigrationRule
                     migration.Id,
                     $"Creates index \"{index.Name}\" on \"{index.Table}\". On {ctx.Provider.DisplayName} a plain index build holds table locks for the duration of the build.",
                     ctx.Provider.ConcurrentIndexSafeAlternative,
-                    RuleDocs.Link(Id));
+                    RuleDocs.Link(Id),
+                    migration.LocationOf(op));
             }
         }
     }

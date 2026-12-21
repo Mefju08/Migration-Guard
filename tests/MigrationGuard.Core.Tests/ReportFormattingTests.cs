@@ -137,4 +137,24 @@ public class ReportFormattingTests
         Assert.DoesNotContain("Coverage:", DiagnosticFormatter.FormatReport(Covered(0, 0)));
         Assert.DoesNotContain("Coverage:", DiagnosticFormatter.FormatReport([Error("001_First")]));
     }
+
+    [Fact]
+    public void FormatReport_ShowsTheSourceLocationUnderTheFinding()
+    {
+        Diagnostic located = Error("001_First") with { Location = new SourceLocation(@"C:\src\App\Migrations\001_First.cs", 13) };
+
+        string report = DiagnosticFormatter.FormatReport(new AnalysisResult([located]));
+
+        Assert.Contains(
+            "  MC0001 error: Message for MC0001.\n      at: C:\\src\\App\\Migrations\\001_First.cs:13\n      safe: Do the safe thing.\n",
+            report);
+    }
+
+    [Fact]
+    public void FormatReport_WithoutSourceLocation_HasNoAtLine()
+    {
+        string report = DiagnosticFormatter.FormatReport(new AnalysisResult([Error("001_First")]));
+
+        Assert.DoesNotContain("at: ", report);
+    }
 }

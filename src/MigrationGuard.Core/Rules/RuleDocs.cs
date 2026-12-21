@@ -2,7 +2,8 @@ using System.Reflection;
 
 namespace MigrationGuard.Core;
 
-/// <summary>Builds links to the per-rule documentation pages (<c>docs/rules/MCxxxx.md</c>).</summary>
+/// <summary>Links to the per-rule documentation pages (<c>docs/rules/MCxxxx.md</c>) and the short texts that
+/// describe a rule outside its page (SARIF).</summary>
 public static class RuleDocs
 {
     /// <summary>
@@ -19,6 +20,71 @@ public static class RuleDocs
     internal static string DocsRef { get; } = ComputeDocsRef();
 
     public static string Link(string ruleId) => $"{RepositoryUrl}/blob/{DocsRef}/docs/rules/{ruleId}.md";
+
+    /// <summary>What the rule is about: the heading of its page, without the severity (which is configurable)
+    /// and Markdown. Null for a rule that is not built in.</summary>
+    public static string? Title(string ruleId) => Texts.GetValueOrDefault(ruleId).Title;
+
+    /// <summary>One provider-independent sentence on the risk, or null for a rule that is not built in.</summary>
+    public static string? Summary(string ruleId) => Texts.GetValueOrDefault(ruleId).Summary;
+
+    private static readonly Dictionary<string, (string Title, string Summary)> Texts = new(StringComparer.Ordinal)
+    {
+        [RuleIds.MC0001] = (
+            "Dropping a column or table",
+            "During a rolling deploy, instances of the old version still use the dropped column or table."),
+        [RuleIds.MC0002] = (
+            "Renaming a column or table",
+            "For the old version that is still running, a rename is the same as dropping the old name."),
+        [RuleIds.MC0003] = (
+            "Creating an index",
+            "Building an index on an existing table can block writes until the build finishes."),
+        [RuleIds.MC0004] = (
+            "Making a column NOT NULL",
+            "The database has to check every existing row while it holds a lock on the table."),
+        [RuleIds.MC0005] = (
+            "Changing a column's type",
+            "Changing a column's type can rewrite the whole table under a lock."),
+        [RuleIds.MC0006] = (
+            "Adding a foreign key",
+            "Checking the existing rows against a new foreign key can block writes until the check finishes."),
+        [RuleIds.MC0007] = (
+            "Data change inside a migration",
+            "An UPDATE or DELETE in a migration keeps its locks until the whole migration commits."),
+        [RuleIds.MC0008] = (
+            "No lock_timeout on a large table",
+            "Without a lock timeout, a migration that waits for a lock also blocks every query queued behind it."),
+        [RuleIds.MC0009] = (
+            "Down would destroy backfilled data",
+            "Rolling the migration back would permanently delete the data that Up filled in."),
+        [RuleIds.MC0010] = (
+            "Raw SQL that cannot be analyzed",
+            "MigrationGuard does not analyze raw SQL, so somebody has to review it for the same risks."),
+        [RuleIds.MC0011] = (
+            "Adding a NOT NULL column with a default to a large table",
+            "Filling in the default for the existing rows can rewrite the whole table."),
+        [RuleIds.MC0012] = (
+            "Adding a check constraint",
+            "Checking the existing rows against a new constraint scans the table while it is locked."),
+        [RuleIds.MC0013] = (
+            "Adding a stored generated column",
+            "Computing a stored generated column for the existing rows rewrites the whole table."),
+        [RuleIds.MC0014] = (
+            "Adding an identity / auto-incrementing column",
+            "Numbering the existing rows rewrites the whole table."),
+        [RuleIds.MC0015] = (
+            "Adding a unique constraint",
+            "Building the index behind a unique constraint can block the table until it finishes."),
+        [RuleIds.MC0016] = (
+            "Adding a json column",
+            "The json type cannot be indexed the way jsonb can, and most applications are better off with jsonb."),
+        [RuleIds.MC0017] = (
+            "Non-unique index over more than three columns",
+            "A wide index costs more on every write, and its last columns rarely make queries faster."),
+        [RuleIds.MC0018] = (
+            "Dropping an index",
+            "Dropping an index can block reads and writes on the table until it finishes."),
+    };
 
     private static string ComputeDocsRef()
     {

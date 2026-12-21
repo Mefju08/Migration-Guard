@@ -26,7 +26,8 @@ internal sealed class AddGeneratedColumnRule : IMigrationRule
                     migration.Id,
                     $"Adds stored generated column \"{add.Name}\" to \"{add.Table}\". This rewrites the entire table and its indexes.",
                     ctx.Provider.AddStoredGeneratedColumnSafeAlternative,
-                    RuleDocs.Link(Id));
+                    RuleDocs.Link(Id),
+                    migration.LocationOf(op));
             }
         }
     }

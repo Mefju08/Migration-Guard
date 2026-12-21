@@ -4,6 +4,8 @@
     <TargetFramework>net11.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- The other supported form of debug symbols; the remaining fixtures keep a .pdb file (ADR-005). -->
+    <DebugType>embedded</DebugType>
     <!-- Copy NuGet dependencies next to the dll so the Tool's ALC loader can resolve the EF 11
          provider from the target directory, mimicking a real application's output. -->
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>

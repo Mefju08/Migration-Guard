@@ -48,6 +48,11 @@ public class FixturesContext : DbContext
         // Built with CREATE INDEX CONCURRENTLY by Npgsql, so MC0003 stays silent.
         modelBuilder.Entity<Customer>().HasIndex(c => c.Name).IsCreatedConcurrently();
 
+        // Two plain index builds: one is reported, the other carries [SafeToRun] with a reason. The code
+        // scanning workflow uploads both, so a pull request shows how each of them is treated.
+        modelBuilder.Entity<Order>().HasIndex(o => o.Remarks);
+        modelBuilder.Entity<Order>().HasIndex(o => o.Sequence);
+
         modelBuilder.Entity<Customer>()
             .HasOne(c => c.ReferredBy)
             .WithMany()

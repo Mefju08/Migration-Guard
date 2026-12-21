@@ -33,7 +33,8 @@ internal sealed class AlterColumnTypeRule : IMigrationRule
                 migration.Id,
                 $"Changes the type of column \"{alter.Name}\" on \"{alter.Table}\". This rewrites the whole table under a heavy lock.",
                 ctx.Provider.ColumnTypeChangeSafeAlternative,
-                RuleDocs.Link(Id));
+                RuleDocs.Link(Id),
+                migration.LocationOf(op));
         }
     }
 

@@ -26,7 +26,8 @@ internal sealed class SetNotNullRule : IMigrationRule
                     migration.Id,
                     $"Makes column \"{alter.Name}\" on \"{alter.Table}\" NOT NULL. {ctx.Provider.SetNotNullRisk}",
                     ctx.Provider.SetNotNullSafeAlternative,
-                    RuleDocs.Link(Id));
+                    RuleDocs.Link(Id),
+                    migration.LocationOf(op));
             }
         }
     }

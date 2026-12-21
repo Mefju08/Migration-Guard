@@ -46,6 +46,8 @@ public static class DiagnosticFormatter
                   .Append(diagnostic.RuleId).Append(' ')
                   .Append(diagnostic.Severity.ToString().ToLowerInvariant()).Append(": ")
                   .Append(diagnostic.Message).Append('\n');
+                if (diagnostic.Location is { } location)
+                    sb.Append("      at: ").Append(location.FilePath).Append(':').Append(location.Line).Append('\n');
                 if (diagnostic.SafeAlternative is not null)
                     sb.Append("      safe: ").Append(diagnostic.SafeAlternative).Append('\n');
                 if (diagnostic.DocsLink is not null)

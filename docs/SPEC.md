@@ -41,6 +41,11 @@ IReadOnlyList<MigrationOperation> ops = migration.UpOperations;   // public API,
 
 No Roslyn. No SQL parsing. The rationale is recorded in ADR-001 (you will write it).
 
+`MigrationLoader` does not read `UpOperations` itself: it runs the same `Up` with a `MigrationBuilder` that also
+notes which statement added each operation, and reads file and line from the assembly's portable debug symbols.
+A migration that overrides `UpOperations` is read through the property. Without usable symbols the analysis is
+the same, only without locations (ADR-005).
+
 ## 3. Solution layout
 
 ```
@@ -97,7 +102,9 @@ public interface IMigrationRule
 }
 // MigrationInfo: migration id, type, UpOperations, DownOperations, [SafeToRun] attributes
 // AnalysisContext: ProviderProfile, config, large-table list
-// Diagnostic: RuleId, Severity, MigrationId, Message, SafeAlternative (short text), DocsLink
+// Diagnostic: RuleId, Severity, MigrationId, Message, SafeAlternative (short text), DocsLink,
+//             Location (SourceLocation: FilePath, Line) — migration.LocationOf(op); when a rule leaves it
+//             out, the engine uses migration.Location, the first line of Up
 ```
 
 Escape hatch (in Annotations package):
@@ -132,6 +139,11 @@ Every report over at least one operation states its coverage, also when there ar
 `Coverage: rules ran on <N> of <M> operations; <K> raw SQL operation(s) were not analyzed.` — M is the number of
 `Up` operations in the analyzed migrations, K the raw SQL as MC0010 defines it, N = M − K; the part after the
 semicolon is left out when K is 0. SARIF carries it as a `note` notification.
+
+A finding with a known location has an `at: <file>:<line>` line. `MigrationCheck` prints the path as compiled, the
+CLI maps it onto the repository it runs in. In SARIF the location is the `physicalLocation` GitHub code scanning
+requires; when findings have none, the file and stderr carry a warning and the exit code does not change. Findings
+acknowledged with `[SafeToRun]` are `note` notifications in SARIF, not results (ADR-005).
 
 ## 5. Rule catalog (v1)
 

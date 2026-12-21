@@ -23,7 +23,8 @@ internal sealed class RenameRule : IMigrationRule
                         migration.Id,
                         $"Renames column \"{rename.Name}\" to \"{rename.NewName}\" on \"{rename.Table}\". A rename is drop+add for the running old version.",
                         "Add the new column, dual-write, backfill, switch reads, then drop the old column in a separate release.",
-                        RuleDocs.Link(Id));
+                        RuleDocs.Link(Id),
+                        migration.LocationOf(op));
                     break;
 
                 case RenameTableOperation renameTable:
@@ -33,7 +34,8 @@ internal sealed class RenameRule : IMigrationRule
                         migration.Id,
                         $"Renames table \"{renameTable.Name}\" to \"{renameTable.NewName}\". A rename is drop+add for the running old version.",
                         "Introduce the new table and dual-write, migrate readers, then drop the old table in a separate release.",
-                        RuleDocs.Link(Id));
+                        RuleDocs.Link(Id),
+                        migration.LocationOf(op));
                     break;
             }
         }

@@ -35,7 +35,8 @@ internal sealed class DropIndexRule : IMigrationRule
                 migration.Id,
                 $"Drops index \"{drop.Name}\"{target}. {ctx.Provider.DropIndexRisk}",
                 ctx.Provider.ConcurrentDropIndexSafeAlternative,
-                RuleDocs.Link(Id));
+                RuleDocs.Link(Id),
+                migration.LocationOf(op));
         }
     }
 }

@@ -29,7 +29,8 @@ internal sealed class WideIndexRule : IMigrationRule
                     migration.Id,
                     $"Index \"{index.Name}\" on \"{index.Table}\" covers {index.Columns.Length} columns. Non-unique indexes are usually best kept to {MaxRecommendedColumns} columns or fewer.",
                     "Drop the columns the index does not actually need — the leading columns generally carry the selectivity.",
-                    RuleDocs.Link(Id));
+                    RuleDocs.Link(Id),
+                    migration.LocationOf(op));
             }
         }
     }

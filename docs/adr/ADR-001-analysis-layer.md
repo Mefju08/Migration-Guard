@@ -3,7 +3,8 @@
 - **Status**: Accepted
 - **Date**: 2026-07-16
 - **Phase**: 1
-- **Related**: SPEC §2, ADR-002 (how the model is loaded for the CLI tool)
+- **Related**: SPEC §2, ADR-002 (how the model is loaded for the CLI tool), ADR-005 (how `Up` is run to locate
+  each operation in the source)
 
 ## Context
 

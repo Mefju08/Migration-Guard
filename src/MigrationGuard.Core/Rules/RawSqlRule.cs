@@ -33,6 +33,7 @@ internal sealed class RawSqlRule : IMigrationRule
             migration.Id,
             message,
             null,
-            RuleDocs.Link(Id));
+            RuleDocs.Link(Id),
+            migration.LocationOf(unrecognized[0]));
     }
 }

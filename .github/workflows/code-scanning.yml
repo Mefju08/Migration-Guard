@@ -1,0 +1,65 @@
+name: Code scanning
+
+# Uploads this tool's own SARIF for the fixture migrations, so every pull request proves that GitHub
+# accepts the file and annotates the migration. The fixtures contain dangerous migrations on purpose:
+# the "Code scanning results" check can be red on a pull request that adds one.
+#
+# Pull requests only: an analysis of the default branch would leave permanent alerts for fixtures that are
+# meant to be wrong.
+on:
+  pull_request:
+    branches: [ main, master ]
+
+permissions: {}
+
+jobs:
+  upload-fixtures:
+    # A pull request from a fork, or from Dependabot, gets a read-only token and cannot upload.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Build the tool and the fixtures
+        run: |
+          dotnet build src/MigrationGuard.Tool --configuration Release --framework net11.0
+          dotnet build tests/MigrationGuard.Fixtures --configuration Release
+
+      - name: Analyze the fixtures
+        run: |
+          # The fixtures reference several providers, so the provider cannot be detected.
+          echo '{ "provider": "postgresql", "providerVersion": 17 }' > "$RUNNER_TEMP/migrationguard.json"
+          exit_code=0
+          dotnet src/MigrationGuard.Tool/bin/Release/net11.0/MigrationGuard.Tool.dll \
+            --assembly tests/MigrationGuard.Fixtures/bin/Release/net8.0/MigrationGuard.Fixtures.dll \
+            --context FixturesContext --config "$RUNNER_TEMP/migrationguard.json" \
+            --format sarif > migrationguard.sarif || exit_code=$?
+          test "$exit_code" -eq 1
+
+      # GitHub rejects the whole file when one result has no file. A path that is not in the repository is
+      # accepted, but its alert cannot be shown next to the code. Both have to be caught here.
+      - name: Check that every finding points at a file in the repository
+        run: |
+          set -euo pipefail
+          jq -r '.runs[0].results[].locations[0].physicalLocation.artifactLocation.uri // "(none)"' migrationguard.sarif > uris.txt
+          test -s uris.txt
+          sort -u uris.txt | while read -r uri; do
+            test -f "$uri" || { echo "::error::a finding points at '$uri', which is not a file in the repository"; exit 1; }
+          done
+
+      # Waits for GitHub to process the file, so a rejected upload fails the job.
+      - name: Upload to code scanning
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: migrationguard.sarif
+          category: migrationguard-fixtures

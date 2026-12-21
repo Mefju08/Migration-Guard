@@ -32,7 +32,8 @@ internal sealed class AddIdentityColumnRule : IMigrationRule
                     migration.Id,
                     $"Adds identity/auto-incrementing column \"{add.Name}\" to \"{add.Table}\". This rewrites the entire table and its indexes.",
                     ctx.Provider.AddIdentityColumnSafeAlternative,
-                    RuleDocs.Link(Id));
+                    RuleDocs.Link(Id),
+                    migration.LocationOf(op));
             }
         }
     }

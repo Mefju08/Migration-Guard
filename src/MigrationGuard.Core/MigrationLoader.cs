@@ -7,8 +7,8 @@ namespace MigrationGuard.Core;
 
 /// <summary>
 /// Turns compiled <c>Migration</c> types into <see cref="MigrationInfo"/> using the semantic model
-/// (ADR-001): instantiate, set <c>ActiveProvider</c>, read up/down operations. Shared by the Testing
-/// package and the Tool; neither needs a database.
+/// (ADR-001): instantiate, set <c>ActiveProvider</c>, run <c>Up</c> noting where each operation comes from
+/// (ADR-005), read the down operations. Shared by the Testing package and the Tool; neither needs a database.
 /// </summary>
 public static class MigrationLoader
 {
@@ -82,13 +82,17 @@ public static class MigrationLoader
 
         var migration = (Migration)Activator.CreateInstance(migrationType)!;
         migration.ActiveProvider = activeProvider;
+        (IReadOnlyList<MigrationOperation> upOperations, IReadOnlyDictionary<MigrationOperation, SourceLocation> locations) =
+            UpMethod.Run(migration);
 
         return new MigrationInfo(
             MigrationIdOf(migrationType),
-            migration.UpOperations,
+            upOperations,
             ReadDownOperations(migration),
             SafeToRunReader.Read(migrationType),
-            ProviderPackageVersion(migrationType.Assembly, activeProvider));
+            ProviderPackageVersion(migrationType.Assembly, activeProvider),
+            UpMethod.FirstLine(migrationType),
+            locations);
     }
 
     /// <summary>

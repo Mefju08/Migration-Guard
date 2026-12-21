@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using MigrationGuard.Core.Tests.Support;
 
 namespace MigrationGuard.Core.Tests;
@@ -292,5 +293,36 @@ public class MigrationAnalyzerTests
 
         Assert.Equal(1, _analyzer.Analyze([migration], _pg).UnanalyzedSqlCount);
         Assert.Equal(1, _analyzer.Analyze([migration], _pg, disabled).UnanalyzedSqlCount);
+    }
+
+    /// <summary>A project rule that points at the operation only when told to.</summary>
+    private sealed class LocatedRule(bool pointsAtOperation) : IMigrationRule
+    {
+        public string Id => "ACME001";
+
+        public IEnumerable<Diagnostic> Analyze(MigrationInfo migration, AnalysisContext ctx) =>
+        [
+            new Diagnostic(
+                Id, Severity.Warning, migration.Id, "found",
+                Location: pointsAtOperation ? migration.LocationOf(migration.UpOperations[0]) : null),
+        ];
+    }
+
+    [Theory]
+    [InlineData(true, 13)]
+    [InlineData(false, 11)] // the engine falls back to the first line of Up
+    public void Analyze_FindingWithoutLocation_PointsAtTheMigration(bool pointsAtOperation, int expectedLine)
+    {
+        DropColumnOperation operation = Build.DropColumn("Users", "Name");
+        var locations = new Dictionary<MigrationOperation, SourceLocation> { [operation] = new("m.cs", 13) };
+        var open = new MigrationInfo("001_Open", [operation], [], location: new("m.cs", 11), operationLocations: locations);
+        var acknowledged = new MigrationInfo(
+            "002_Ack", [operation], [], [new SafeToRunSuppression("ACME001", "reviewed")],
+            location: new("m.cs", 11), operationLocations: locations);
+
+        AnalysisResult result = new MigrationAnalyzer([new LocatedRule(pointsAtOperation)]).Analyze([open, acknowledged], _pg);
+
+        Assert.Equal(new SourceLocation("m.cs", expectedLine), Assert.Single(result.Diagnostics).Location);
+        Assert.Equal(new SourceLocation("m.cs", expectedLine), Assert.Single(result.Suppressed).Diagnostic.Location);
     }
 }
