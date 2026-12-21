@@ -11,4 +11,14 @@ internal sealed class RunOptions
 
     /// <summary>When set, write a baseline file with every discovered migration id and exit (no analysis).</summary>
     public string? WriteBaselinePath { get; init; }
+
+    /// <summary>When set, migrations already present on this git ref are skipped like baselined ones.</summary>
+    public string? BaselineRef { get; init; }
+
+    /// <summary>Where git runs for <see cref="BaselineRef"/>. Overridable only so tests can point at a
+    /// temporary repository without changing the process-wide current directory.</summary>
+    public string WorkingDirectory { get; init; } = Environment.CurrentDirectory;
+
+    /// <summary>The <c>PATH</c> value git is looked up in; overridable for the same reason.</summary>
+    public string? GitSearchPath { get; init; } = Environment.GetEnvironmentVariable("PATH");
 }
