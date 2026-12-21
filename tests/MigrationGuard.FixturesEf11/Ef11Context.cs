@@ -24,6 +24,9 @@ public class Ef11Context : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Widget>().HasIndex(w => w.Name);
+
+        // An IsCreatedConcurrently() index on (Id, Name) was added and removed again: Npgsql 11 generates
+        // DROP INDEX CONCURRENTLY for that removal, which MC0018 must not flag.
     }
 }
 

@@ -52,6 +52,9 @@ public class MigrationCheckEndToEndTests
     [InlineData("AddOrderPayloadJson", RuleIds.MC0016)]
     [InlineData("CreateWideOrderIndex", RuleIds.MC0003, RuleIds.MC0017, RuleIds.MC0018)] // EF also drops the superseded IX_Orders_CustomerId
     [InlineData("DropWideOrderIndex", RuleIds.MC0003, RuleIds.MC0018)] // EF re-creates the FK index the wide one covered
+    [InlineData("CreateCustomerNameIndexConcurrently")]                             // Npgsql generates CREATE INDEX CONCURRENTLY
+    [InlineData("DropOrderSummaryOneWay", RuleIds.MC0001)]                          // no Down: Up is still analyzed
+    [InlineData("DropOrderPayloadBlankReason", RuleIds.MC0001)]                     // [SafeToRun] without a reason suppresses nothing
     public void Migration_ProducesExactlyTheExpectedRules(string migrationSuffix, params string[] expectedRules)
     {
         AnalysisResult result = MigrationCheck.Analyze<FixturesContext>(Postgres);
@@ -185,6 +188,28 @@ public class MigrationCheckEndToEndTests
         Assert.Contains("MC0001 error:", ex.Message);
         Assert.Contains("safe:", ex.Message);
         Assert.Contains("Summary:", ex.Message);
+    }
+
+    [Fact]
+    public void Report_NamesTheBlankSafeToRunAndCountsEveryAnalyzedOperation()
+    {
+        MigrationGuardException ex = Assert.Throws<MigrationGuardException>(() =>
+            MigrationCheck.Assert<FixturesContext>(Postgres));
+
+        Assert.Contains("note: [SafeToRun] for MC0001 on 20261221224140_DropOrderPayloadBlankReason has no reason", ex.Message);
+        // The one raw SQL operation is the UPDATE in AddOrderSummaryWithBackfill.
+        Assert.Contains("Coverage: rules ran on 29 of 30 operations; 1 raw SQL operation(s) were not analyzed.", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("Npgsql.EntityFrameworkCore.PostgreSQL", "8.0.11.0")]
+    [InlineData("Contoso.EntityFrameworkCore.Unknown", null)]
+    public void Loader_ReadsTheProviderVersionTheMigrationsWereCompiledAgainst(string activeProvider, string? expected)
+    {
+        IReadOnlyList<MigrationInfo> migrations = MigrationLoader.Load(
+            typeof(FixturesContext).Assembly, typeof(FixturesContext), activeProvider);
+
+        Assert.All(migrations, m => Assert.Equal(expected, m.ProviderPackageVersion?.ToString()));
     }
 
     // Large-table rules (MC0008 / MC0011) -------------------------------------

@@ -52,7 +52,10 @@ public sealed class MigrationAnalyzer
 
         var diagnostics = new List<Diagnostic>();
         var suppressed = new List<SuppressedDiagnostic>();
+        var notes = new List<string>(options.Notes);
         int baselined = 0;
+        int operations = 0;
+        int unanalyzedSql = 0;
 
         foreach (MigrationInfo migration in migrations)
         {
@@ -62,6 +65,10 @@ public sealed class MigrationAnalyzer
                 continue;
             }
 
+            operations += migration.UpOperations.Count;
+            unanalyzedSql += migration.UpOperations.Count(Ops.IsUnanalyzedSql);
+            notes.AddRange(BlankReasonNotes(migration));
+
             foreach (IMigrationRule rule in _rules)
             {
                 if (IsDisabled(rule.Id, options.SeverityOverrides))
@@ -69,9 +76,9 @@ public sealed class MigrationAnalyzer
 
                 foreach (Diagnostic diagnostic in rule.Analyze(migration, ctx))
                 {
-                    if (migration.IsSuppressed(diagnostic.RuleId))
+                    if (migration.FindSuppression(diagnostic.RuleId) is { } suppression)
                     {
-                        suppressed.Add(new SuppressedDiagnostic(diagnostic, SuppressionReason(migration, diagnostic.RuleId)));
+                        suppressed.Add(new SuppressedDiagnostic(diagnostic, suppression.Reason));
                         continue;
                     }
 
@@ -84,19 +91,24 @@ public sealed class MigrationAnalyzer
             }
         }
 
-        var notes = new List<string>(options.Notes);
         if (ctx.Provider is UnknownProviderProfile)
             notes.Add(
                 "provider not configured — provider-specific rules did not run. Set it to enable them: " +
                 "o.Provider = DbProvider.PostgreSql(17) / DbProvider.SqlServer(2022), or \"provider\" in migrationguard.json.");
 
-        return new AnalysisResult(diagnostics, suppressed, migrations.Count - baselined, baselined, notes);
+        return new AnalysisResult(diagnostics, suppressed, migrations.Count - baselined, baselined, notes, operations, unanalyzedSql);
     }
 
-    private static string SuppressionReason(MigrationInfo migration, string ruleId) =>
+    /// <summary>One note per rule whose <c>[SafeToRun]</c> has no reason — also when the rule found nothing,
+    /// so the ineffective attribute is noticed before it is needed.</summary>
+    private static IEnumerable<string> BlankReasonNotes(MigrationInfo migration) =>
         migration.Suppressions
-            .First(s => string.Equals(s.RuleId, ruleId, StringComparison.OrdinalIgnoreCase))
-            .Reason;
+            .Where(s => !s.HasReason)
+            .Select(s => s.RuleId)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(ruleId =>
+                $"[SafeToRun] for {ruleId} on {migration.Id} has no reason, so it suppresses nothing — " +
+                "say why the operation is safe, or remove the attribute.");
 
     /// <summary>A rule overridden to <see cref="Severity.None"/> is skipped without being run.</summary>
     private static bool IsDisabled(string ruleId, IReadOnlyDictionary<string, Severity> overrides) =>

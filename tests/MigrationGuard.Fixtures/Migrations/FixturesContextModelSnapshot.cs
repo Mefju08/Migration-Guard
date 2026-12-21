@@ -17,7 +17,7 @@ namespace MigrationGuard.Fixtures.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.10")
+                .HasAnnotation("ProductVersion", "8.0.34")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -49,6 +49,9 @@ namespace MigrationGuard.Fixtures.Migrations
 
                     b.HasIndex("Email");
 
+                    b.HasIndex("Name")
+                        .HasAnnotation("Npgsql:CreatedConcurrently", true);
+
                     b.HasIndex("ReferredById");
 
                     b.ToTable("Customers");
@@ -76,9 +79,6 @@ namespace MigrationGuard.Fixtures.Migrations
                     b.Property<int>("CustomerId")
                         .HasColumnType("integer");
 
-                    b.Property<string>("Payload")
-                        .HasColumnType("json");
-
                     b.Property<long>("Quantity")
                         .HasColumnType("bigint");
 
@@ -91,9 +91,6 @@ namespace MigrationGuard.Fixtures.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Sequence"));
-
-                    b.Property<string>("Summary")
-                        .HasColumnType("text");
 
                     b.Property<decimal>("Total")
                         .HasColumnType("numeric");

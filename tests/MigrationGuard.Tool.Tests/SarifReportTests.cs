@@ -66,4 +66,31 @@ public class SarifReportTests
         string suppressions = onlyResult.GetProperty("suppressions").ToString();
         Assert.Contains("table has 20 rows", suppressions);
     }
+
+    [Fact]
+    public void Coverage_IsANoteNotificationAndIsRepeatedOnStderr()
+    {
+        const string expected = "Coverage: rules ran on 41 of 43 operations; 2 raw SQL operation(s) were not analyzed.";
+        var result = new AnalysisResult(
+            Array.Empty<Diagnostic>(),
+            Array.Empty<SuppressedDiagnostic>(),
+            analyzedMigrationCount: 3,
+            baselinedMigrationCount: 0,
+            Array.Empty<string>(),
+            operationCount: 43,
+            unanalyzedSqlCount: 2);
+        var error = new StringWriter();
+
+        using JsonDocument doc = JsonDocument.Parse(SarifReport.Render(result, Array.Empty<string>()));
+        SarifReport.WriteSideChannel(error, result, Array.Empty<string>());
+
+        JsonElement invocation = doc.RootElement.GetProperty("runs")[0].GetProperty("invocations")[0];
+        Assert.True(
+            invocation.TryGetProperty("toolExecutionNotifications", out JsonElement notifications),
+            "the run has no notifications");
+        JsonElement notification = Assert.Single(notifications.EnumerateArray());
+        Assert.Equal("note", notification.GetProperty("level").GetString());
+        Assert.Equal(expected, notification.GetProperty("message").GetProperty("text").GetString());
+        Assert.Equal($"note: {expected}", error.ToString().Trim());
+    }
 }

@@ -4,8 +4,8 @@ namespace MigrationGuard.Tool;
 
 /// <summary>
 /// Console rendering of an analysis result: same shape as <see cref="DiagnosticFormatter"/> (findings
-/// grouped per migration, acknowledgements, summary, notes) plus the per-migration read failures and
-/// optional ANSI colors.
+/// grouped per migration, acknowledgements, summary, coverage, notes) plus the per-migration read failures
+/// and optional ANSI colors.
 /// </summary>
 internal static class ConsoleReport
 {
@@ -30,6 +30,7 @@ internal static class ConsoleReport
             if (result.BaselinedMigrationCount > 0)
                 clean += $" ({result.AnalyzedMigrationCount} analyzed, {result.BaselinedMigrationCount} baselined)";
             output.WriteLine(clean);
+            WriteCoverage(output, result);
             WriteSuppressed(output, result);
             WriteNotes(output, result, includeSafeToRunHint: false);
             return;
@@ -78,6 +79,7 @@ internal static class ConsoleReport
         if (result.BaselinedMigrationCount > 0)
             output.Write($", {result.BaselinedMigrationCount} baselined");
         output.WriteLine(".");
+        WriteCoverage(output, result);
 
         WriteNotes(output, result, includeSafeToRunHint: result.HasErrors);
     }
@@ -95,6 +97,12 @@ internal static class ConsoleReport
         }
 
         output.WriteLine(header + ":");
+    }
+
+    private static void WriteCoverage(TextWriter output, AnalysisResult result)
+    {
+        if (DiagnosticFormatter.FormatCoverage(result) is { } coverage)
+            output.WriteLine(coverage);
     }
 
     private static void WriteSuppressed(TextWriter output, AnalysisResult result)

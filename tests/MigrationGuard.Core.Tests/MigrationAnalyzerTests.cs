@@ -185,4 +185,112 @@ public class MigrationAnalyzerTests
         Assert.Empty(result.Diagnostics);
         Assert.False(result.HasErrors);
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("\t")]
+    public void Analyze_BlankSafeToRunReason_SilencesNothingAndSaysSo(string reason)
+    {
+        MigrationInfo migration = Build.Migration(
+            "3_Blank",
+            [Build.DropColumn("Users", "Email")],
+            down: null,
+            new SafeToRunSuppression(RuleIds.MC0001, reason));
+
+        AnalysisResult result = _analyzer.Analyze([migration], _pg);
+
+        Diagnostic diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(RuleIds.MC0001, diagnostic.RuleId);
+        Assert.Equal(Severity.Error, diagnostic.Severity);
+        Assert.Empty(result.Suppressed);
+        string note = Assert.Single(result.Notes);
+        Assert.Contains("3_Blank", note);
+        Assert.Contains("MC0001", note);
+        Assert.Contains("reason", note);
+    }
+
+    [Fact]
+    public void Analyze_BlankReasonForARuleThatFoundNothing_IsStillReported()
+    {
+        MigrationInfo migration = Build.Migration(
+            "3_Blank",
+            [Build.AddColumn("Users", "Age")],
+            down: null,
+            new SafeToRunSuppression(RuleIds.MC0001, ""));
+
+        AnalysisResult result = _analyzer.Analyze([migration], _pg);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Contains("3_Blank", Assert.Single(result.Notes));
+    }
+
+    [Fact]
+    public void Analyze_BlankAndRealReasonForTheSameRule_UsesTheRealOneAndMentionsTheBlankOne()
+    {
+        MigrationInfo migration = Build.Migration(
+            "3_Blank",
+            [Build.DropColumn("Users", "Email")],
+            down: null,
+            new SafeToRunSuppression(RuleIds.MC0001, ""),
+            new SafeToRunSuppression(RuleIds.MC0001, "column unused since 4.1"));
+
+        AnalysisResult result = _analyzer.Analyze([migration], _pg);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal("column unused since 4.1", Assert.Single(result.Suppressed).Reason);
+        Assert.Contains("3_Blank", Assert.Single(result.Notes));
+    }
+
+    [Fact]
+    public void Analyze_BlankReasonOnABaselinedMigration_IsNotMentioned()
+    {
+        MigrationInfo migration = Build.Migration(
+            "3_Blank",
+            [Build.DropColumn("Users", "Email")],
+            down: null,
+            new SafeToRunSuppression(RuleIds.MC0001, ""));
+        var options = new AnalysisOptions { Baseline = new HashSet<string> { "3_Blank" } };
+
+        Assert.Empty(_analyzer.Analyze([migration], _pg, options).Notes);
+    }
+
+    [Fact]
+    public void Analyze_CountsOperationsAndRawSqlTheRulesCannotSee()
+    {
+        var migrations = new[]
+        {
+            Build.Migration("001_Legacy", [Build.DropColumn("Users", "Name"), Build.Sql("VACUUM")]),
+            Build.Migration(
+                "002_Mixed",
+                [Build.AddColumn("Users", "Age"),
+                 Build.Sql("SET lock_timeout = '5s'"), // the tool's own advice is understood, so it is not "raw"
+                 Build.Sql("UPDATE \"Users\" SET \"Age\" = 0")],
+                down: [Build.DropColumn("Users", "Age")]),
+            Build.Migration("003_Raw", [Build.Sql("REINDEX TABLE \"Users\"")]),
+        };
+        var options = new AnalysisOptions { Baseline = new HashSet<string> { "001_Legacy" } };
+
+        AnalysisResult result = _analyzer.Analyze(migrations, _pg, options);
+
+        Assert.Equal(4, result.OperationCount);
+        Assert.Equal(2, result.UnanalyzedSqlCount);
+    }
+
+    [Fact]
+    public void Analyze_DisabledOrAcknowledgedMC0010_DoesNotHideRawSqlFromTheCounts()
+    {
+        MigrationInfo migration = Build.Migration(
+            "001_Raw",
+            [Build.Sql("REINDEX TABLE \"Users\"")],
+            down: null,
+            new SafeToRunSuppression(RuleIds.MC0010, "reviewed"));
+        var disabled = new AnalysisOptions
+        {
+            SeverityOverrides = new Dictionary<string, Severity> { [RuleIds.MC0010] = Severity.None },
+        };
+
+        Assert.Equal(1, _analyzer.Analyze([migration], _pg).UnanalyzedSqlCount);
+        Assert.Equal(1, _analyzer.Analyze([migration], _pg, disabled).UnanalyzedSqlCount);
+    }
 }

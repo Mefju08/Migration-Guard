@@ -107,6 +107,8 @@ Escape hatch (in Annotations package):
 public partial class AddUserIndex : Migration { }
 ```
 
+The reason is mandatory: with a blank one the attribute suppresses nothing and the report names it.
+
 Baseline file: JSON list of migration IDs that existed before the tool was adopted —
 they are skipped entirely.
 
@@ -125,6 +127,11 @@ Config file `migrationguard.json`:
 Exit codes: 0 = clean, 1 = violations at Error severity, 2 = tool failure (bad args,
 assembly load failure). Console output: plain text with ANSI colors, no heavy UI deps.
 Format modeled on compiler diagnostics: `MC0003 error: <migration id>: <message>`.
+
+Every report over at least one operation states its coverage, also when there are no findings:
+`Coverage: rules ran on <N> of <M> operations; <K> raw SQL operation(s) were not analyzed.` — M is the number of
+`Up` operations in the analyzed migrations, K the raw SQL as MC0010 defines it, N = M − K; the part after the
+semicolon is left out when K is 0. SARIF carries it as a `note` notification.
 
 ## 5. Rule catalog (v1)
 
@@ -145,6 +152,8 @@ not apply to the configured provider stays silent.
     Safe path: `migrationBuilder.Sql("CREATE INDEX CONCURRENTLY ...", suppressTransaction: true)`
     — `CONCURRENTLY` cannot run inside a transaction.
   - SQL Server: recommend `ONLINE = ON` (note the edition requirement).
+  - Silent when the operation carries the configured provider's own annotation for a non-blocking build
+    set to `true` (`Npgsql:CreatedConcurrently`, `SqlServer:Online`).
 - **MC0004** (Error, PostgreSQL) `AlterColumnOperation` making a column `NOT NULL`:
   full table scan under `ACCESS EXCLUSIVE`. Safe path: `ADD CONSTRAINT ... CHECK (col IS NOT NULL) NOT VALID`
   → `VALIDATE CONSTRAINT` (weaker lock) → `SET NOT NULL` (PG 12+ uses the valid check

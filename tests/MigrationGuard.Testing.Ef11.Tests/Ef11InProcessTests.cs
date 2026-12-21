@@ -16,7 +16,9 @@ public class Ef11InProcessTests
             MigrationCheck.Assert<Ef11Context>(o => o.Provider = DbProvider.PostgreSql(17)));
 
         // The id comes from [Migration], not from EF 11's "_<id>_<Name>" class name. The InitialCreate
-        // index sits on a brand-new table, so it is not flagged (MC0003 new-table exemption).
+        // index sits on a brand-new table, so it is not flagged (MC0003 new-table exemption). Neither are
+        // the two migrations that create and drop an index concurrently: Npgsql 11 generates CONCURRENTLY
+        // for both (MC0003, MC0018).
         Diagnostic diagnostic = Assert.Single(ex.Diagnostics);
         Assert.Equal(RuleIds.MC0001, diagnostic.RuleId);
         Assert.Equal("20261220211251_Ef11DropWidgetLegacy", diagnostic.MigrationId);

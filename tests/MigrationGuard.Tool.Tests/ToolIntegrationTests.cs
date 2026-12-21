@@ -132,6 +132,22 @@ public class ToolIntegrationTests
     }
 
     [Fact]
+    public void Run_AgainstFixtures_ReadsTheOneWayMigrationNamesTheBlankSafeToRunAndShowsCoverage()
+    {
+        (_, string output, _) = Run(new RunOptions
+        {
+            AssemblyPath = FixturesAssemblyPath(),
+            ContextName = "FixturesContext",
+            ConfigPath = WritePostgresConfig(),
+        });
+
+        Assert.Contains("Drops column \"Summary\"", output);
+        Assert.Contains("0 not analyzed", output);
+        Assert.Contains("note: [SafeToRun] for MC0001 on 20261221224140_DropOrderPayloadBlankReason has no reason", output);
+        Assert.Contains("Coverage: rules ran on 29 of 30 operations; 1 raw SQL operation(s) were not analyzed.", output);
+    }
+
+    [Fact]
     public void Run_SarifFormat_ProducesValidSarif()
     {
         (int exit, string output, _) = Run(new RunOptions

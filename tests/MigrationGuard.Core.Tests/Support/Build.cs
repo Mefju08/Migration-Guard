@@ -44,6 +44,12 @@ internal static class Build
     public static CreateIndexOperation CreateIndex(string table, string name, params string[] columns) =>
         new() { Table = table, Name = name, Columns = columns.Length == 0 ? ["Col"] : columns };
 
+    public static T Annotated<T>(T operation, string annotation, object? value) where T : MigrationOperation
+    {
+        operation.AddAnnotation(annotation, value);
+        return operation;
+    }
+
     public static CreateTableOperation CreateTable(string name, params AddColumnOperation[] columns)
     {
         var op = new CreateTableOperation { Name = name };
@@ -115,19 +121,11 @@ internal static class Build
             IsStored = stored,
         };
 
-    public static AddColumnOperation IdentityColumn(string table, string name, string strategy = "IdentityByDefaultColumn")
-    {
-        var operation = new AddColumnOperation { Table = table, Name = name, ClrType = typeof(int) };
-        operation.AddAnnotation("Npgsql:ValueGenerationStrategy", strategy);
-        return operation;
-    }
+    public static AddColumnOperation IdentityColumn(string table, string name, string strategy = "IdentityByDefaultColumn") =>
+        Annotated(new AddColumnOperation { Table = table, Name = name, ClrType = typeof(int) }, "Npgsql:ValueGenerationStrategy", strategy);
 
-    public static AddColumnOperation MySqlIdentityColumn(string table, string name, string strategy = "IdentityColumn")
-    {
-        var operation = new AddColumnOperation { Table = table, Name = name, ClrType = typeof(int) };
-        operation.AddAnnotation("MySql:ValueGenerationStrategy", strategy);
-        return operation;
-    }
+    public static AddColumnOperation MySqlIdentityColumn(string table, string name, string strategy = "IdentityColumn") =>
+        Annotated(new AddColumnOperation { Table = table, Name = name, ClrType = typeof(int) }, "MySql:ValueGenerationStrategy", strategy);
 
     public static AddColumnOperation ColumnOfType(string table, string name, string columnType) =>
         new() { Table = table, Name = name, ClrType = typeof(string), ColumnType = columnType, IsNullable = true };

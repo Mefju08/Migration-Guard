@@ -5,7 +5,8 @@ namespace MigrationGuard.Core;
 /// <summary>
 /// Renders an analysis result as plain text: findings grouped per migration (the id is a header line,
 /// not repeated on every finding), an audit trail of <c>[SafeToRun]</c> acknowledgements with their
-/// recorded reasons, a summary and configuration notes. No colors here — the Tool adds ANSI on top.
+/// recorded reasons, a summary, the coverage line and configuration notes. No colors here — the Tool adds
+/// ANSI on top.
 /// </summary>
 public static class DiagnosticFormatter
 {
@@ -28,6 +29,7 @@ public static class DiagnosticFormatter
             if (result.BaselinedMigrationCount > 0)
                 sb.Append(" (").Append(result.AnalyzedMigrationCount).Append(" analyzed, ")
                   .Append(result.BaselinedMigrationCount).Append(" baselined)");
+            AppendCoverage(sb, result);
             AppendSuppressed(sb, result);
             AppendNotes(sb, result);
             return sb.ToString();
@@ -53,9 +55,28 @@ public static class DiagnosticFormatter
 
         AppendSuppressed(sb, result);
         AppendSummary(sb, result);
+        AppendCoverage(sb, result);
         AppendNotes(sb, result);
 
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// The coverage line shared by every report, or null when the result carries no operation counts.
+    /// "Rules ran on" is deliberate: it does not claim that a rule exists for every kind of operation.
+    /// </summary>
+    public static string? FormatCoverage(AnalysisResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        if (result.OperationCount == 0)
+            return null;
+
+        string coverage =
+            $"Coverage: rules ran on {result.OperationCount - result.UnanalyzedSqlCount} of {result.OperationCount} operations";
+        return result.UnanalyzedSqlCount == 0
+            ? coverage + "."
+            : $"{coverage}; {result.UnanalyzedSqlCount} raw SQL operation(s) were not analyzed.";
     }
 
     private static void AppendHeader(StringBuilder sb, AnalysisResult result)
@@ -113,6 +134,12 @@ public static class DiagnosticFormatter
             sb.Append(", ").Append(result.BaselinedMigrationCount).Append(" baselined");
 
         sb.Append('.');
+    }
+
+    private static void AppendCoverage(StringBuilder sb, AnalysisResult result)
+    {
+        if (FormatCoverage(result) is { } coverage)
+            sb.Append('\n').Append(coverage);
     }
 
     private static void AppendNotes(StringBuilder sb, AnalysisResult result)
