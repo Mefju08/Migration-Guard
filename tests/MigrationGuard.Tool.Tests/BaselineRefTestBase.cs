@@ -9,7 +9,7 @@ public abstract class BaselineRefTestBase : IDisposable
     protected const string DropCustomerBio = "20260716160227_DropCustomerBio";
 
     /// <summary>Migrations of FixturesContext; grows with every fixture added to it.</summary>
-    protected const int FixtureMigrationCount = 22;
+    protected const int FixtureMigrationCount = 24;
 
     protected BaselineRefTestBase() => WriteConfig(baseline: null);
 

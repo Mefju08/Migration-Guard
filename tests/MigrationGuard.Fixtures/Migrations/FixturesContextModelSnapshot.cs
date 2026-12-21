@@ -106,6 +106,10 @@ namespace MigrationGuard.Fixtures.Migrations
 
                     b.HasIndex("CustomerId");
 
+                    b.HasIndex("Remarks");
+
+                    b.HasIndex("Sequence");
+
                     b.HasIndex("Total");
 
                     b.ToTable("Orders", t =>

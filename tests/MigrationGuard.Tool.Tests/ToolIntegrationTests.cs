@@ -144,7 +144,7 @@ public class ToolIntegrationTests
         Assert.Contains("Drops column \"Summary\"", output);
         Assert.Contains("0 not analyzed", output);
         Assert.Contains("note: [SafeToRun] for MC0001 on 20261221224140_DropOrderPayloadBlankReason has no reason", output);
-        Assert.Contains("Coverage: rules ran on 29 of 30 operations; 1 raw SQL operation(s) were not analyzed.", output);
+        Assert.Contains("Coverage: rules ran on 31 of 32 operations; 1 raw SQL operation(s) were not analyzed.", output);
     }
 
     [Fact]
