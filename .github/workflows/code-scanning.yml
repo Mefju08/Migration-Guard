@@ -28,13 +28,12 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
-            11.0.x
+          dotnet-version: 11.0.x
 
-      - name: Build
-        run: dotnet build MigrationGuard.sln --configuration Release
+      - name: Build the tool and the fixtures
+        run: |
+          dotnet build src/MigrationGuard.Tool --configuration Release --framework net11.0
+          dotnet build tests/MigrationGuard.Fixtures --configuration Release
 
       - name: Analyze the fixtures
         run: |
@@ -47,30 +46,20 @@ jobs:
             --format sarif > migrationguard.sarif || exit_code=$?
           test "$exit_code" -eq 1
 
-      # TEMPORARY trial (release 0.6.0, stage e2): what does GitHub accept? Removed before the stage ends.
-      - name: Trial files
+      # GitHub rejects the whole file when one result has no file. A path that is not in the repository is
+      # accepted, but its alert cannot be shown next to the code. Both have to be caught here.
+      - name: Check that every finding points at a file in the repository
         run: |
-          jq '.runs[0].results |= map(.locations[0].physicalLocation = {
-                artifactLocation: { uri: ("tests/MigrationGuard.Fixtures/Migrations/" + .locations[0].logicalLocations[0].name + ".cs"), uriBaseId: "%SRCROOT%" },
-                region: { startLine: 13 } })' migrationguard.sarif > trial-located.sarif
-          jq '.runs[0].results[0].locations[0].physicalLocation.artifactLocation = { uri: "file:///app/App/Migrations/X.cs" }' trial-located.sarif > trial-outside.sarif
+          set -euo pipefail
+          jq -r '.runs[0].results[].locations[0].physicalLocation.artifactLocation.uri // "(none)"' migrationguard.sarif > uris.txt
+          test -s uris.txt
+          sort -u uris.txt | while read -r uri; do
+            test -f "$uri" || { echo "::error::a finding points at '$uri', which is not a file in the repository"; exit 1; }
+          done
 
-      - name: Trial 0 - no physicalLocation
+      # Waits for GitHub to process the file, so a rejected upload fails the job.
+      - name: Upload to code scanning
         uses: github/codeql-action/upload-sarif@v4
-        continue-on-error: true
         with:
           sarif_file: migrationguard.sarif
-          category: trial-0
-
-      - name: Trial 5 - a file outside the repository
-        uses: github/codeql-action/upload-sarif@v4
-        continue-on-error: true
-        with:
-          sarif_file: trial-outside.sarif
-          category: trial-5
-
-      - name: Trial 1 - every result located
-        uses: github/codeql-action/upload-sarif@v4
-        with:
-          sarif_file: trial-located.sarif
           category: migrationguard-fixtures
