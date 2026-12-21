@@ -275,7 +275,7 @@ Dogfooded `MigrationGuard.Testing` 0.1.0 in a production service — net10.0, EF
 Consumed from a local folder feed because 0.1.0 is not on nuget.org yet.
 
 **It worked and it found real issues on the first run**: two blocking unique-index builds
-(`IX_Tenants_Host`, `IX_Tenants_Name`) in a migration that shipped in December 2025. All 5 of the project's
+(`IX_Tenants_Host`, `IX_Tenants_Name`) in a migration that had already shipped. All 5 of the project's
 migrations were analyzed (`0 not analyzed`) in ~0.5 s with no database and no container.
 
 Resolution followed the README's own decision guide: `Tenants` holds ~20 rows, so the finding is formally
