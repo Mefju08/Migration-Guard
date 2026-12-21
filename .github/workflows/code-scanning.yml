@@ -1,0 +1,76 @@
+name: Code scanning
+
+# Uploads this tool's own SARIF for the fixture migrations, so every pull request proves that GitHub
+# accepts the file and annotates the migration. The fixtures contain dangerous migrations on purpose:
+# the "Code scanning results" check can be red on a pull request that adds one.
+#
+# Pull requests only: an analysis of the default branch would leave permanent alerts for fixtures that are
+# meant to be wrong.
+on:
+  pull_request:
+    branches: [ main, master ]
+
+permissions: {}
+
+jobs:
+  upload-fixtures:
+    # A pull request from a fork, or from Dependabot, gets a read-only token and cannot upload.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+            11.0.x
+
+      - name: Build
+        run: dotnet build MigrationGuard.sln --configuration Release
+
+      - name: Analyze the fixtures
+        run: |
+          # The fixtures reference several providers, so the provider cannot be detected.
+          echo '{ "provider": "postgresql", "providerVersion": 17 }' > "$RUNNER_TEMP/migrationguard.json"
+          exit_code=0
+          dotnet src/MigrationGuard.Tool/bin/Release/net11.0/MigrationGuard.Tool.dll \
+            --assembly tests/MigrationGuard.Fixtures/bin/Release/net8.0/MigrationGuard.Fixtures.dll \
+            --context FixturesContext --config "$RUNNER_TEMP/migrationguard.json" \
+            --format sarif > migrationguard.sarif || exit_code=$?
+          test "$exit_code" -eq 1
+
+      # TEMPORARY trial (release 0.6.0, stage e2): what does GitHub accept? Removed before the stage ends.
+      - name: Trial files
+        run: |
+          jq '.runs[0].results |= map(.locations[0].physicalLocation = {
+                artifactLocation: { uri: ("tests/MigrationGuard.Fixtures/Migrations/" + .locations[0].logicalLocations[0].name + ".cs"), uriBaseId: "%SRCROOT%" },
+                region: { startLine: 13 } })' migrationguard.sarif > trial-located.sarif
+          jq '.runs[0].results[0].locations[0].physicalLocation.artifactLocation = { uri: "file:///app/App/Migrations/X.cs" }' trial-located.sarif > trial-outside.sarif
+
+      - name: Trial 0 - no physicalLocation
+        uses: github/codeql-action/upload-sarif@v4
+        continue-on-error: true
+        with:
+          sarif_file: migrationguard.sarif
+          category: trial-0
+
+      - name: Trial 5 - a file outside the repository
+        uses: github/codeql-action/upload-sarif@v4
+        continue-on-error: true
+        with:
+          sarif_file: trial-outside.sarif
+          category: trial-5
+
+      - name: Trial 1 - every result located
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trial-located.sarif
+          category: migrationguard-fixtures
