@@ -23,7 +23,8 @@ internal sealed class DropColumnOrTableRule : IMigrationRule
                         migration.Id,
                         $"Drops column \"{drop.Name}\" from \"{drop.Table}\". During a rolling deploy, old app instances still read/write this column.",
                         "Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.",
-                        RuleDocs.Link(Id));
+                        RuleDocs.Link(Id),
+                        migration.LocationOf(op));
                     break;
 
                 case DropTableOperation dropTable:
@@ -33,7 +34,8 @@ internal sealed class DropColumnOrTableRule : IMigrationRule
                         migration.Id,
                         $"Drops table \"{dropTable.Name}\". During a rolling deploy, old app instances still reference this table.",
                         "Expand → migrate → contract: stop using the table and deploy first, then drop it in a later migration.",
-                        RuleDocs.Link(Id));
+                        RuleDocs.Link(Id),
+                        migration.LocationOf(op));
                     break;
             }
         }

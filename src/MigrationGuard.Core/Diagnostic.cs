@@ -10,10 +10,14 @@ namespace MigrationGuard.Core;
 /// <param name="Message">What is dangerous and why.</param>
 /// <param name="SafeAlternative">Short description of the safe path, if any.</param>
 /// <param name="DocsLink">Link to the rule's documentation page, if any.</param>
+/// <param name="Location">Where the operation is in the source, usually
+/// <see cref="MigrationInfo.LocationOf"/>. When a rule leaves it out, the engine fills in
+/// <see cref="MigrationInfo.Location"/>.</param>
 public sealed record Diagnostic(
     string RuleId,
     Severity Severity,
     string MigrationId,
     string Message,
     string? SafeAlternative = null,
-    string? DocsLink = null);
+    string? DocsLink = null,
+    SourceLocation? Location = null);

@@ -174,6 +174,7 @@ internal static class ToolRunner
                     migrations,
                     config.CreateContext(),
                     config.CreateOptions(baseline, notes));
+            result = new RepositoryPaths(options.WorkingDirectory).Map(result);
 
             if (format == "sarif")
             {

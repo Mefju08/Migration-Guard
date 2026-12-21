@@ -7,12 +7,15 @@ namespace MigrationGuard.Tool;
 /// <summary>
 /// Renders an analysis result as SARIF 2.1.0 (drives GitHub PR annotations). Beyond the findings, it
 /// carries the same signals the text report shows so nothing goes silently missing in SARIF mode:
-/// per-migration read failures become an unsuccessful invocation with error notifications, the coverage
-/// line and notes (e.g. "provider not configured") become note notifications, and <c>[SafeToRun]</c>
-/// acknowledgements appear as SARIF-suppressed results. stdout stays pure JSON.
+/// per-migration read failures become an unsuccessful invocation with error notifications, while the
+/// coverage line, notes (e.g. "provider not configured") and <c>[SafeToRun]</c> acknowledgements become note
+/// notifications. Acknowledgements are not results with <c>suppressions</c>, because GitHub opens an alert for
+/// those too (ADR-005). stdout stays pure JSON.
 /// </summary>
 internal static class SarifReport
 {
+    private const string RepositoryRoot = "%SRCROOT%";
+
     private static string InformationUri => RuleDocs.RepositoryUrl;
 
     public static string Render(AnalysisResult result, IReadOnlyList<string> failures)
@@ -20,25 +23,17 @@ internal static class SarifReport
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(failures);
 
-        IReadOnlyList<Diagnostic> suppressedDiagnostics = result.Suppressed.Select(s => s.Diagnostic).ToArray();
-
         var rules = new JsonArray();
-        IEnumerable<string> ruleIds = result.Diagnostics.Concat(suppressedDiagnostics)
-            .Select(d => d.RuleId).Distinct(StringComparer.Ordinal);
-        foreach (string ruleId in ruleIds)
-            rules.Add(new JsonObject { ["id"] = ruleId, ["name"] = ruleId, ["helpUri"] = RuleDocs.Link(ruleId) });
+        foreach (string ruleId in result.Diagnostics.Select(d => d.RuleId).Distinct(StringComparer.Ordinal))
+            rules.Add(RuleObject(ruleId));
 
         var results = new JsonArray();
         foreach (Diagnostic d in result.Diagnostics)
-            results.Add(ResultObject(d, suppressed: false, reason: null));
-        foreach (SuppressedDiagnostic s in result.Suppressed)
-            results.Add(ResultObject(s.Diagnostic, suppressed: true, reason: s.Reason));
+            results.Add(ResultObject(d));
 
         var notifications = new JsonArray();
-        foreach (string failure in failures)
-            notifications.Add(Notification("error", $"could not analyze: {failure}"));
-        foreach (string note in Notes(result))
-            notifications.Add(Notification("note", note));
+        foreach ((string level, string text) in Messages(result, failures))
+            notifications.Add(Notification(level, text));
 
         var invocation = new JsonObject { ["executionSuccessful"] = failures.Count == 0 };
         if (notifications.Count > 0)
@@ -60,6 +55,10 @@ internal static class SarifReport
                         ["rules"] = rules,
                     },
                 },
+                ["originalUriBaseIds"] = new JsonObject
+                {
+                    [RepositoryRoot] = new JsonObject { ["description"] = Text("The root of the repository.") },
+                },
                 ["invocations"] = new JsonArray(invocation),
                 ["results"] = results,
             }),
@@ -72,47 +71,99 @@ internal static class SarifReport
     /// person why it failed or that provider rules were off (stdout stays pure JSON).</summary>
     public static void WriteSideChannel(TextWriter error, AnalysisResult result, IReadOnlyList<string> failures)
     {
-        foreach (string failure in failures)
-            error.WriteLine($"could not analyze: {failure}");
-        foreach (string note in Notes(result))
-            error.WriteLine($"note: {note}");
+        foreach ((string level, string text) in Messages(result, failures))
+            error.WriteLine(level == "error" ? text : $"{level}: {text}");
     }
 
-    private static IEnumerable<string> Notes(AnalysisResult result) =>
-        DiagnosticFormatter.FormatCoverage(result) is { } coverage ? [coverage, .. result.Notes] : result.Notes;
-
-    private static JsonObject ResultObject(Diagnostic d, bool suppressed, string? reason)
+    /// <summary>Everything besides the findings, with its SARIF notification level.</summary>
+    private static IEnumerable<(string Level, string Text)> Messages(AnalysisResult result, IReadOnlyList<string> failures)
     {
-        var obj = new JsonObject
+        foreach (string failure in failures)
+            yield return ("error", $"could not analyze: {failure}");
+        if (MissingFilesWarning(result) is { } warning)
+            yield return ("warning", warning);
+        if (DiagnosticFormatter.FormatCoverage(result) is { } coverage)
+            yield return ("note", coverage);
+        foreach (SuppressedDiagnostic s in result.Suppressed)
+            yield return ("note", $"acknowledged by [SafeToRun]: {s.Diagnostic.RuleId} {s.Diagnostic.MigrationId} — {s.Reason}");
+        foreach (string note in result.Notes)
+            yield return ("note", note);
+    }
+
+    /// <summary>
+    /// Checked on GitHub (ADR-005): one result without a file makes it reject the whole upload. The results
+    /// stay in the report anyway — leaving them out would turn a finding into a false "clean", and other
+    /// consumers of SARIF accept them.
+    /// </summary>
+    private static string? MissingFilesWarning(AnalysisResult result)
+    {
+        int missing = result.Diagnostics.Count(d => d.Location is null);
+        return missing == 0
+            ? null
+            : $"{missing} finding(s) have no source file and line, and GitHub code scanning rejects a SARIF file " +
+              "with such results (\"expected a physical location\"). The assembly needs its portable debug " +
+              "symbols: build with DebugType portable and keep the .pdb next to the .dll, or use DebugType embedded.";
+    }
+
+    private static JsonObject RuleObject(string ruleId) => new()
+    {
+        ["id"] = ruleId,
+        ["name"] = ruleId,
+        ["shortDescription"] = Text(RuleDocs.Title(ruleId) ?? ruleId),
+        ["fullDescription"] = Text(RuleDocs.Summary(ruleId) ?? ruleId),
+        ["help"] = Text($"How to fix it: {RuleDocs.Link(ruleId)}"),
+        ["helpUri"] = RuleDocs.Link(ruleId),
+    };
+
+    private static JsonObject ResultObject(Diagnostic d)
+    {
+        var location = new JsonObject
+        {
+            ["logicalLocations"] = new JsonArray(new JsonObject
+            {
+                ["name"] = d.MigrationId,
+                ["kind"] = "resource",
+            }),
+        };
+        if (d.Location is { } source)
+            location["physicalLocation"] = new JsonObject
+            {
+                ["artifactLocation"] = ArtifactLocation(source.FilePath),
+                ["region"] = new JsonObject { ["startLine"] = source.Line },
+            };
+
+        return new JsonObject
         {
             ["ruleId"] = d.RuleId,
             ["level"] = Level(d.Severity),
-            ["message"] = new JsonObject { ["text"] = MessageText(d) },
-            ["locations"] = new JsonArray(new JsonObject
-            {
-                ["logicalLocations"] = new JsonArray(new JsonObject
-                {
-                    ["name"] = d.MigrationId,
-                    ["kind"] = "resource",
-                }),
-            }),
+            ["message"] = Text(MessageText(d)),
+            ["locations"] = new JsonArray(location),
         };
+    }
 
-        if (suppressed)
-            obj["suppressions"] = new JsonArray(new JsonObject
-            {
-                ["kind"] = "external",
-                ["justification"] = reason,
-            });
+    /// <summary>A path in the repository is relative by now (<see cref="RepositoryPaths"/>); any other is the
+    /// build machine's and only makes sense as an absolute address.</summary>
+    private static JsonObject ArtifactLocation(string path)
+    {
+        string[] segments = path.Replace('\\', '/').Split('/');
+        bool startsWithDrive = segments[0].Length == 2 && segments[0][1] == ':';
+        string uri = string.Join('/', segments.Select((segment, index) =>
+            index == 0 && startsWithDrive ? segment : Uri.EscapeDataString(segment)));
 
-        return obj;
+        if (startsWithDrive)
+            return new JsonObject { ["uri"] = $"file:///{uri}" };
+        return segments[0].Length == 0
+            ? new JsonObject { ["uri"] = $"file://{uri}" }
+            : new JsonObject { ["uri"] = uri, ["uriBaseId"] = RepositoryRoot };
     }
 
     private static JsonObject Notification(string level, string text) => new()
     {
         ["level"] = level,
-        ["message"] = new JsonObject { ["text"] = text },
+        ["message"] = Text(text),
     };
+
+    private static JsonObject Text(string text) => new() { ["text"] = text };
 
     private static string Level(Severity severity) => severity switch
     {

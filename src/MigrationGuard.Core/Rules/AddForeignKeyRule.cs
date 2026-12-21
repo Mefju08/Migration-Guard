@@ -26,7 +26,8 @@ internal sealed class AddForeignKeyRule : IMigrationRule
                     migration.Id,
                     $"Adds foreign key \"{fk.Name}\" on \"{fk.Table}\". {ctx.Provider.AddForeignKeyRisk}",
                     ctx.Provider.AddForeignKeySafeAlternative,
-                    RuleDocs.Link(Id));
+                    RuleDocs.Link(Id),
+                    migration.LocationOf(op));
             }
         }
     }

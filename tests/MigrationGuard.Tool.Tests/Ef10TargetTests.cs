@@ -64,6 +64,7 @@ public class Ef10TargetTests
         Assert.DoesNotContain("could not analyze", output);
         Assert.Contains("0 not analyzed", output);
         Assert.Contains("MC0001", output);
+        Assert.Contains("20260717115206_Ef10DropWidgetLegacy.cs:13", output); // the DropColumn statement (ADR-005)
     }
 #else
     [Fact]

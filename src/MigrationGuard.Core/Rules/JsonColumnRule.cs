@@ -25,7 +25,8 @@ internal sealed class JsonColumnRule : IMigrationRule
                     migration.Id,
                     $"Column \"{column.Name}\" on \"{column.Table}\" uses type \"{column.ColumnType}\". {ctx.Provider.DisplayName} documentation recommends jsonb for most applications.",
                     ctx.Provider.JsonColumnSafeAlternative,
-                    RuleDocs.Link(Id));
+                    RuleDocs.Link(Id),
+                    migration.LocationOf(op));
             }
         }
     }

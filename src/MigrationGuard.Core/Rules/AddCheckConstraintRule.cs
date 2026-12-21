@@ -27,7 +27,8 @@ internal sealed class AddCheckConstraintRule : IMigrationRule
                     migration.Id,
                     $"Adds check constraint \"{check.Name}\" to \"{check.Table}\". {ctx.Provider.AddCheckConstraintRisk}",
                     ctx.Provider.AddCheckConstraintSafeAlternative,
-                    RuleDocs.Link(Id));
+                    RuleDocs.Link(Id),
+                    migration.LocationOf(op));
             }
         }
     }

@@ -191,6 +191,18 @@ public class MigrationCheckEndToEndTests
     }
 
     [Fact]
+    public void Report_PointsAtTheStatementWithThePathTheIdeCanOpen()
+    {
+        MigrationGuardException ex = Assert.Throws<MigrationGuardException>(() =>
+            MigrationCheck.Assert<FixturesContext>(Postgres));
+
+        Diagnostic finding = ex.Diagnostics.Single(d => d.MigrationId == "20260716160205_CreateCustomerEmailIndex");
+        Assert.Equal(13, finding.Location?.Line);
+        Assert.EndsWith("20260716160205_CreateCustomerEmailIndex.cs", finding.Location?.FilePath, StringComparison.Ordinal);
+        Assert.Contains($"      at: {finding.Location!.FilePath}:13\n", ex.Message);
+    }
+
+    [Fact]
     public void Report_NamesTheBlankSafeToRunAndCountsEveryAnalyzedOperation()
     {
         MigrationGuardException ex = Assert.Throws<MigrationGuardException>(() =>

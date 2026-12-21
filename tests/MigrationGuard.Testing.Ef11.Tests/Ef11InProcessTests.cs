@@ -24,4 +24,19 @@ public class Ef11InProcessTests
         Assert.Equal("20261220211251_Ef11DropWidgetLegacy", diagnostic.MigrationId);
         Assert.Contains("MC0001", ex.Message);
     }
+
+    [Fact]
+    public void Read_SymbolsEmbeddedInTheAssembly_GiveTheStatementAndTheFirstLineOfUp()
+    {
+        MigrationInfo migration = MigrationLoader
+            .Load(typeof(Ef11Context).Assembly, typeof(Ef11Context), DbProvider.PostgreSql(17).ActiveProvider)
+            .Single(m => m.Id == "20261220211251_Ef11DropWidgetLegacy");
+
+        SourceLocation? statement = migration.LocationOf(Assert.Single(migration.UpOperations));
+        Assert.EndsWith("20261220211251_Ef11DropWidgetLegacy.cs", statement?.FilePath, StringComparison.Ordinal);
+        Assert.Equal(13, statement?.Line);
+        Assert.Equal(statement?.FilePath, migration.Location?.FilePath);
+        // An optimized build starts at the first statement, a debug build at the opening brace above it.
+        Assert.InRange(migration.Location!.Line, 12, 13);
+    }
 }

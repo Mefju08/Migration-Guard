@@ -15,8 +15,9 @@ internal sealed class RunOptions
     /// <summary>When set, migrations already present on this git ref are skipped like baselined ones.</summary>
     public string? BaselineRef { get; init; }
 
-    /// <summary>Where git runs for <see cref="BaselineRef"/>. Overridable only so tests can point at a
-    /// temporary repository without changing the process-wide current directory.</summary>
+    /// <summary>Where git runs for <see cref="BaselineRef"/>, and where the search for the repository root
+    /// that source paths are relative to starts. Overridable only so tests can point at a temporary
+    /// repository without changing the process-wide current directory.</summary>
     public string WorkingDirectory { get; init; } = Environment.CurrentDirectory;
 
     /// <summary>The <c>PATH</c> value git is looked up in; overridable for the same reason.</summary>

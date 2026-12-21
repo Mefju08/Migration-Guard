@@ -3,7 +3,8 @@
 - **Status**: Accepted
 - **Date**: 2026-07-16
 - **Phase**: 0 (spike / decision gate)
-- **Related**: ADR-001 (analysis layer — semantic model, not Roslyn/SQL), SPEC §2, §7 (Phase 0), §9
+- **Related**: ADR-001 (analysis layer — semantic model, not Roslyn/SQL), ADR-005 (the loader now runs `Up` itself
+  instead of reading `UpOperations`), SPEC §2, §7 (Phase 0), §9
 
 ## Context
 

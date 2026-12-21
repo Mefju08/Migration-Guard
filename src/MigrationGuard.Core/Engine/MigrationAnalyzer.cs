@@ -74,8 +74,9 @@ public sealed class MigrationAnalyzer
                 if (IsDisabled(rule.Id, options.SeverityOverrides))
                     continue;
 
-                foreach (Diagnostic diagnostic in rule.Analyze(migration, ctx))
+                foreach (Diagnostic found in rule.Analyze(migration, ctx))
                 {
+                    Diagnostic diagnostic = found.Location is null ? found with { Location = migration.Location } : found;
                     if (migration.FindSuppression(diagnostic.RuleId) is { } suppression)
                     {
                         suppressed.Add(new SuppressedDiagnostic(diagnostic, suppression.Reason));

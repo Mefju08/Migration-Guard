@@ -17,8 +17,8 @@ internal sealed class LockTimeoutRule : IMigrationRule
         if (recommendation is null)
             yield break;
 
-        bool touchesLargeTable = migration.UpOperations.Any(op => ctx.IsLargeTable(Ops.TableOf(op)));
-        if (!touchesLargeTable)
+        MigrationOperation? onLargeTable = migration.UpOperations.FirstOrDefault(op => ctx.IsLargeTable(Ops.TableOf(op)));
+        if (onLargeTable is null)
             yield break;
 
         bool setsLockTimeout = migration.UpOperations.Any(op => op is SqlOperation sql && Ops.MentionsLockTimeout(sql.Sql));
@@ -31,6 +31,7 @@ internal sealed class LockTimeoutRule : IMigrationRule
             migration.Id,
             "Migration touches a large table but sets no lock_timeout; a blocked statement can queue behind it.",
             recommendation,
-            RuleDocs.Link(Id));
+            RuleDocs.Link(Id),
+            migration.LocationOf(onLargeTable));
     }
 }

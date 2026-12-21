@@ -54,7 +54,7 @@ public abstract class BaselineRefTestBase : IDisposable
         File.WriteAllText(ConfigPath, JsonSerializer.Serialize(
             new { provider = "postgresql", providerVersion = 16, baseline }));
 
-    protected static string FixturesAssemblyPath() => Path.Combine(
+    internal static string FixturesAssemblyPath() => Path.Combine(
         TempGitRepository.TestsDirectory(), "MigrationGuard.Fixtures", "bin",
         Directory.GetParent(Path.GetDirectoryName(typeof(BaselineRefTestBase).Assembly.Location)!)!.Name, // Debug / Release
         "net8.0", "MigrationGuard.Fixtures.dll");

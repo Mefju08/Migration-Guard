@@ -9,18 +9,24 @@ namespace MigrationGuard.Core;
 /// </summary>
 public sealed class MigrationInfo
 {
+    private readonly IReadOnlyDictionary<MigrationOperation, SourceLocation>? _operationLocations;
+
     public MigrationInfo(
         string id,
         IReadOnlyList<MigrationOperation> upOperations,
         IReadOnlyList<MigrationOperation> downOperations,
         IReadOnlyList<SafeToRunSuppression>? suppressions = null,
-        Version? providerPackageVersion = null)
+        Version? providerPackageVersion = null,
+        SourceLocation? location = null,
+        IReadOnlyDictionary<MigrationOperation, SourceLocation>? operationLocations = null)
     {
         Id = id ?? throw new ArgumentNullException(nameof(id));
         UpOperations = upOperations ?? throw new ArgumentNullException(nameof(upOperations));
         DownOperations = downOperations ?? throw new ArgumentNullException(nameof(downOperations));
         Suppressions = suppressions ?? Array.Empty<SafeToRunSuppression>();
         ProviderPackageVersion = providerPackageVersion;
+        Location = location;
+        _operationLocations = operationLocations;
     }
 
     /// <summary>Migration id, e.g. <c>"20260716152343_AddUserIndex"</c>.</summary>
@@ -38,6 +44,17 @@ public sealed class MigrationInfo
     /// behavior depends on it, not on the database version.
     /// </summary>
     public Version? ProviderPackageVersion { get; }
+
+    /// <summary>The first line of <c>Up</c>, or null when unknown (hand-built migrations, or an assembly
+    /// without readable debug symbols).</summary>
+    public SourceLocation? Location { get; }
+
+    /// <summary>The statement in <c>Up</c> that added <paramref name="operation"/>, or null when unknown.</summary>
+    public SourceLocation? LocationOf(MigrationOperation operation)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        return _operationLocations?.GetValueOrDefault(operation);
+    }
 
     /// <summary>
     /// True if a <c>[SafeToRun]</c> annotation suppresses the given rule for this migration. An annotation

@@ -27,7 +27,8 @@ internal sealed class AddUniqueConstraintRule : IMigrationRule
                     migration.Id,
                     $"Adds unique constraint \"{unique.Name}\" to \"{unique.Table}\". {ctx.Provider.AddUniqueConstraintRisk}",
                     ctx.Provider.AddUniqueConstraintSafeAlternative,
-                    RuleDocs.Link(Id));
+                    RuleDocs.Link(Id),
+                    migration.LocationOf(op));
             }
         }
     }

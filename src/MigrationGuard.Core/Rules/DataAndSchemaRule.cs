@@ -13,7 +13,8 @@ internal sealed class DataAndSchemaRule : IMigrationRule
 
     public IEnumerable<Diagnostic> Analyze(MigrationInfo migration, AnalysisContext ctx)
     {
-        if (!migration.UpOperations.Any(Ops.IsUpdateOrDelete))
+        MigrationOperation? dataChange = migration.UpOperations.FirstOrDefault(Ops.IsUpdateOrDelete);
+        if (dataChange is null)
             yield break;
 
         bool hasSchemaChange = migration.UpOperations.Any(Ops.IsSchemaChange);
@@ -28,6 +29,7 @@ internal sealed class DataAndSchemaRule : IMigrationRule
             migration.Id,
             message,
             "Move the data change out of the migration into a separate, batched, out-of-band job that commits in chunks.",
-            RuleDocs.Link(Id));
+            RuleDocs.Link(Id),
+            migration.LocationOf(dataChange));
     }
 }

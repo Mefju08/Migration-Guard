@@ -1,7 +1,7 @@
 namespace MigrationGuard.Core;
 
 /// <summary>Outcome of an analysis run: the diagnostics plus convenience roll-ups.</summary>
-public sealed class AnalysisResult
+public sealed record AnalysisResult
 {
     public AnalysisResult(IReadOnlyList<Diagnostic> diagnostics)
         : this(diagnostics, Array.Empty<SuppressedDiagnostic>(), analyzedMigrationCount: 0, baselinedMigrationCount: 0, Array.Empty<string>())
@@ -26,34 +26,34 @@ public sealed class AnalysisResult
         UnanalyzedSqlCount = unanalyzedSqlCount;
     }
 
-    public IReadOnlyList<Diagnostic> Diagnostics { get; }
+    public IReadOnlyList<Diagnostic> Diagnostics { get; init; }
 
     /// <summary>
     /// Findings acknowledged via <c>[SafeToRun]</c> — excluded from <see cref="Diagnostics"/> but kept
     /// visible (with the recorded reason) so suppressions stay auditable instead of vanishing.
     /// </summary>
-    public IReadOnlyList<SuppressedDiagnostic> Suppressed { get; }
+    public IReadOnlyList<SuppressedDiagnostic> Suppressed { get; init; }
 
     /// <summary>Number of migrations analyzed (baselined ones excluded). 0 when unknown (hand-built results).</summary>
-    public int AnalyzedMigrationCount { get; }
+    public int AnalyzedMigrationCount { get; init; }
 
     /// <summary>Number of migrations skipped entirely because they are listed in the baseline.</summary>
-    public int BaselinedMigrationCount { get; }
+    public int BaselinedMigrationCount { get; init; }
 
     /// <summary>
     /// Number of <c>Up</c> operations in the analyzed migrations (baselined ones excluded). 0 when unknown
     /// (hand-built results).
     /// </summary>
-    public int OperationCount { get; }
+    public int OperationCount { get; init; }
 
     /// <summary>
     /// How many of <see cref="OperationCount"/> are raw SQL the rules cannot analyze. Counted by the engine
     /// with the definition MC0010 uses, but regardless of whether that rule is disabled or acknowledged.
     /// </summary>
-    public int UnanalyzedSqlCount { get; }
+    public int UnanalyzedSqlCount { get; init; }
 
     /// <summary>Configuration-level remarks (e.g. "provider not configured") rendered by the reports.</summary>
-    public IReadOnlyList<string> Notes { get; }
+    public IReadOnlyList<string> Notes { get; init; }
 
     public bool HasErrors => Diagnostics.Any(d => d.Severity == Severity.Error);
 
