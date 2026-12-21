@@ -1,10 +1,11 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
 
 namespace MigrationGuard.Core;
 
 /// <summary>Small, shared predicates over migration operations used by several rules. Text checks are
-/// deliberately naive <c>Contains</c> scans (SPEC §8: no SQL parsing anywhere).</summary>
-internal static class Ops
+/// deliberately naive scans (SPEC §8: no SQL parsing anywhere).</summary>
+internal static partial class Ops
 {
     public static string? TableOf(MigrationOperation op) => op switch
     {
@@ -82,12 +83,56 @@ internal static class Ops
     }
 
     /// <summary>
+    /// True when every statement of the operation is one the safe alternatives of MC0003, MC0008 or MC0018
+    /// tell the user to write. A closed list matched at the statement start; blank statements (the rest
+    /// after a final <c>;</c>) are ignored, but an operation with nothing else is not advice.
+    /// <c>#</c> is read as text, not as MySQL's comment: on PostgreSQL it is an operator
+    /// (<c>data #>> '{a}'</c>), and a comment there would hide the statements after it.
+    /// </summary>
+    public static bool IsOwnAdvice(SqlOperation operation)
+    {
+        // MySQL and MariaDB execute the content of these "comments".
+        if (Mentions(operation.Sql, "/*!") || Mentions(operation.Sql, "/*M!"))
+            return false;
+
+        string[] statements = SplitStatements(operation.Sql ?? string.Empty, hashComments: false)
+            .Select(statement => SkipLeadingComments(statement, hashComments: false))
+            .Where(statement => statement.Length > 0)
+            .ToArray();
+
+        return statements.Length > 0
+            && statements.All(statement =>
+                SetsOnlyLockTimeout(statement)
+                // Without suppressTransaction this is not the advice: PostgreSQL rejects CONCURRENTLY
+                // inside a transaction.
+                || (operation.SuppressTransaction && ConcurrentIndexStart().IsMatch(statement)));
+    }
+
+    /// <summary>Nothing may follow the value: T-SQL needs no <c>;</c> between statements and MySQL's SET
+    /// takes a list, so a match on the start alone could hide an UPDATE.</summary>
+    private static bool SetsOnlyLockTimeout(string statement)
+    {
+        Match match = SetLockTimeout().Match(statement);
+        return match.Success && SkipLeadingComments(statement[match.Length..], hashComments: false).Length == 0;
+    }
+
+    [GeneratedRegex(
+        @"\ASET\s+((SESSION|LOCAL)\s+)?(lock_timeout|lock_wait_timeout)\b\s*(=|TO\b)?\s*('[^']*'|-?\w+)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SetLockTimeout();
+
+    [GeneratedRegex(
+        @"\A(CREATE\s+(UNIQUE\s+)?|DROP\s+)INDEX\s+CONCURRENTLY\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ConcurrentIndexStart();
+
+    /// <summary>
     /// Splits on <c>;</c> that are outside single-quoted literals (with <c>''</c> escapes), PostgreSQL
     /// dollar-quoted strings (<c>$$...$$</c> / <c>$tag$...$tag$</c>), and <c>--</c> / <c>#</c> line
     /// comments and <c>/* */</c> block comments. An unterminated literal, dollar-quote or block comment
     /// swallows the rest — conservative: no statement gets fabricated from unparseable text.
     /// </summary>
-    private static IEnumerable<string> SplitStatements(string sql)
+    private static IEnumerable<string> SplitStatements(string sql, bool hashComments = true)
     {
         int start = 0;
         int i = 0;
@@ -119,7 +164,7 @@ internal static class Ops
                 int close = sql.IndexOf(delimiter, i + delimiter.Length, StringComparison.Ordinal);
                 i = close < 0 ? sql.Length : close + delimiter.Length;
             }
-            else if (IsLineCommentStart(sql, i))
+            else if (IsLineCommentStart(sql, i, hashComments))
             {
                 int newline = sql.IndexOf('\n', i);
                 i = newline < 0 ? sql.Length : newline + 1;
@@ -148,7 +193,7 @@ internal static class Ops
     /// <summary>Skips whitespace, <c>--</c> / <c>#</c> line comments and <c>/* */</c> block comments at
     /// the start of a statement. An unterminated block comment swallows the rest — nothing to match then
     /// anyway.</summary>
-    private static string SkipLeadingComments(string statement)
+    private static string SkipLeadingComments(string statement, bool hashComments = true)
     {
         int i = 0;
         while (i < statement.Length)
@@ -157,7 +202,7 @@ internal static class Ops
             {
                 i++;
             }
-            else if (IsLineCommentStart(statement, i))
+            else if (IsLineCommentStart(statement, i, hashComments))
             {
                 int newline = statement.IndexOf('\n', i);
                 if (newline < 0)
@@ -181,8 +226,8 @@ internal static class Ops
     }
 
     /// <summary>A line comment starts at <c>--</c> (all providers) or <c>#</c> (MySQL).</summary>
-    private static bool IsLineCommentStart(string sql, int i) =>
-        sql[i] == '#'
+    private static bool IsLineCommentStart(string sql, int i, bool hashComments) =>
+        (hashComments && sql[i] == '#')
         || (sql[i] == '-' && i + 1 < sql.Length && sql[i + 1] == '-');
 
     /// <summary>

@@ -96,7 +96,8 @@ internal static class Build
 
     public static DeleteDataOperation DeleteData(string table) => new() { Table = table };
 
-    public static SqlOperation Sql(string sql) => new() { Sql = sql };
+    public static SqlOperation Sql(string sql, bool suppressTransaction = false) =>
+        new() { Sql = sql, SuppressTransaction = suppressTransaction };
 
     public static AddCheckConstraintOperation AddCheckConstraint(string table, string name) =>
         new() { Table = table, Name = name, Sql = "\"Qty\" >= 0" };
