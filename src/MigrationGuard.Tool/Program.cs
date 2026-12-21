@@ -22,6 +22,10 @@ var writeBaselineOption = new Option<string?>("--write-baseline")
 {
     Description = "Write every discovered migration id to this baseline file and exit (adoption in an existing project).",
 };
+var baselineRefOption = new Option<string?>("--baseline-ref")
+{
+    Description = "Skip migrations already present on this git ref (e.g. origin/main). Runs git in the current directory.",
+};
 
 var root = new RootCommand("MigrationGuard — analyze EF Core migrations for production-dangerous operations.")
 {
@@ -30,6 +34,7 @@ var root = new RootCommand("MigrationGuard — analyze EF Core migrations for pr
     configOption,
     formatOption,
     writeBaselineOption,
+    baselineRefOption,
 };
 
 root.SetAction(parseResult =>
@@ -42,6 +47,7 @@ root.SetAction(parseResult =>
         Format = parseResult.GetValue(formatOption) ?? "text",
         UseColor = !Console.IsOutputRedirected && Environment.GetEnvironmentVariable("NO_COLOR") is null,
         WriteBaselinePath = parseResult.GetValue(writeBaselineOption),
+        BaselineRef = parseResult.GetValue(baselineRefOption),
     };
 
     return ToolRunner.Run(options, Console.Out, Console.Error);

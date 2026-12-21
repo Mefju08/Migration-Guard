@@ -250,7 +250,9 @@ is identical in both modes. Do not proceed to Phase 1 until this decision is wri
   xUnit + FluentAssertions-free asserts (tests; use plain xUnit `Assert` —
   FluentAssertions is commercially licensed now).
 - Keep the engine synchronous — there is no I/O in analysis.
-- Do not implement SQL parsing anywhere. MC0010's text scan is a `Contains` check, max.
+- Do not implement SQL parsing anywhere. Raw-SQL checks look at the start of a statement, using the one
+  shared scan that splits on `;` outside literals and comments (MC0007, MC0009, and MC0010 for the
+  statements the tool itself recommends); MC0010's `CREATE INDEX` hint is a `Contains` check, max.
 - README last (Phase 4), but keep a running `docs/NOTES.md` with decisions as you go.
 - If NuGet.org is reachable, check that the `MigrationGuard` package ID is free
   (`dotnet package search MigrationGuard --exact-match`); if taken or unreachable,

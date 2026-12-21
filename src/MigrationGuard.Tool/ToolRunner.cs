@@ -23,6 +23,16 @@ internal static class ToolRunner
         if (format is not ("text" or "sarif"))
             return Fail(error, $"unknown --format '{options.Format}' (expected text|sarif).");
 
+        if (options.BaselineRef is not null)
+        {
+            // An unset CI variable must not quietly turn into "no baseline".
+            if (string.IsNullOrWhiteSpace(options.BaselineRef))
+                return Fail(error, "--baseline-ref requires a non-empty git ref.");
+            if (options.WriteBaselinePath is { Length: > 0 })
+                return Fail(error,
+                    "--baseline-ref cannot be combined with --write-baseline, which writes every migration id and exits.");
+        }
+
         string assemblyPath = Path.GetFullPath(options.AssemblyPath);
         if (!File.Exists(assemblyPath))
             return Fail(error, $"assembly not found: {assemblyPath}");
@@ -108,12 +118,20 @@ internal static class ToolRunner
             }
         }
 
-        IReadOnlySet<string> baseline;
+        var baseline = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        List<string> notes = detectionNote is null ? [] : [detectionNote];
         try
         {
-            baseline = config.BaselinePath is { Length: > 0 } baselinePath
-                ? BaselineLoader.Load(ResolveBaselinePath(baselinePath, assemblyPath))
-                : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (config.BaselinePath is { Length: > 0 } baselinePath)
+                baseline.UnionWith(BaselineLoader.Load(ResolveBaselinePath(baselinePath, assemblyPath)));
+
+            if (options.BaselineRef is { } baselineRef)
+            {
+                GitBaseline fromRef = GitBaseline.Read(baselineRef, options.WorkingDirectory, options.GitSearchPath);
+                baseline.UnionWith(fromRef.MigrationIds);
+                int present = migrationTypes.Count(type => fromRef.MigrationIds.Contains(MigrationLoader.MigrationIdOf(type)));
+                notes.Add($"{present} migration(s) present on {baselineRef} ({fromRef.ShortSha}) were skipped (--baseline-ref).");
+            }
         }
         catch (Exception ex)
         {
@@ -155,7 +173,7 @@ internal static class ToolRunner
                 .Analyze(
                     migrations,
                     config.CreateContext(),
-                    config.CreateOptions(baseline, detectionNote is null ? null : [detectionNote]));
+                    config.CreateOptions(baseline, notes));
 
             if (format == "sarif")
             {
@@ -169,9 +187,8 @@ internal static class ToolRunner
         }
         catch (Exception ex)
         {
-            // A rule (including a user-supplied one) must never take the process down with an
-            // unhandled exception — that would bypass the documented 0/1/2 exit codes and could read
-            // as anything to CI. Fail safe instead (ADR-002).
+            // A rule must never take the process down with an unhandled exception — that would bypass
+            // the documented 0/1/2 exit codes and could read as anything to CI. Fail safe instead (ADR-002).
             return Fail(error, $"analysis failed: {ex.GetType().Name}: {ex.Message}");
         }
 

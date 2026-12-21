@@ -50,12 +50,12 @@ MigrationGuard found 5 issues in 4 of 19 migrations:
 20260716160205_CreateCustomerEmailIndex
   MC0003 error: Creates index "IX_Customers_Email" on "Customers". On PostgreSQL a plain index build holds table locks for the duration of the build.
       safe: Build the index without holding a write lock: migrationBuilder.Sql("CREATE INDEX CONCURRENTLY ...", suppressTransaction: true). CONCURRENTLY cannot run inside a transaction.
-      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.4.0/docs/rules/MC0003.md
+      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.5.0/docs/rules/MC0003.md
 
 20260716160227_DropCustomerBio
   MC0001 error: Drops column "Bio" from "Customers". During a rolling deploy, old app instances still read/write this column.
       safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
-      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.4.0/docs/rules/MC0001.md
+      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.5.0/docs/rules/MC0001.md
 
 …
 
@@ -172,6 +172,25 @@ A relative path is resolved against the working directory first, then against th
 directory. If it resolves to nothing you get a `FileNotFoundException` — a configuration error, not a
 finding.
 
+**In a pull request the CLI needs no file at all.** Point `--baseline-ref` at the target branch and only
+the migrations that branch does not have are analyzed:
+
+```bash
+dotnet migration-check --assembly bin/Release/net10.0/MyApp.dll --context AppDbContext \
+    --baseline-ref origin/main
+```
+
+A migration counts as known when its id appears in a `[Migration("…")]` attribute of any `.cs` file on
+that ref. Known migrations are reported as baselined, together with those from a baseline file if you
+have one, and a `note:` says how many there were and on which commit. Two things to know:
+
+- An old migration *edited* on your branch keeps its id, so it is skipped.
+- The flag is for pull requests. On a push to `main`, `origin/main` is the commit being built, so every
+  migration is known and nothing is analyzed.
+
+It needs `git` on `PATH` and the ref's history in the checkout; see the
+[CI example](#continuous-integration) and [ADR-004](https://github.com/Mefju08/Migration-Guard/blob/master/docs/adr/ADR-004-git-baseline.md).
+
 ---
 
 ## Command-line tool
@@ -194,6 +213,7 @@ dotnet migration-check \
 | `--config` | no | Path to `migrationguard.json`; without it the provider is auto-detected from the assembly's references (a default version is assumed — a `note:` says so), falling back to provider-agnostic rules only |
 | `--format` | no | `text` (default) or `sarif` |
 | `--write-baseline` | no | Write every discovered migration id to this file and exit — adoption in an existing project |
+| `--baseline-ref` | no | Skip migrations already present on this git ref, e.g. `origin/main`. Runs `git` in the current directory, so run the tool inside the repository, with the ref fetched (`fetch-depth: 0` in GitHub Actions). Cannot be combined with `--write-baseline` |
 
 Real output — findings grouped per migration, `[SafeToRun]` acknowledgements kept visible for audit:
 
@@ -203,11 +223,11 @@ MigrationGuard found 3 issues in 2 of 19 migrations:
 20260716160227_DropCustomerBio
   MC0001 error: Drops column "Bio" from "Customers". …
       safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
-      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.4.0/docs/rules/MC0001.md
+      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.5.0/docs/rules/MC0001.md
 
 20260717063332_AddOrderSummaryWithBackfill
   MC0007 warning: Mixes a data change (UPDATE/DELETE) with schema changes …
-  MC0010 info: Raw SQL that MigrationGuard cannot analyze — review it manually …
+  MC0010 info: Raw SQL that MigrationGuard cannot analyze (1 operation(s)) — review it manually …
 
 acknowledged by [SafeToRun] (1):
   MC0003 20260716160326_CreateOrderTotalIndexSafe — Orders is small here; a blocking index build is acceptable.
@@ -223,7 +243,8 @@ reference — the report notes that provider-specific rules are inactive, so sil
 clean bill of health.
 
 **Exit codes:** `0` clean · `1` violations at Error severity · `2` tool failure — bad arguments, the
-assembly or context could not be loaded, or a migration could not be analyzed. Exit 2 is deliberate:
+assembly or context could not be loaded, the `--baseline-ref` could not be read, or a migration could not
+be analyzed. Exit 2 is deliberate:
 an unanalyzable migration must never be reported as clean ([ADR-002](https://github.com/Mefju08/Migration-Guard/blob/master/docs/adr/ADR-002-assembly-loading.md)).
 
 **Point `--assembly` at the application's build output** (the startup project's `bin/`, or `dotnet
@@ -286,6 +307,27 @@ jobs:
         run: exit 1
 ```
 
+**To judge only the migrations a pull request adds**, fetch the full history and pass the target branch:
+
+```yaml
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0            # the default checkout has a single commit and no origin/<base>
+
+      # … build and install the tool as above …
+
+      - name: Analyze new migrations
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}   # through env, not inline in run: — it is untrusted input
+        run: |
+          dotnet migration-check \
+            --assembly src/MyApp/bin/Release/net10.0/MyApp.dll \
+            --context AppDbContext \
+            --config migrationguard.json \
+            --baseline-ref "origin/$BASE_REF"
+```
+
 SARIF maps `Error → error`, `Warning → warning`, `Info → note`, and each result links back to that
 rule's documentation page. Note that a **tool failure** (exit 2) writes the reason to stderr and
 produces no SARIF, so check the step log when the upload has nothing to read.
@@ -312,6 +354,7 @@ Everything is available both in code and in `migrationguard.json`:
 | `providerVersion` | argument to `DbProvider.*` | Drives version-dependent rules; defaults to 16 / 2022 / 8 |
 | `largeTables` | `o.LargeTables = ["users"]` | Enables MC0008 and MC0011, which only matter at size |
 | `severity` | `o.Severity(id, Severity.Warning)` | `error` \| `warning` \| `info` \| `none` |
+| — | `o.AddRule(new NoTruncateRule())` | [Your own rule](#writing-your-own-rule), next to the built-in ones |
 | `baseline` | `o.Baseline = "..."` | JSON array of migration ids to skip |
 | — | `o.MigrationsAssembly = typeof(SomeMigration).Assembly` | When migrations live outside the context's assembly (`MigrationsAssembly(...)`) |
 | — | `o.AllowNoMigrations = true` | Permit a run that finds zero migrations (default: that throws — see below) |
@@ -391,8 +434,7 @@ fixture migrations.
 
 ## Writing your own rule
 
-`IMigrationRule` is public, and so is the engine — a rule is a pure function from a migration's
-operations to diagnostics:
+A rule implements `IMigrationRule` — a pure function from a migration's operations to diagnostics:
 
 ```csharp
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
@@ -416,8 +458,23 @@ public sealed class NoTruncateRule : IMigrationRule
 }
 ```
 
-`MigrationCheck.Assert` always uses the built-in rules, so to add your own, compose the engine directly
-— every piece of it is public API:
+Add it to the built-in set (requires `MigrationGuard.Testing` 0.5.0 or later):
+
+```csharp
+MigrationCheck.Assert<AppDbContext>(o =>
+{
+    o.Provider = DbProvider.PostgreSql(16);
+    o.AddRule(new NoTruncateRule());
+    o.Severity("APP0001", Severity.Warning);  // optional; AddRule must come first
+});
+```
+
+`[SafeToRun("APP0001", "…")]` and severity overrides work on your rules exactly as on the built-in ones —
+the engine keys both off the rule id. Ids must be unique, and `MC` followed by four digits is reserved for
+built-in rules, present and future, so pick a prefix of your own.
+
+The CLI runs only the built-in rules. To analyze without `MigrationCheck`, compose the engine directly —
+every piece of it is public API:
 
 ```csharp
 ProviderProfile provider = DbProvider.PostgreSql(16);
@@ -430,9 +487,6 @@ AnalysisResult result = analyzer.Analyze(migrations, new AnalysisContext(provide
 
 Assert.False(result.HasErrors, DiagnosticFormatter.FormatReport(result.Diagnostics));
 ```
-
-`[SafeToRun("APP0001", "…")]` and severity overrides work on your rules exactly as on the built-in ones —
-the engine keys both off the rule id.
 
 ---
 
@@ -451,8 +505,10 @@ No Roslyn, no SQL parsing, no database connection. The rationale, and what that 
 [ADR-001](https://github.com/Mefju08/Migration-Guard/blob/master/docs/adr/ADR-001-analysis-layer.md); the CLI's isolated assembly loading is in
 [ADR-002](https://github.com/Mefju08/Migration-Guard/blob/master/docs/adr/ADR-002-assembly-loading.md).
 
-The one thing it cannot read is raw `migrationBuilder.Sql(...)` — that is reported as MC0010 so you know
-the migration was not fully checked, rather than being silently passed.
+The one thing it cannot read is raw `migrationBuilder.Sql(...)` — that is reported as MC0010, once per
+migration, so you know it was not fully checked rather than silently passed. A few statements the tool itself
+recommends (`SET lock_timeout`, `CREATE`/`DROP INDEX CONCURRENTLY`) are recognized and not reported; the
+[rule page](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0010.md) has the exact list.
 
 ## Parity with strong_migrations
 
@@ -465,7 +521,7 @@ MySQL/MariaDB-specific checks have not yet been individually re-benchmarked agai
 (which is modeled from the MySQL 8.4 InnoDB Online DDL reference, not from strong_migrations' list).
 
 Feature parity: `safety_assured` → `[SafeToRun]` · `start_after` → baseline · `target_version` →
-`providerVersion` · custom checks → `IMigrationRule` · disabling a check → `o.Disable("MC0017")`.
+`providerVersion` · custom checks → `o.AddRule(...)` · disabling a check → `o.Disable("MC0017")`.
 
 Deliberately **out of scope**: strong_migrations' "safe by default" auto-rewriting and its lock/statement
 timeout and retry settings — those belong to a migration *runner*. MigrationGuard is an analyzer: MC0008

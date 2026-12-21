@@ -3,8 +3,9 @@ using Microsoft.EntityFrameworkCore.Migrations.Operations;
 namespace MigrationGuard.Core;
 
 /// <summary>
-/// MC0010 — a raw <see cref="SqlOperation"/> MigrationGuard cannot analyze; surfaced so a human knows
-/// the migration was not fully checked. As a best-effort hint only, it scans the SQL text for a
+/// MC0010 — raw <see cref="SqlOperation"/>s MigrationGuard cannot analyze; surfaced once per migration so
+/// a human knows it was not fully checked. Operations made only of statements the tool itself recommends
+/// (<see cref="Ops.IsOwnAdvice"/>) do not count. As a best-effort hint only, it scans the SQL text for a
 /// CREATE INDEX without CONCURRENTLY. No SQL parsing (SPEC §8). Provider-agnostic. Severity: Info.
 /// </summary>
 internal sealed class RawSqlRule : IMigrationRule
@@ -13,22 +14,25 @@ internal sealed class RawSqlRule : IMigrationRule
 
     public IEnumerable<Diagnostic> Analyze(MigrationInfo migration, AnalysisContext ctx)
     {
-        foreach (MigrationOperation op in migration.UpOperations)
-        {
-            if (op is not SqlOperation sql)
-                continue;
+        SqlOperation[] unrecognized = migration.UpOperations
+            .OfType<SqlOperation>()
+            .Where(sql => !Ops.IsOwnAdvice(sql))
+            .ToArray();
+        if (unrecognized.Length == 0)
+            yield break;
 
-            string message = "Raw SQL that MigrationGuard cannot analyze — review it manually; this migration was not fully checked.";
-            if (Ops.LooksLikeCreateIndexWithoutConcurrently(sql.Sql))
-                message += " Hint: the SQL appears to CREATE INDEX without CONCURRENTLY.";
+        string message =
+            $"Raw SQL that MigrationGuard cannot analyze ({unrecognized.Length} operation(s)) — review it manually; " +
+            "this migration was not fully checked.";
+        if (unrecognized.Any(sql => Ops.LooksLikeCreateIndexWithoutConcurrently(sql.Sql)))
+            message += " Hint: the SQL appears to CREATE INDEX without CONCURRENTLY.";
 
-            yield return new Diagnostic(
-                Id,
-                Severity.Info,
-                migration.Id,
-                message,
-                null,
-                RuleDocs.Link(Id));
-        }
+        yield return new Diagnostic(
+            Id,
+            Severity.Info,
+            migration.Id,
+            message,
+            null,
+            RuleDocs.Link(Id));
     }
 }
