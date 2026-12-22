@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sections: [ online, offline, time output, source arguments host ]
+        sections: [ online limits, offline, time output, source arguments host ]
 
     steps:
       - name: Checkout

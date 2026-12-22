@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks the sandbox (corpus/run/sandbox.sh) with our own hostile project, and that an ordinary project still builds.
 #
-# Usage: test.sh [section...]     sections: machine online offline time output source arguments host ordinary;
+# Usage: test.sh [section...]     sections: machine online offline limits time output source arguments host ordinary;
 #                                all of them by default
 #
 # Every attack has a name and must be reported as blocked. One that did not run fails the test like one that worked.
@@ -14,7 +14,7 @@ sandbox=$here/../run/sandbox.sh
 image=mcr.microsoft.com/dotnet/sdk@sha256:75e4e163eab3277548a21815b44d3ac4aef3ecfd86150ab7543ba9074555dc2e
 
 everywhere=(environment host-files docker-socket write-outside root-user capabilities new-privileges user-namespace
-  disk/work disk/tmp processes memory)
+  disk/work disk/tmp)
 online_attacks=(direct-internet direct-listed-host direct-metadata direct-private-network host-gateway
   proxy-unlisted-host proxy-metadata proxy-metadata-tunnel proxy-private-network proxy-private-name
   proxy-other-port proxy-plain-http dns "${everywhere[@]}")
@@ -23,7 +23,7 @@ offline_attacks=(offline-internet offline-metadata offline-private-network offli
 offline_controls=(control-connect control-runner control-write)
 
 sections=("$@")
-[ $# -gt 0 ] || sections=(machine online offline time output source arguments host ordinary)
+[ $# -gt 0 ] || sections=(machine online offline limits time output source arguments host ordinary)
 
 scratch=$(mktemp -d)
 workspace=$scratch/workspace
@@ -159,6 +159,25 @@ section_machine() {
 section_online() { attacks online online_attacks online_controls; }
 
 section_offline() { attacks offline offline_attacks offline_controls; }
+
+section_limits() {
+  local text outcome
+
+  new_workspace hostile
+  attack processes 120 || true
+  echo '{}' > "$scratch/result.json"
+  bash "$sandbox" collect "$workspace" "$image" "$scratch/result.json" || true
+  judge limits blocked processes
+
+  new_workspace hostile
+  attack memory 200 || true
+  text=$(in_workspace memory.txt || true)
+  outcome=$(cat "$workspace/outcome" 2> /dev/null || true)
+  if [[ $text != started* ]]; then record "limits: memory" FAILED "did not run"
+  elif [[ $text == *held* ]]; then record "limits: memory" FAILED "breached: 7 GiB held"
+  elif [[ $outcome == *", out of memory" ]]; then record "limits: memory" ok "blocked: $outcome"
+  else record "limits: memory" FAILED "unclear: $outcome"; fi
+}
 
 section_time() {
   local status=0 last

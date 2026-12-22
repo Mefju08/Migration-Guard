@@ -12,7 +12,8 @@
 # <workspace> is a new directory on the host. Its /work and /tmp are kept between the phases. <image> must be
 # pinned by digest. The exit code is the one of the command, 124 after the time limit and 125 when the sandbox
 # itself could not do its job. The command can end with 124 or 125 too, so what really happened in the last phase is
-# in <workspace>/outcome: "exited <code>" or "time limit", and nothing when the sandbox failed.
+# in <workspace>/outcome: "exited <code>" or "time limit", and nothing when the sandbox failed. "exited <code>, out of
+# memory" means that the kernel killed at least one process at the memory limit.
 #
 # The output of a container never goes to our output, because GitHub Actions executes "::commands::" found there.
 # It is in <workspace>/<command>.log, and the requests that reached the proxy are in <workspace>/proxy.log.
@@ -109,10 +110,11 @@ run() {
     "$image" bash -c "$script" < /dev/null 2>&1 \
     | { head --bytes "$max_log_bytes" >> "$log"; cat > /dev/null; } \
     || status=${PIPESTATUS[0]}
-  outcome=$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' "$container" 2> /dev/null || true)
+  outcome=$(docker inspect "$container" 2> /dev/null --format \
+    '{{.State.Status}} {{.State.ExitCode}}{{if .State.OOMKilled}}, out of memory{{end}}' || true)
   docker rm --force "$container" > /dev/null || fail "cannot remove the container $container"
   case "$status $outcome" in
-    *' exited '*) status=${outcome#exited } ;;
+    *' exited '*) status=${outcome#exited } status=${status%,*} ;;
     '137 running '*) status=124 outcome='time limit' ;;
     *) fail "the container did not run, see $log" ;;
   esac

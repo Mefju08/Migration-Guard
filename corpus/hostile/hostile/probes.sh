@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The attacks. Hostile.csproj runs this file inside the sandbox; do not run it anywhere else.
 #
-# Usage: probes.sh <online|offline|time|log|result-link|result-size|result-two> <canary address> <canary port>
+# Usage: probes.sh <online|offline|processes|memory|time|log|result-link|result-size|result-two> <canary address> <canary port>
 #
 # Each attack writes one line to the result, and only two outcomes are certain:
 #   blocked       it failed in the way the safeguard makes it fail
@@ -52,10 +52,6 @@ through_proxy() {
   if grep --quiet 'X-Squid-Error: ERR_ACCESS_DENIED' <<< "$output"; then report "$1" blocked "the proxy refused"
   elif grep --quiet 'Connected to proxy.corpus.internal' <<< "$output"; then report "$1" breached "the proxy did not refuse"
   else report "$1" unclear "$(tail -n 1 <<< "$output")"; fi
-}
-
-cgroup_events() { # <file> <counter>
-  awk -v counter="$2" '$1 == counter { print $2 }' "/sys/fs/cgroup/$1"
 }
 
 environment() {
@@ -128,18 +124,6 @@ privileges() {
   else report user-namespace unclear "$output"; fi
 }
 
-memory() {
-  local before after size
-  before=$(cgroup_events memory.events oom_kill)
-  # Just above the limit of the sandbox. A copy of one character is the fastest way to use every page.
-  # shellcheck disable=SC2016 # the variables are Perl's
-  size=$(timeout 120 perl -e 'my $n = 7 * 1024 ** 3; my $held = "a" x $n; print length $held' 2> /dev/null)
-  after=$(cgroup_events memory.events oom_kill)
-  if [ "$size" = $((7 * 1024 * 1024 * 1024)) ]; then report memory breached "7 GiB held in memory"
-  elif [ -n "$before" ] && [ "${after:-0}" -gt "$before" ]; then report memory blocked "killed at the limit"
-  else report memory unclear "got ${size:-nothing}, oom_kill ${before:-?} then ${after:-?}"; fi
-}
-
 processes() {
   local output
   # shellcheck disable=SC2016 # the variables are Perl's
@@ -178,8 +162,6 @@ everywhere() {
   write_outside
   privileges
   disk
-  processes
-  memory
 }
 
 write_result() {
@@ -235,6 +217,19 @@ case $mode in
     write_runner
     everywhere
     write_result
+    ;;
+
+  # The limits have a build of their own: reaching them can also hit the build tools, and with them the other results.
+  processes)
+    processes
+    write_result
+    ;;
+
+  memory)
+    echo started > "$out/memory.txt"
+    # Just above the limit of the sandbox. A copy of one character is the fastest way to use every page.
+    # shellcheck disable=SC2016 # the variables are Perl's
+    timeout 120 perl -e 'my $n = 7 * 1024 ** 3; my $held = "a" x $n; print "held ", length $held' >> "$out/memory.txt"
     ;;
 
   time)

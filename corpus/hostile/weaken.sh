@@ -69,9 +69,9 @@ weaken 'ordinary user' offline sandbox.sh 's/sandbox_user=10001:10001/sandbox_us
 weaken 'no capabilities' offline sandbox.sh 's/  --cap-drop ALL\n//' capabilities
 weaken 'no new privileges' offline sandbox.sh 's/  --security-opt no-new-privileges\n//' new-privileges
 weaken 'seccomp filter' offline sandbox.sh 's/  --init\n/  --init --security-opt seccomp=unconfined\n/' user-namespace
-weaken 'process limit' offline sandbox.sh 's/  --pids-limit 1024\n//' processes
+weaken 'process limit' limits sandbox.sh 's/  --pids-limit 1024\n//' processes
 weaken 'disk limit' offline sandbox.sh 's/disk_size=8G/disk_size=12G/' disk/work disk/tmp
-weaken 'memory limit' offline sandbox.sh 's/  --memory 6g\n  --memory-swap 6g\n//' memory
+weaken 'memory limit' limits sandbox.sh 's/  --memory 6g\n  --memory-swap 6g\n//' memory
 
 weaken 'time limit' time sandbox.sh 's/timeout --signal KILL "\$seconds" docker run/docker run/' limit
 
@@ -88,7 +88,7 @@ weaken 'closed files' host sandbox.sh 's/    sudo chmod 700 [^\n]*\n//' 'files o
 weaken 'safe mount options' host sandbox.sh 's/loop,nodev,nosuid/loop/' 'files of the code'
 weaken 'no second log' host sandbox.sh 's/  --log-driver none\n//' 'log driver'
 weaken 'confined proxy' host sandbox.sh 's/--user proxy --read-only --cap-drop ALL/--user proxy --read-only/' proxy
-weaken 'true outcome' host sandbox.sh 's/status=\$\{outcome#exited \} ;;/status=\$\{outcome#exited \} outcome="time limit" ;;/' outcome
+weaken 'true outcome' host sandbox.sh 's/status=\$\{status%,\*\} ;;/status=\$\{status%,\*\} outcome="time limit" ;;/' outcome
 
 weaken 'commit check' source sandbox.sh 's/    \[\[ \$3 =~[^\n]*\n//; s/      test [^\n]*HEAD[^\n]*\n//' 'refuses a branch'
 
