@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
+
 namespace MigrationGuard.Core;
 
 /// <summary>
@@ -27,6 +29,21 @@ public sealed class PostgreSqlProfile : ProviderProfile
 
     public override string ActiveProvider => "Npgsql.EntityFrameworkCore.PostgreSQL";
 
+    public override bool SchemaChangesAreTransactional => true;
+
+    // PostgreSQL rejects CONCURRENTLY in a transaction.
+    public override bool RunsOutsideTransaction(MigrationOperation operation, MigrationInfo migration) => operation switch
+    {
+        CreateIndexOperation => Ops.HasTrueAnnotation(operation, NonBlockingIndexAnnotation),
+        DropIndexOperation drop => Ops.DropsIndexWithoutBlocking(drop, migration, this),
+        _ => base.RunsOutsideTransaction(operation, migration),
+    };
+
+    // Measured: in one transaction, the ACCESS EXCLUSIVE or SHARE ROW EXCLUSIVE lock of ADD CONSTRAINT ... NOT VALID is
+    // held through VALIDATE CONSTRAINT.
+    public override string? AdviceStatementForOwnTransaction(string ruleId) =>
+        ruleId is RuleIds.MC0004 or RuleIds.MC0006 or RuleIds.MC0012 ? "VALIDATE CONSTRAINT" : null;
+
     // MC0003 — a plain CREATE INDEX locks the table against writes for the whole build.
     // https://www.postgresql.org/docs/current/sql-createindex.html
     public override bool IndexCreationBlocksWrites => true;
@@ -43,9 +60,12 @@ public sealed class PostgreSqlProfile : ProviderProfile
     // accesses until the index drop can be completed." https://www.postgresql.org/docs/current/sql-dropindex.html
     public override bool DropIndexLocksTable => true;
 
+    // Measured: the lock is strong, but it does not last longer on a larger table.
+    public override Severity DropIndexSeverity => Severity.Warning;
+
     public override string? DropIndexRisk =>
-        "On PostgreSQL a normal DROP INDEX acquires an ACCESS EXCLUSIVE lock on the table, blocking " +
-        "other accesses until the drop completes.";
+        "On PostgreSQL a normal DROP INDEX acquires an ACCESS EXCLUSIVE lock on the table. The lock is short, " +
+        "but it waits for running queries, and every new query then waits behind it.";
 
     public override string? ConcurrentDropIndexSafeAlternative =>
         "Drop the index without blocking: migrationBuilder.Sql(\"DROP INDEX CONCURRENTLY ...\", " +
@@ -66,8 +86,9 @@ public sealed class PostgreSqlProfile : ProviderProfile
         "On PostgreSQL this scans the whole table under an ACCESS EXCLUSIVE lock.";
 
     public override string? SetNotNullSafeAlternative =>
-        "ADD CONSTRAINT ... CHECK (col IS NOT NULL) NOT VALID, then VALIDATE CONSTRAINT (weaker lock), " +
-        "then SET NOT NULL (skips the scan when a valid CHECK exists), then drop the CHECK.";
+        "ADD CONSTRAINT ... CHECK (col IS NOT NULL) NOT VALID, then VALIDATE CONSTRAINT in the next migration " +
+        "(weaker lock), then SET NOT NULL and drop the CHECK in the one after it (a valid CHECK saves the scan). " +
+        "In one migration, the lock of the first step would be held through the validation.";
 
     // MC0005 — changing a column type rewrites the table unless the change is binary-coercible.
     public override bool AnalyzesColumnTypeChange => true;
@@ -84,24 +105,41 @@ public sealed class PostgreSqlProfile : ProviderProfile
     //   unconstrained numeric ... Table rewrites are also avoided in similar cases involving the
     //   interval, timestamp, and timestamptz types."
     // Everything else (e.g. int -> bigint) is treated as a rewrite.
-    public override bool ColumnTypeChangeRequiresRewrite(string? oldColumnType, string? newColumnType)
+    public override RewriteRisk ColumnTypeChangeRewrites(string? oldColumnType, string? newColumnType)
     {
         PgColumnType? oldType = PgColumnType.TryParse(oldColumnType);
         PgColumnType? newType = PgColumnType.TryParse(newColumnType);
         if (oldType is null || newType is null)
-            return true;
+            return RewriteRisk.Certain;
+
+        // Two names of one type, such as int and integer.
+        if (oldType.BaseName == newType.BaseName && oldType.Modifiers.SequenceEqual(newType.Modifiers))
+            return RewriteRisk.None;
 
         // text <-> varchar are binary-coercible; a limited varchar -> text also just drops the limit.
         if (oldType.BaseName == "character varying" && newType.BaseName == "text")
-            return false;
+            return RewriteRisk.None;
         if (oldType.BaseName == "text" && newType.BaseName is "character varying" && newType.IsUnconstrained)
-            return false;
+            return RewriteRisk.None;
 
-        if (oldType.BaseName != newType.BaseName)
-            return true;
+        bool sameType = oldType.BaseName == newType.BaseName;
+        if (!sameType && !(IsTimestamp(oldType) && IsTimestamp(newType)))
+            return RewriteRisk.Certain;
 
-        return !IsDocumentedNoRewriteWidening(oldType, newType);
+        if (!IsDocumentedNoRewriteWidening(oldType, newType))
+            return RewriteRisk.Certain;
+
+        return sameType ? RewriteRisk.None : RewriteRisk.Possible;
     }
+
+    // Measured: with the session's time zone set to UTC both types hold the same value and nothing is rewritten.
+    public override string ColumnTypeChangeRisk(RewriteRisk rewrites) => rewrites == RewriteRisk.Possible
+        ? "This rewrites the whole table under a heavy lock, unless the time zone of the session is UTC. " +
+          "Set the zone in the migration (SET LOCAL TIME ZONE '...'), because the values are converted with it."
+        : base.ColumnTypeChangeRisk(rewrites);
+
+    private static bool IsTimestamp(PgColumnType type) =>
+        type.BaseName is "timestamp without time zone" or "timestamp with time zone";
 
     private static readonly HashSet<string> WideningSafeTypes = new(StringComparer.Ordinal)
     {
@@ -142,22 +180,26 @@ public sealed class PostgreSqlProfile : ProviderProfile
         "Validating existing rows takes a SHARE ROW EXCLUSIVE lock that blocks writes on both tables.";
 
     public override string? AddForeignKeySafeAlternative =>
-        "Add the foreign key with NOT VALID, then run VALIDATE CONSTRAINT (SHARE UPDATE EXCLUSIVE) as a " +
-        "separate step so writers are not blocked during validation.";
+        "Add the foreign key with NOT VALID, then run VALIDATE CONSTRAINT (SHARE UPDATE EXCLUSIVE) in the next " +
+        "migration. In the same one, the lock of the first step would block writers through the validation.";
 
     // MC0008 — recommended first statement when touching a large table.
     public override string? LockTimeoutRecommendation =>
         "Set a lock timeout as the first statement: migrationBuilder.Sql(\"SET lock_timeout = '5s'\").";
 
-    // MC0011 — a NOT NULL column with a non-volatile default is metadata-only on PostgreSQL 11+.
+    // MC0011 — "When a column is added with ADD COLUMN and a non-volatile DEFAULT is specified, the default value is
+    // evaluated at the time of the statement and the result stored in the table's metadata" (PostgreSQL 11+).
     public override bool AnalyzesAddNotNullColumnWithDefault => true;
 
-    public override bool AddNotNullColumnWithDefaultRewrites(bool defaultIsConstant) =>
-        !(Version >= FastDefaultColumnVersion && defaultIsConstant);
+    public override RewriteRisk AddNotNullColumnWithDefaultRewrites(string? columnType, string? defaultValueSql) =>
+        Version < FastDefaultColumnVersion ? RewriteRisk.Certain
+        : defaultValueSql is null ? RewriteRisk.None
+        : PgDefaultExpression.Rewrites(defaultValueSql);
 
     public override string? AddNotNullColumnWithDefaultSafeAlternative =>
-        "On PostgreSQL 11+ use a non-volatile (constant) default — it is metadata-only. Otherwise add the " +
-        "column nullable, backfill in batches, then add the NOT NULL constraint separately.";
+        "On PostgreSQL 11+ a constant, or an expression evaluated once such as now(), does not rewrite the table. " +
+        "Otherwise add the column nullable and without the default, set the default, backfill in batches, then make " +
+        "it NOT NULL the way MC0004 describes: a plain SET NOT NULL would scan the table under an ACCESS EXCLUSIVE lock.";
 
     // MC0012 — ADD CONSTRAINT ... CHECK scans the table; most ADD table_constraint forms take
     // ACCESS EXCLUSIVE. NOT VALID skips the scan; VALIDATE CONSTRAINT then uses SHARE UPDATE EXCLUSIVE.
@@ -167,8 +209,8 @@ public sealed class PostgreSqlProfile : ProviderProfile
         "Validating existing rows scans the table under an ACCESS EXCLUSIVE lock.";
 
     public override string? AddCheckConstraintSafeAlternative =>
-        "Add the constraint with NOT VALID (the scan is skipped and it commits immediately), then run " +
-        "VALIDATE CONSTRAINT separately — validation takes only a SHARE UPDATE EXCLUSIVE lock.";
+        "Add the constraint with NOT VALID (the scan is skipped), then run VALIDATE CONSTRAINT (SHARE UPDATE " +
+        "EXCLUSIVE) in the next migration. In the same one, the lock of the first step would be held through the validation.";
 
     // MC0013 / MC0014 — "Adding a column with a volatile DEFAULT ..., a stored generated column, an
     // identity column, or a column with a domain data type that has constraints will cause the entire
@@ -188,11 +230,14 @@ public sealed class PostgreSqlProfile : ProviderProfile
 
     public override bool AddIdentityColumnRewrites => true;
 
-    public override string? IdentityValueGenerationAnnotation => "Npgsql:ValueGenerationStrategy";
+    public override bool IsIdentityColumn(AddColumnOperation operation) =>
+        Ops.HasIdentityStrategy(operation, "Npgsql:ValueGenerationStrategy");
 
     public override string? AddIdentityColumnSafeAlternative =>
-        "Adding an identity column rewrites the table. Add a plain nullable column, backfill it in " +
-        "batches, then attach the identity/sequence in a separate migration.";
+        "Adding an identity column rewrites the table. Add a plain nullable column, attach a sequence with " +
+        "SET DEFAULT nextval('...') and backfill the existing rows in batches. If it has to be an identity, make " +
+        "the column NOT NULL the way MC0004 describes, then replace the default with ADD GENERATED BY DEFAULT AS " +
+        "IDENTITY that starts above the highest value.";
 
     // MC0015 — "Although most forms of ADD table_constraint require an ACCESS EXCLUSIVE lock,
     // ADD FOREIGN KEY requires only a SHARE ROW EXCLUSIVE lock." -> ADD UNIQUE takes ACCESS EXCLUSIVE.

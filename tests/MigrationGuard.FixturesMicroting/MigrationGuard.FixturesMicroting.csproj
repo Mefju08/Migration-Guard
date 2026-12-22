@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- Copy NuGet dependencies next to the dll, like in a real application's output, so that the Tool can load it. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\MigrationGuard.FixturesMySql\GadgetContext.cs" />
+    <!-- Microting continues Pomelo, so the context is configured the same way. -->
+    <Compile Include="..\MigrationGuard.FixturesPomelo\GadgetContext.Pomelo.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microting.EntityFrameworkCore.MySql" Version="11.0.1" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+</Project>

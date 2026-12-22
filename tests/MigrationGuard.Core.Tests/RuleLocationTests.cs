@@ -22,7 +22,7 @@ public class RuleLocationTests
         { RuleIds.MC0008, [Build.AddColumn("big", "a"), Build.AddColumn("big", "b")] },
         { RuleIds.MC0009, [Build.UpdateData("t"), Build.UpdateData("u")] },
         { RuleIds.MC0010, [Build.Sql("SELECT 1"), Build.Sql("SELECT 2")] },
-        { RuleIds.MC0011, [Build.AddNotNullColumnWithDefault("big", "c", sqlDefault: "now()")] },
+        { RuleIds.MC0011, [Build.AddNotNullColumnWithDefault("big", "c", sqlDefault: "clock_timestamp()")] },
         { RuleIds.MC0012, [Build.AddCheckConstraint("t", "CK")] },
         { RuleIds.MC0013, [Build.GeneratedColumn("t", "c", stored: true)] },
         { RuleIds.MC0014, [Build.IdentityColumn("t", "c")] },

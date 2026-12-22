@@ -1,0 +1,495 @@
+{
+  "engine": "mysql",
+  "version": "8.4",
+  "serverVersion": "8.4.13",
+  "efCore": "8.0.34",
+  "provider": "MySql.EntityFrameworkCore",
+  "providerVersion": "8.0.31.0",
+  "cases": [
+    {
+      "id": "mc0002-rename-column",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` CHANGE `note` `remark` varchar(100) NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=INSTANT",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "rewritesTable": false,
+          "workGrowsWithTable": false,
+          "breaksPreviousVersion": true
+        }
+      ]
+    },
+    {
+      "id": "mc0002-rename-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders RENAME purchases"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=INSTANT",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "rewritesTable": false,
+          "workGrowsWithTable": false,
+          "breaksPreviousVersion": true
+        }
+      ]
+    },
+    {
+      "id": "mc0004-set-not-null",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` MODIFY `note` varchar(100) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=INPLACE, LOCK=NONE",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0004-new-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE `order_notes` ( `id` int NOT NULL, `order_id` int NOT NULL, `body` varchar(100) NULL )"
+            }
+          ],
+          "locks": [],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        },
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `order_notes` MODIFY `body` varchar(100) NOT NULL"
+            }
+          ],
+          "locks": [],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-int-to-bigint",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` MODIFY `quantity` bigint NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=COPY, LOCK=SHARED",
+              "blocksReads": false,
+              "blocksWrites": true
+            }
+          ],
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-longer-same-length-byte",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` MODIFY `status` varchar(60) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=INPLACE, LOCK=NONE",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-longer-next-length-byte",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` MODIFY `status` varchar(100) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=COPY, LOCK=SHARED",
+              "blocksReads": false,
+              "blocksWrites": true
+            }
+          ],
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-shorter",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` MODIFY `status` varchar(40) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=COPY, LOCK=SHARED",
+              "blocksReads": false,
+              "blocksWrites": true
+            }
+          ],
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-precision",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` MODIFY `total` decimal(12,2) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=COPY, LOCK=SHARED",
+              "blocksReads": false,
+              "blocksWrites": true
+            }
+          ],
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-integer-alias",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` MODIFY `quantity` integer NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=INSTANT",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-numeric-alias",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` MODIFY `total` numeric(10,2) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=INSTANT",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-clr-type-only",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` MODIFY `quantity` int NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=INSTANT",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-new-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE `order_notes` ( `id` int NOT NULL, `order_id` int NOT NULL, `body` varchar(100) NULL )"
+            }
+          ],
+          "locks": [],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        },
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `order_notes` MODIFY `order_id` bigint NOT NULL"
+            }
+          ],
+          "locks": [],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0006-new-tables",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE `order_notes` ( `id` int NOT NULL, `order_id` int NOT NULL, `body` varchar(100) NULL )"
+            }
+          ],
+          "locks": [],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        },
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE `note_kinds` ( `id` int NOT NULL, PRIMARY KEY (`id`) )"
+            }
+          ],
+          "locks": [],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        },
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `order_notes` ADD CONSTRAINT `fk_order_notes_note_kinds` FOREIGN KEY (`order_id`) REFERENCES `note_kinds` (`id`)"
+            }
+          ],
+          "locks": [],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0013-stored",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` ADD `extra` int AS (quantity * 2)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=INSTANT",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0013-new-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE `order_notes` ( `id` int NOT NULL, `order_id` int NOT NULL, `body` varchar(100) NULL )"
+            }
+          ],
+          "locks": [],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        },
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `order_notes` ADD `extra` int AS (order_id * 2)"
+            }
+          ],
+          "locks": [],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0014-identity",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` ADD `extra` int NOT NULL AUTO_INCREMENT"
+            }
+          ],
+          "preparation": [
+            {
+              "text": "ALTER TABLE orders DROP PRIMARY KEY",
+              "handWritten": true
+            }
+          ],
+          "error": "1075: Incorrect table definition; there can be only one auto column and it must be defined as a key",
+          "locks": []
+        }
+      ]
+    },
+    {
+      "id": "mc0014-identity-as-scaffolded",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` ADD `extra` int NOT NULL DEFAULT 0"
+            }
+          ],
+          "preparation": [
+            {
+              "text": "ALTER TABLE orders DROP PRIMARY KEY",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=INSTANT",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0014-new-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE `order_notes` ( `id` int NOT NULL, `order_id` int NOT NULL, `body` varchar(100) NULL )"
+            }
+          ],
+          "locks": [],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        },
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `order_notes` ADD `extra` int NOT NULL AUTO_INCREMENT"
+            }
+          ],
+          "error": "1075: Incorrect table definition; there can be only one auto column and it must be defined as a key",
+          "locks": []
+        }
+      ]
+    },
+    {
+      "id": "mc0014-inline",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE `order_notes` ( `id` int NOT NULL AUTO_INCREMENT, PRIMARY KEY (`id`) )"
+            }
+          ],
+          "locks": [],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0018-drop-index",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DROP INDEX ix_orders_quantity ON orders"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=INPLACE, LOCK=NONE",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    }
+  ]
+}

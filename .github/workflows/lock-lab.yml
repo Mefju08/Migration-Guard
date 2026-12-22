@@ -1,0 +1,103 @@
+name: Lock lab
+
+# Measures on throwaway databases what schema changes lock, and compares the result with docs/evidence/data.
+# A difference fails the job and uploads the new file; it is never committed from here, because somebody has to
+# explain it first (docs/adr/ADR-006-evidence-for-rules.md).
+on:
+  pull_request:
+    branches: [ main, master ]
+    paths:
+      - src/MigrationGuard.Core/Rules/**
+      - src/MigrationGuard.Core/Providers/**
+      - tests/MigrationGuard.LockLab*/**
+      - docs/evidence/**
+      - Directory.Build.props
+      - .github/workflows/lock-lab.yml
+  schedule:
+    - cron: '17 4 * * 1'   # a new patch release of a database must not change a result unnoticed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lock-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    name: ${{ matrix.engine }} ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { engine: postgresql, version: '15', image: 'postgres:15' }
+          - { engine: postgresql, version: '16', image: 'postgres:16' }
+          - { engine: postgresql, version: '17', image: 'postgres:17' }
+          - { engine: postgresql, version: '18', image: 'postgres:18' }
+          - { engine: postgresql, version: '19', image: 'postgres:19' }
+          - { engine: mysql, version: '8.4', image: 'mysql:8.4' }
+          - { engine: mysql, version: '9.7', image: 'mysql:9.7' }
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+            11.0.x
+
+      # Without the image there is no measurement, so this fails the job instead of leaving a gap.
+      - name: Pull ${{ matrix.image }}
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          for attempt in 1 2 3; do
+            docker pull --quiet "$IMAGE" && exit 0
+            sleep $((attempt * 20))
+          done
+          echo "::error::could not pull $IMAGE"
+          exit 1
+
+      - name: Build
+        run: dotnet build tests/MigrationGuard.LockLab --configuration Release
+
+      - name: Measure with EF Core 8
+        env:
+          ENGINE: ${{ matrix.engine }}
+          VERSION: ${{ matrix.version }}
+        run: |
+          dotnet tests/MigrationGuard.LockLab/bin/Release/net8.0/MigrationGuard.LockLab.dll \
+            measure "$ENGINE" "$VERSION" --check --output lab-output
+
+      - name: Measure what EF Core 11 translates differently
+        if: success() || failure()
+        env:
+          ENGINE: ${{ matrix.engine }}
+          VERSION: ${{ matrix.version }}
+        run: |
+          dotnet tests/MigrationGuard.LockLab/bin/Release/net11.0/MigrationGuard.LockLab.dll \
+            measure "$ENGINE" "$VERSION" --check --output lab-output
+
+      # EF Core decides about the transactions, not the server, so one job is enough. The command starts postgres:17.
+      - name: Measure which migrations share a transaction
+        if: (success() || failure()) && matrix.image == 'postgres:17'
+        run: |
+          dotnet tests/MigrationGuard.LockLab/bin/Release/net8.0/MigrationGuard.LockLab.dll \
+            transactions --check --output lab-output
+
+      - name: Upload the new results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lock-lab-${{ matrix.engine }}-${{ matrix.version }}
+          path: lab-output/
+          if-no-files-found: ignore

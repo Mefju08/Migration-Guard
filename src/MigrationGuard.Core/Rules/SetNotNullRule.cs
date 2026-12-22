@@ -16,7 +16,7 @@ internal sealed class SetNotNullRule : IMigrationRule
         if (!ctx.Provider.AnalyzesSetNotNull)
             yield break;
 
-        foreach (MigrationOperation op in migration.UpOperations)
+        foreach (MigrationOperation op in Ops.OnExistingTables(migration.UpOperations))
         {
             if (op is AlterColumnOperation alter && alter is { IsNullable: false, OldColumn.IsNullable: true })
             {

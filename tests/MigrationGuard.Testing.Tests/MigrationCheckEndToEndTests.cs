@@ -210,7 +210,7 @@ public class MigrationCheckEndToEndTests
 
         Assert.Contains("note: [SafeToRun] for MC0001 on 20261221224140_DropOrderPayloadBlankReason has no reason", ex.Message);
         // The one raw SQL operation is the UPDATE in AddOrderSummaryWithBackfill.
-        Assert.Contains("Coverage: rules ran on 31 of 32 operations; 1 raw SQL operation(s) were not analyzed.", ex.Message);
+        Assert.Contains("Coverage: rules ran on 32 of 33 operations; 1 raw SQL operation(s) were not analyzed.", ex.Message);
     }
 
     [Theory]
@@ -224,6 +224,15 @@ public class MigrationCheckEndToEndTests
         Assert.All(migrations, m => Assert.Equal(expected, m.ProviderPackageVersion?.ToString()));
     }
 
+    [Fact]
+    public void Loader_ReadsTheEfCoreVersionTheMigrationsWereCompiledAgainst()
+    {
+        IReadOnlyList<MigrationInfo> migrations = MigrationLoader.Load(
+            typeof(FixturesContext).Assembly, typeof(FixturesContext), "Contoso.EntityFrameworkCore.Unknown");
+
+        Assert.All(migrations, m => Assert.Equal(8, m.EfCoreVersion?.Major));
+    }
+
     // Large-table rules (MC0008 / MC0011) -------------------------------------
 
     [Fact]
@@ -231,9 +240,9 @@ public class MigrationCheckEndToEndTests
     {
         AnalysisResult result = AnalyzeWithLargeTables();
 
-        // AddOrderCreatedAt uses defaultValueSql "now()" — possibly volatile -> rewrite.
-        Assert.Contains(result.Diagnostics, d =>
-            d.RuleId == RuleIds.MC0011 && d.MigrationId.EndsWith("AddOrderCreatedAt", StringComparison.Ordinal));
+        // AddOrderPublicId uses gen_random_uuid(), AddOrderCreatedAt uses now(), which is evaluated once.
+        Diagnostic diagnostic = Assert.Single(result.Diagnostics, d => d.RuleId == RuleIds.MC0011);
+        Assert.EndsWith("AddOrderPublicId", diagnostic.MigrationId);
     }
 
     [Fact]

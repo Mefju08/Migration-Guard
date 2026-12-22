@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
+
 namespace MigrationGuard.Core;
 
 /// <summary>
@@ -19,6 +21,34 @@ public sealed class AnalysisContext
 
     /// <summary>Case-insensitive set of table names the user flagged as large.</summary>
     public IReadOnlySet<string> LargeTables { get; }
+
+    private IReadOnlyList<MigrationInfo> DeployedTogether { get; init; } = [];
+
+    /// <summary>
+    /// The operations that run in the same transaction as <paramref name="operation"/> (an <c>Up</c> operation of
+    /// <paramref name="migration"/>), in order and including it. A statement that runs outside of the transaction ends
+    /// it. On EF Core 9 the transaction can span several migrations, but only when the caller said that they are
+    /// deployed together (<see cref="AnalysisOptions.DeployedTogether"/>). Where the database commits every schema
+    /// change on its own, as MySQL does, this is the whole migration.
+    /// </summary>
+    public IReadOnlyList<TransactionOperation> TransactionOf(MigrationInfo migration, MigrationOperation operation)
+    {
+        ArgumentNullException.ThrowIfNull(migration);
+        ArgumentNullException.ThrowIfNull(operation);
+        if (!migration.UpOperations.Contains(operation))
+            throw new ArgumentException($"The operation is not one of the Up operations of {migration.Id}.", nameof(operation));
+
+        if (!Provider.SchemaChangesAreTransactional)
+            return [.. migration.UpOperations.Select(op => new TransactionOperation(migration, op))];
+
+        IReadOnlyList<MigrationInfo> deployment = DeployedTogether.Contains(migration) ? DeployedTogether : [migration];
+        return MigrationTransactions.Split(deployment, Provider)
+            .First(transaction => transaction.Any(o => ReferenceEquals(o.Operation, operation)));
+    }
+
+    /// <summary>The same context for a run whose migrations are deployed by one command.</summary>
+    internal AnalysisContext ForDeploymentOf(IReadOnlyList<MigrationInfo> migrations) =>
+        new(Provider, LargeTables) { DeployedTogether = migrations };
 
     public bool IsLargeTable(string? table) => table is not null && LargeTables.Contains(table);
 }

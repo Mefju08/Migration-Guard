@@ -6,19 +6,67 @@ public class AddNotNullColumnRuleTests
 {
     private readonly AddNotNullColumnRule _rule = new();
 
-    [Fact]
-    public void Analyze_NotNullWithSqlDefault_OnLargeTable_ReportsWarning()
-    {
-        // A DefaultValueSql may be volatile -> conservatively treated as a rewrite even on PG 16.
-        MigrationInfo migration = Build.Migration(
-            "001_Add",
-            [Build.AddNotNullColumnWithDefault("users", "created_at", sqlDefault: "now()")]);
+    [Theory]
+    [InlineData("now()")]
+    [InlineData(" NOW( ) ")]
+    [InlineData("(now())")]
+    [InlineData("((CURRENT_TIMESTAMP))")]
+    [InlineData("current_date")]
+    [InlineData("transaction_timestamp()")]
+    [InlineData("statement_timestamp()")]
+    [InlineData("now() AT TIME ZONE 'utc'")]
+    [InlineData("(CURRENT_TIMESTAMP  at time zone 'UTC')")]
+    [InlineData("0")]
+    [InlineData("-1.5")]
+    [InlineData("true")]
+    [InlineData("FALSE")]
+    [InlineData("'new'")]
+    [InlineData("'a ( b'")]
+    [InlineData("('new'::text)")]
+    [InlineData("'{}'::jsonb")]
+    [InlineData("'{}' :: integer[]")]
+    [InlineData("'{}'::int[]")]
+    public void Analyze_DefaultEvaluatedOnce_OnPostgreSql_IsSilent(string expression) =>
+        Assert.Empty(OnLargeTable(expression, 11));
 
-        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql(16, "users")));
+    [Theory]
+    [InlineData("clock_timestamp()")]
+    [InlineData("GEN_RANDOM_UUID()")]
+    [InlineData("(uuidv7())")]
+    [InlineData("random()")]
+    [InlineData("nextval('order_numbers')")]
+    [InlineData("nextval('\"OrderNumbers\"'::regclass)")]
+    public void Analyze_VolatileDefault_OnPostgreSql_SaysThatItRewrites(string expression)
+    {
+        Diagnostic diagnostic = Assert.Single(OnLargeTable(expression, 16));
 
         Assert.Equal(RuleIds.MC0011, diagnostic.RuleId);
         Assert.Equal(Severity.Warning, diagnostic.Severity);
+        Assert.Contains("this rewrites the entire table", diagnostic.Message);
+        Assert.Contains("set the default, backfill in batches", diagnostic.SafeAlternative);
+        Assert.Contains("MC0004", diagnostic.SafeAlternative);
     }
+
+    [Theory]
+    [InlineData("now() + interval '1 day'")]
+    [InlineData("(now()) + (now() - now())")]
+    [InlineData("my_function()")]
+    [InlineData("'x'::my_domain")]
+    [InlineData("'it''s'")]
+    [InlineData("now(), clock_timestamp()")]
+    [InlineData("nextval(my_sequence())")]
+    [InlineData("0\n+ random()")]
+    [InlineData("(now()")]
+    public void Analyze_OtherDefault_OnPostgreSql_SaysThatItMayRewrite(string expression) =>
+        Assert.Contains("this may rewrite the entire table", Assert.Single(OnLargeTable(expression, 16)).Message);
+
+    [Fact]
+    public void Analyze_DefaultEvaluatedOnce_OnPostgreSql10_ReportsWarning() =>
+        Assert.Contains("this rewrites the entire table", Assert.Single(OnLargeTable("now()", 10)).Message);
+
+    private IEnumerable<Diagnostic> OnLargeTable(string defaultValueSql, int version) => _rule.Analyze(
+        Build.Migration("001_Add", [Build.AddNotNullColumnWithDefault("users", "extra", sqlDefault: defaultValueSql)]),
+        Build.PostgreSql(version, "users"));
 
     [Fact]
     public void Analyze_NotNullConstantDefault_OnPostgreSql16_IsSilent()

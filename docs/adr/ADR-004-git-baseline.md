@@ -31,6 +31,9 @@ in `MigrationGuard.Testing`.
   resolved SHA. No checkout, and no C# parsing.
 - **Combination**: the ids join those of the baseline file, count as *baselined* in the report, and a
   note always states how many were found on which commit, even when it is zero.
+- **One deployment**: the migrations the ref does not have are taken as deployed together. On EF Core 9 they then share a
+  transaction, and MC0007 names the migration whose schema locks a data change holds. With a ref that is older than the
+  target database this can name a migration that was deployed before; no finding appears or disappears because of it.
 - **Where**: git runs in the current directory, like any other CI step. The directory of `--assembly`
   would not do: published output or a downloaded artifact is often outside the repository.
 - **Failures are exit 2**: git not on `PATH`, a ref that does not resolve to a commit, any other git

@@ -9,7 +9,7 @@ public abstract class BaselineRefTestBase : IDisposable
     protected const string DropCustomerBio = "20260716160227_DropCustomerBio";
 
     /// <summary>Migrations of FixturesContext; grows with every fixture added to it.</summary>
-    protected const int FixtureMigrationCount = 24;
+    protected const int FixtureMigrationCount = 25;
 
     protected BaselineRefTestBase() => WriteConfig(baseline: null);
 
@@ -25,19 +25,21 @@ public abstract class BaselineRefTestBase : IDisposable
     }
 
     protected (int Exit, string Output, string Error) Run(
-        string gitRef,
+        string? gitRef,
         string? workingDirectory = null,
         string? gitSearchPath = null,
         string? writeBaselinePath = null,
-        string format = "text")
+        string format = "text",
+        string? assemblyPath = null,
+        string contextName = "FixturesContext")
     {
         var output = new StringWriter();
         var error = new StringWriter();
         int exit = ToolRunner.Run(
             new RunOptions
             {
-                AssemblyPath = FixturesAssemblyPath(),
-                ContextName = "FixturesContext",
+                AssemblyPath = assemblyPath ?? FixturesAssemblyPath(),
+                ContextName = contextName,
                 ConfigPath = ConfigPath,
                 Format = format,
                 WriteBaselinePath = writeBaselinePath,
@@ -54,8 +56,10 @@ public abstract class BaselineRefTestBase : IDisposable
         File.WriteAllText(ConfigPath, JsonSerializer.Serialize(
             new { provider = "postgresql", providerVersion = 16, baseline }));
 
-    internal static string FixturesAssemblyPath() => Path.Combine(
-        TempGitRepository.TestsDirectory(), "MigrationGuard.Fixtures", "bin",
+    internal static string FixturesAssemblyPath() => Net8AssemblyPath("MigrationGuard.Fixtures");
+
+    private protected static string Net8AssemblyPath(string project) => Path.Combine(
+        TempGitRepository.TestsDirectory(), project, "bin",
         Directory.GetParent(Path.GetDirectoryName(typeof(BaselineRefTestBase).Assembly.Location)!)!.Name, // Debug / Release
-        "net8.0", "MigrationGuard.Fixtures.dll");
+        "net8.0", $"{project}.dll");
 }

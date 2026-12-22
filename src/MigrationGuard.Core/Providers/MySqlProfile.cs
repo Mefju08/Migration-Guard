@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
+
 namespace MigrationGuard.Core;
 
 /// <summary>
@@ -6,20 +8,35 @@ namespace MigrationGuard.Core;
 /// whether it permits concurrent DML. MySQL is unusually online: creating or dropping an index and
 /// adding a column are metadata-only, so several rules that fire on PostgreSQL stay silent here.
 /// MariaDB is intentionally NOT covered by this profile — its online-DDL history differs and is not
-/// verified. <paramref name="version"/> is the major version (8 = MySQL 8.0+).
+/// verified. The version is the major one (8 = MySQL 8.0+).
 /// </summary>
 public sealed class MySqlProfile : ProviderProfile
 {
+    private const string PomeloProvider = "Pomelo.EntityFrameworkCore.MySql";
+    private const string OracleProvider = "MySql.EntityFrameworkCore";
+
+    /// <summary>The EF Core providers for MySQL. Microting continues Pomelo; before 10.0.6 it also has Pomelo's name.</summary>
+    internal static IReadOnlyList<string> KnownProviders { get; } =
+        [PomeloProvider, "Microting.EntityFrameworkCore.MySql", OracleProvider];
+
     /// <summary>MySQL 8.0 made ADD COLUMN an INSTANT, metadata-only operation (INSTANT from 8.0.12).</summary>
     private const int InstantAddColumnVersion = 8;
 
-    public MySqlProfile(int version) => Version = version;
+    /// <summary>MySQL enforces CHECK constraints from 8.0.16; before, it parsed and ignored them. The profile knows
+    /// only the major version.</summary>
+    private const int EnforcedCheckVersion = 8;
+
+    /// <param name="version">Major version of the server.</param>
+    /// <param name="activeProvider">Name of the EF Core provider the migrations run with. It counts only when the
+    /// migrations assembly does not reference exactly one provider for MySQL; otherwise that one's name is used.</param>
+    public MySqlProfile(int version, string activeProvider = PomeloProvider) =>
+        (Version, ActiveProvider) = (version, activeProvider);
 
     public int Version { get; }
 
     public override string DisplayName => "MySQL";
 
-    public override string ActiveProvider => "Pomelo.EntityFrameworkCore.MySql";
+    public override string ActiveProvider { get; }
 
     // Intentionally silent (conservative defaults kept), each for a verified reason:
     //   MC0003 — "The table remains available for read and write operations while the index is being
@@ -27,7 +44,6 @@ public sealed class MySqlProfile : ProviderProfile
     //   MC0018 — dropping an index is in-place, metadata-only, concurrent DML permitted.
     //   MC0015 — a unique index is a secondary index (concurrent DML permitted); the online-DDL page
     //     has no dedicated "unique index" row, so no distinct locking fact is claimed.
-    //   MC0012 — CHECK constraints are not on the online-DDL page: no verified fact (see docs/rules).
     //   MC0016 — MySQL has a single json type, with no jsonb analogue to prefer.
 
     // MC0004 — "Rebuilds the table in place. ... Data is reorganized substantially, making it an
@@ -46,7 +62,7 @@ public sealed class MySqlProfile : ProviderProfile
 
     // MC0005 — "Changing the column data type ... is only supported with ALGORITHM=COPY" and does not
     // permit concurrent DML. Error. The one documented no-rewrite change is a VARCHAR size increase that
-    // stays within the same length-byte class (see ColumnTypeChangeRequiresRewrite).
+    // stays within the same length-byte class (see ColumnTypeChangeRewrites).
     public override bool AnalyzesColumnTypeChange => true;
 
     public override string? ColumnTypeChangeSafeAlternative =>
@@ -58,32 +74,36 @@ public sealed class MySqlProfile : ProviderProfile
     // 0 to 255 bytes, or from 256 bytes to a greater size"); EF gives us CHARACTERS and the charset
     // (1-4 bytes/char for utf8mb4) is unknown. A widening is therefore safe only when it stays in the
     // same length-byte class under every possible charset multiplier.
-    public override bool ColumnTypeChangeRequiresRewrite(string? oldColumnType, string? newColumnType)
+    public override RewriteRisk ColumnTypeChangeRewrites(string? oldColumnType, string? newColumnType)
     {
         MySqlColumnType? oldType = MySqlColumnType.TryParse(oldColumnType);
         MySqlColumnType? newType = MySqlColumnType.TryParse(newColumnType);
         if (oldType is null || newType is null)
-            return true;
+            return RewriteRisk.Certain;
+
+        // Two names of one type, such as int and integer.
+        if (oldType.BaseName == newType.BaseName && oldType.Modifiers.SequenceEqual(newType.Modifiers))
+            return RewriteRisk.None;
 
         if (oldType.BaseName != "varchar" || newType.BaseName != "varchar")
-            return true;
+            return RewriteRisk.Certain;
         if (oldType.Modifiers.Count != 1 || newType.Modifiers.Count != 1)
-            return true;
+            return RewriteRisk.Certain;
 
         int oldChars = oldType.Modifiers[0];
         int newChars = newType.Modifiers[0];
         if (newChars < oldChars)
-            return true;   // "Decreasing VARCHAR size ... requires a table copy."
+            return RewriteRisk.Certain;   // "Decreasing VARCHAR size ... requires a table copy."
 
         for (int bytesPerChar = 1; bytesPerChar <= 4; bytesPerChar++)
         {
             bool oldFitsOneLengthByte = oldChars * bytesPerChar <= 255;
             bool newFitsOneLengthByte = newChars * bytesPerChar <= 255;
             if (oldFitsOneLengthByte != newFitsOneLengthByte)
-                return true;   // crosses the 1-byte/2-byte length-prefix boundary under some charset
+                return RewriteRisk.Certain;   // crosses the 1-byte/2-byte length-prefix boundary under some charset
         }
 
-        return false;
+        return RewriteRisk.None;
     }
 
     // MC0006 — "The INPLACE algorithm is supported when foreign_key_checks is disabled. Otherwise, only
@@ -109,25 +129,44 @@ public sealed class MySqlProfile : ProviderProfile
     // is not verified here, so it is not analyzed at all.
     public override bool AnalyzesAddNotNullColumnWithDefault => Version >= InstantAddColumnVersion;
 
-    public override bool AddNotNullColumnWithDefaultRewrites(bool defaultIsConstant) => false;
+    public override RewriteRisk AddNotNullColumnWithDefaultRewrites(string? columnType, string? defaultValueSql) =>
+        RewriteRisk.None;
+
+    // MC0012 — not on the online-DDL page. Measured on 8.4 and 9.7: only ALGORITHM=COPY with LOCK=SHARED is accepted,
+    // for a new constraint and for switching NOT ENFORCED to ENFORCED (docs/evidence/lock-matrix.md). Error.
+    public override bool AddCheckConstraintValidatesUnderLock => Version >= EnforcedCheckVersion;
+
+    public override string? AddCheckConstraintRisk =>
+        "MySQL copies the table to check the existing rows, and writes wait until the copy is done.";
+
+    public override string? AddCheckConstraintSafeAlternative =>
+        "Add the constraint in a low-traffic window. NOT ENFORCED only moves the cost: adding it that way is " +
+        "instant, but switching it to ENFORCED copies the table and blocks writes, too.";
 
     // MC0013 — "ADD COLUMN is not an in-place operation for stored columns ... the table is rebuilt"
     // and concurrent DML is not permitted. Error. A VIRTUAL generated column is instant and is not
-    // flagged (the rule only fires on IsStored).
-    public override bool AddStoredGeneratedColumnRewrites => true;
+    // flagged (the rule only fires on IsStored). Oracle's provider leaves the word STORED out of the statement, so with
+    // it every generated column is virtual (measured, docs/evidence/lock-matrix.md).
+    public override bool AddStoredGeneratedColumnRewrites => ActiveProvider != OracleProvider;
 
     public override string? AddStoredGeneratedColumnSafeAlternative =>
         "Adding a STORED generated column rebuilds the table and blocks concurrent writes. Use a VIRTUAL " +
         "generated column (computed on read, no rewrite) or add a plain column and backfill it in batches.";
 
     // MC0014 — "Concurrent DML is not permitted when adding an auto-increment column. Data is
-    // reorganized substantially, making it an expensive operation." Error. Pomelo marks the column with
-    // MySql:ValueGenerationStrategy (its value contains "IdentityColumn", matched by the rule).
+    // reorganized substantially, making it an expensive operation." Error.
     public override bool AddIdentityColumnRewrites => true;
 
-    public override string? IdentityValueGenerationAnnotation => "MySql:ValueGenerationStrategy";
+    // Annotation names are case-sensitive: the first is from Pomelo and Microting, the second from Oracle's provider.
+    // The latter leaves AUTO_INCREMENT out when the column also has a default, and `migrations add` writes one for
+    // every column of an existing table (measured). What is left is a plain column.
+    public override bool IsIdentityColumn(AddColumnOperation operation) =>
+        Ops.HasIdentityStrategy(operation, "MySql:ValueGenerationStrategy")
+        || (operation is { DefaultValue: null, DefaultValueSql: null }
+            && Ops.HasIdentityStrategy(operation, "MySQL:ValueGenerationStrategy"));
 
     public override string? AddIdentityColumnSafeAlternative =>
-        "Adding an AUTO_INCREMENT column blocks concurrent writes and rebuilds the table. Add a plain " +
-        "column, backfill it in batches, then introduce the auto-increment in a separate migration.";
+        "Adding an AUTO_INCREMENT column blocks concurrent writes and rebuilds the table. A plain column that is " +
+        "backfilled first only moves the cost: making it AUTO_INCREMENT later copies the table and blocks writes, " +
+        "too. Run that step in a low-traffic window.";
 }

@@ -1,0 +1,150 @@
+using MigrationGuard.Core;
+
+namespace MigrationGuard.LockLab;
+
+/// <summary>What the measurement says about a rule or an advice.</summary>
+public enum Outcome
+{
+    /// <summary>The rule reports the operation, and what it warns about was measured.</summary>
+    Confirmed,
+
+    /// <summary>The rule reports the operation, but what it warns about did not happen.</summary>
+    FalseAlarm,
+
+    /// <summary>The rule is silent, but what it warns about was measured.</summary>
+    MissedRisk,
+
+    /// <summary>The rule is silent, and there was nothing to report.</summary>
+    CorrectSilence,
+
+    /// <summary>The engine rejects the operation. No rule claims anything about that, so nothing is compared.</summary>
+    DoesNotRun,
+
+    /// <summary>The advice keeps its promise.</summary>
+    AdviceWorks,
+
+    /// <summary>The advice fails, or its steps cost what the rule warns about.</summary>
+    AdviceFails,
+
+    /// <summary>The advice is a way of working; there is nothing to measure.</summary>
+    Organizational,
+
+    /// <summary>A case that explains another one.</summary>
+    Reference,
+
+    /// <summary>There is no result.</summary>
+    NotMeasured,
+}
+
+/// <param name="Outcome">The comparison.</param>
+/// <param name="Reported">Severity of the rule's finding, or null when it is silent.</param>
+/// <param name="SeverityTooHigh">The rule says Error, but the operation neither breaks the running version nor
+/// blocks others for a time that grows with the table.</param>
+public sealed record Verdict(Outcome Outcome, Severity? Reported = null, bool SeverityTooHigh = false);
+
+/// <summary>Compares what the rules say with what the lab measured (ADR-006).</summary>
+public static class Verdicts
+{
+    /// <summary>Tables the analysis treats as large, because MC0011 looks at no others.</summary>
+    private static readonly string[] LargeTables = ["orders", "order_notes"];
+
+    /// <param name="labCase">The case.</param>
+    /// <param name="results">Its results, one per variant.</param>
+    /// <param name="reported">Severity the rule gives the operation, or null when it is silent.</param>
+    public static Verdict Of(LabCase labCase, IReadOnlyList<CaseResult> results, Severity? reported)
+    {
+        if (labCase.Role == CaseRole.Reference)
+            return new Verdict(Outcome.Reference);
+        if (labCase.Advice == AdviceKind.Organizational)
+            return new Verdict(Outcome.Organizational);
+
+        if (results.Count == 0 || results.Any(result => !IsComplete(labCase, result)))
+            return new Verdict(Outcome.NotMeasured, reported);
+
+        if (labCase.Role == CaseRole.Advice)
+            return new Verdict(results.All(result => Keeps(labCase, result)) ? Outcome.AdviceWorks : Outcome.AdviceFails);
+
+        if (results.Any(result => result.Steps.Any(step => step.Error is not null)))
+            return new Verdict(Outcome.DoesNotRun, reported);
+
+        // One harmful variant is a reason to warn; an Error has to be right for everyone.
+        bool harmful = results.Any(result => result.Steps.Any(step => IsRisk(labCase.RuleId, step)));
+        bool severityTooHigh = reported == Severity.Error && harmful && !results.All(result => result.Steps.Any(DeservesError));
+        return new Verdict(
+            (harmful, reported) switch
+            {
+                (true, null) => Outcome.MissedRisk,
+                (true, _) => Outcome.Confirmed,
+                (false, null) => Outcome.CorrectSilence,
+                (false, _) => Outcome.FalseAlarm,
+            },
+            reported,
+            severityTooHigh);
+    }
+
+    private static bool IsComplete(LabCase labCase, CaseResult result) =>
+        result.Steps.Count > 0 && result.Steps.All(step =>
+            step.Error is not null
+            || (BreaksPreviousVersion(labCase.RuleId) ? step.BreaksPreviousVersion : step.WorkGrowsWithTable) is not null);
+
+    /// <summary>What the rule warns about.</summary>
+    private static bool IsRisk(string ruleId, StepResult step) => ruleId switch
+    {
+        _ when BreaksPreviousVersion(ruleId) => step.BreaksPreviousVersion == true,
+        RuleIds.MC0006 => step.BlocksWrites,
+        RuleIds.MC0018 => step.BlocksReads || step.BlocksWrites,
+        _ => step.RewritesTable == true || BlocksForLong(step),
+    };
+
+    private static bool DeservesError(StepResult step) => step.BreaksPreviousVersion == true || BlocksForLong(step);
+
+    private static bool BlocksForLong(StepResult step) =>
+        (step.BlocksReads || step.BlocksWrites) && step.WorkGrowsWithTable == true;
+
+    private static bool BreaksPreviousVersion(string ruleId) => ruleId is RuleIds.MC0001 or RuleIds.MC0002;
+
+    private static bool Keeps(LabCase advice, CaseResult result)
+    {
+        if (result.Steps.Any(step => step.Error is not null))
+            return false;
+
+        // MC0018 warns about a short lock, so its advice must not take one either.
+        bool Costs(StepResult step) =>
+            BlocksForLong(step) || (advice.RuleId == RuleIds.MC0018 && (step.BlocksReads || step.BlocksWrites));
+
+        return advice.Advice == AdviceKind.MovesCost
+            ? !Costs(result.Steps[0]) && result.Steps.Skip(1).Any(Costs)
+            : !result.Steps.Any(Costs);
+    }
+
+    /// <summary>What the rule of the case says about the case on this engine.</summary>
+    public static IReadOnlyList<Diagnostic> Analyze(LabCase labCase, Evidence evidence)
+    {
+        LabEngine engine = LabEngine.Find(evidence.Engine);
+        ProviderProfile profile = engine.Profile(LabEngine.MajorOf(evidence.Version), evidence.Provider);
+        MigrationInfo[] migrations =
+        [
+            .. labCase.Migrations.Where(migration => migration.Measured).Select((migration, i) => new MigrationInfo(
+                $"{labCase.Id}-{i + 1}",
+                migration.Operations(profile.ActiveProvider),
+                downOperations: [],
+                providerPackageVersion: Version.Parse(evidence.ProviderVersion),
+                efCoreVersion: Version.Parse(evidence.EfCore))),
+        ];
+        return
+        [
+            .. MigrationAnalyzer.CreateDefault()
+                .Analyze(migrations, new AnalysisContext(profile, LargeTables))
+                .Diagnostics.Where(d => d.RuleId == labCase.RuleId),
+        ];
+    }
+
+    public static Verdict Of(LabCase labCase, Evidence evidence)
+    {
+        IReadOnlyList<Diagnostic> found = Analyze(labCase, evidence);
+        return Of(
+            labCase,
+            [.. evidence.Cases.Where(result => result.Id == labCase.Id)],
+            found.Count == 0 ? null : found.Max(d => d.Severity));
+    }
+}

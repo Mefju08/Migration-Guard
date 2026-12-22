@@ -7,15 +7,16 @@ public class DropIndexRuleTests
     private readonly DropIndexRule _rule = new();
 
     [Fact]
-    public void Analyze_DropIndexOnPostgreSql_ReportsErrorWithConcurrentlyAdvice()
+    public void Analyze_DropIndexOnPostgreSql_ReportsWarningWithConcurrentlyAdvice()
     {
-        // "A normal DROP INDEX acquires an ACCESS EXCLUSIVE lock on the table" (PG docs).
+        // "A normal DROP INDEX acquires an ACCESS EXCLUSIVE lock on the table" (PG docs). Measured: it does not
+        // last longer on a larger table, so it is not an Error.
         MigrationInfo migration = Build.Migration("001_Drop", [Build.DropIndex("Orders", "IX_Orders_CustomerId")]);
 
         Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
 
         Assert.Equal(RuleIds.MC0018, diagnostic.RuleId);
-        Assert.Equal(Severity.Error, diagnostic.Severity);
+        Assert.Equal(Severity.Warning, diagnostic.Severity);
         Assert.Contains("ACCESS EXCLUSIVE", diagnostic.Message);
         Assert.Contains("DROP INDEX CONCURRENTLY", diagnostic.SafeAlternative);
         Assert.Contains("suppressTransaction", diagnostic.SafeAlternative);
@@ -79,22 +80,22 @@ public class DropIndexRuleTests
     [InlineData("8.0.11.0")]
     [InlineData("10.0.4.0")]
     [InlineData(null)]
-    public void Analyze_ConcurrentDropWithOlderOrUnknownNpgsql_StillReportsError(string? npgsqlVersion)
+    public void Analyze_ConcurrentDropWithOlderOrUnknownNpgsql_StillReportsWarning(string? npgsqlVersion)
     {
         // Older versions ignore the annotation and generate a plain DROP INDEX: silence would hide the lock.
         Assert.Equal(
-            Severity.Error,
+            Severity.Warning,
             Assert.Single(_rule.Analyze(ConcurrentDrop(npgsqlVersion), Build.PostgreSql())).Severity);
     }
 
     [Fact]
-    public void Analyze_AnnotationSetToFalseWithNpgsql11_StillReportsError()
+    public void Analyze_AnnotationSetToFalseWithNpgsql11_StillReportsWarning()
     {
         Assert.Single(_rule.Analyze(ConcurrentDrop("11.0.0.0", value: false), Build.PostgreSql()));
     }
 
     [Fact]
-    public void Analyze_PlainDropWithNpgsql11_StillReportsError()
+    public void Analyze_PlainDropWithNpgsql11_StillReportsWarning()
     {
         var migration = new MigrationInfo(
             "007_Drop", [Build.DropIndex("t", "IX_a")], [], providerPackageVersion: new Version(11, 0, 0, 0));

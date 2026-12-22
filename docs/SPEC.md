@@ -64,10 +64,15 @@ tests/
   MigrationGuard.Fixtures/       # A real DbContext + ~12 real migrations (safe and unsafe ones),
                                  # generated with dotnet-ef, used as an end-to-end fixture.
   MigrationGuard.Tool.Tests/     # Integration: run the tool against Fixtures' compiled assembly.
+  MigrationGuard.LockLab/        # Console program: measures on throwaway databases what operations lock.
+  MigrationGuard.LockLab.Ef9/    # The transaction scenarios of the lab on EF Core 9 and 10.
+  MigrationGuard.LockLab.Ef10/
+  MigrationGuard.Evidence.Tests/ # Compares the rules with the recorded measurements, without Docker.
 docs/
   SPEC.md                        # this file
   adr/ADR-001-analysis-layer.md
   rules/MC0001.md ... MC0010.md
+  evidence/                      # The lock matrix and the measurements behind it (ADR-006).
 README.md
 .github/workflows/ci.yml         # build + test on push/PR
 ```
@@ -101,7 +106,8 @@ public interface IMigrationRule
     IEnumerable<Diagnostic> Analyze(MigrationInfo migration, AnalysisContext ctx);
 }
 // MigrationInfo: migration id, type, UpOperations, DownOperations, [SafeToRun] attributes
-// AnalysisContext: ProviderProfile, config, large-table list
+// AnalysisContext: ProviderProfile, config, large-table list, TransactionOf(migration, op) — what runs in
+//             the same transaction, each operation with its migration
 // Diagnostic: RuleId, Severity, MigrationId, Message, SafeAlternative (short text), DocsLink,
 //             Location (SourceLocation: FilePath, Line) — migration.LocationOf(op); when a rule leaves it
 //             out, the engine uses migration.Location, the first line of Up
@@ -166,23 +172,31 @@ not apply to the configured provider stays silent.
   - SQL Server: recommend `ONLINE = ON` (note the edition requirement).
   - Silent when the operation carries the configured provider's own annotation for a non-blocking build
     set to `true` (`Npgsql:CreatedConcurrently`, `SqlServer:Online`).
+  - Silent, like every rule about locks (MC0003–MC0006, MC0011–MC0015, MC0018), for a table created in the same
+    migration. MC0006 is silent only when the principal table is new as well.
 - **MC0004** (Error, PostgreSQL) `AlterColumnOperation` making a column `NOT NULL`:
   full table scan under `ACCESS EXCLUSIVE`. Safe path: `ADD CONSTRAINT ... CHECK (col IS NOT NULL) NOT VALID`
-  → `VALIDATE CONSTRAINT` (weaker lock) → `SET NOT NULL` (PG 12+ uses the valid check
-  to skip the scan) → drop the check.
+  → `VALIDATE CONSTRAINT` in the next migration (weaker lock) → in the one after it, `SET NOT NULL` (PG 12+ uses the
+  valid check to skip the scan) and drop the check.
 - **MC0005** (Error) `AlterColumnOperation` changing the column type — table rewrite,
   except binary-compatible changes (e.g. widening `varchar` length on PostgreSQL is safe;
-  `int` → `bigint` is a rewrite). Encode the known-safe list per provider conservatively.
+  `int` → `bigint` is a rewrite). Encode the known-safe list per provider conservatively. Warning when the rewrite
+  depends on something the migration does not say (PostgreSQL `timestamp` ↔ `timestamptz`: the session's time zone).
 - **MC0006** (Warning, PostgreSQL) `AddForeignKeyOperation` — validation of existing
-  rows under lock. Safe path: `NOT VALID` + `VALIDATE CONSTRAINT`.
+  rows under lock. Safe path: `NOT VALID`, then `VALIDATE CONSTRAINT` in the next migration.
+  An advice that needs its own transaction (MC0004, MC0006, MC0012) also names `suppressTransaction: true` when the
+  migrations were compiled against EF Core 9, which runs all pending ones in one transaction, or the version is unknown.
 - **MC0011** (Warning) `AddColumnOperation` with `NOT NULL` + default on a large table —
-  safe on PostgreSQL 11+ (non-volatile default, metadata-only), a rewrite before that.
+  safe on PostgreSQL 11+ (non-volatile default, metadata-only), a rewrite before that. Default expressions are
+  compared as a whole with two closed lists, evaluated once and volatile; anything else "may rewrite".
   SQL Server behavior is edition-dependent — **research and cite before encoding**.
 
 ### Long transactions
 - **MC0007** (Warning) `UpdateDataOperation` / `DeleteDataOperation` / `SqlOperation`
   containing `UPDATE`/`DELETE` mixed with schema changes in one migration — long
   transaction holding schema locks. Safe path: separate, batched, out-of-band data migration.
+  "One migration" means one transaction: a statement outside of it splits the migration, and on EF Core 9 with
+  `--baseline-ref` it spans the pending migrations, which the message then names.
 - **MC0008** (Info) No `lock_timeout` set in a migration touching a large table
   (PostgreSQL: recommend `SET lock_timeout = '5s'` as first op; document the SQL Server
   equivalent `SET LOCK_TIMEOUT`).
@@ -196,11 +210,16 @@ not apply to the configured provider stays silent.
   text is allowed as a best-effort hint (Info only).
 
 ### Rule facts policy — IMPORTANT
+A fact about a database may be encoded when official documentation states it **or** the lock lab measured it
+(`tests/MigrationGuard.LockLab`, results in `docs/evidence/lock-matrix.md`). When they disagree, the rule describes the
+measurement and its page names both sources. What each severity has to prove: ADR-006.
+
 Every rule doc in `docs/rules/MCxxxx.md` must contain: what EF generates, why it hurts,
 the safe alternative with a code sample, and **links to official documentation**
-(postgresql.org / learn.microsoft.com). **If you cannot verify a fact from official
-docs, mark it `> ⚠️ TODO: verify` and set the rule to Warning instead of Error.
-Never encode invented database behavior.**
+(postgresql.org / learn.microsoft.com). **If you can neither cite nor measure a fact,
+mark it `> ⚠️ TODO: verify` and set the rule to Warning instead of Error.
+Never encode invented database behavior.** A new or changed rule about locks, and every
+advice that names a database operation, needs a case in the lab.
 
 ## 6. Provider profiles
 
@@ -269,7 +288,8 @@ is identical in both modes. Do not proceed to Phase 1 until this decision is wri
 - TreatWarningsAsErrors everywhere.
 - No dependencies beyond: EF Core Relational (Core), System.CommandLine (Tool),
   xUnit + FluentAssertions-free asserts (tests; use plain xUnit `Assert` —
-  FluentAssertions is commercially licensed now).
+  FluentAssertions is commercially licensed now). Exception: Testcontainers, in the lock lab only
+  (`tests/MigrationGuard.LockLab`), which is neither packed nor needed by `dotnet test`.
 - Keep the engine synchronous — there is no I/O in analysis.
 - Do not implement SQL parsing anywhere. Raw-SQL checks look at the start of a statement, using the one
   shared scan that splits on `;` outside literals and comments (MC0007, MC0009, and MC0010 for the

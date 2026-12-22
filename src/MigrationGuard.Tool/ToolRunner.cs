@@ -61,13 +61,12 @@ internal static class ToolRunner
             return Fail(error, $"failed to load assembly: {ex.Message}");
         }
 
-        // Auto-detect only when no provider was configured (no --config, or a config that omitted the
-        // provider). Done before the per-migration Read below so the detected ActiveProvider drives
-        // which provider-specific annotations materialize. An unsupported provider string in the config
-        // resolves to a *named* Unknown and is left alone.
+        // Nothing is configured without --config, or with a config that omitted the provider. Done before the
+        // per-migration Read below, so that ActiveProvider in a migration is the one of the deployment. An
+        // unsupported provider string in the config resolves to a *named* Unknown and is left alone.
         string? detectionNote = null;
-        if (ProviderDetector.IsUnconfigured(config.Provider)
-            && ProviderDetector.TryDetect(targetAssembly) is { } detection)
+        ProviderProfile? configured = ProviderDetector.IsUnconfigured(config.Provider) ? null : config.Provider;
+        if (ProviderDetector.Resolve(configured, targetAssembly) is { } detection)
         {
             config = config.WithProvider(detection.Provider);
             detectionNote = detection.Note;
@@ -173,7 +172,8 @@ internal static class ToolRunner
                 .Analyze(
                     migrations,
                     config.CreateContext(),
-                    config.CreateOptions(baseline, notes));
+                    // What the ref does not have is what this change deploys.
+                    config.CreateOptions(baseline, notes, deployedTogether: options.BaselineRef is not null));
             result = new RepositoryPaths(options.WorkingDirectory).Map(result);
 
             if (format == "sarif")

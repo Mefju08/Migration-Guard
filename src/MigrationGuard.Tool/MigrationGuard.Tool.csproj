@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="MigrationGuard.Tool.Tests" />
+    <!-- The corpus runner (docs/plans/evidence/PLAN.md) analyzes real projects with this very code. -->
+    <InternalsVisibleTo Include="MigrationGuard.Corpus" />
   </ItemGroup>
 
   <ItemGroup>

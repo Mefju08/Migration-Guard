@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
+
 namespace MigrationGuard.Core;
 
 /// <summary>
@@ -13,6 +15,19 @@ public abstract class ProviderProfile
 
     /// <summary>The EF Core <c>Migration.ActiveProvider</c> string used to build the operation model.</summary>
     public abstract string ActiveProvider { get; }
+
+    /// <summary>True when schema changes are part of the migration's transaction, which then keeps their locks until
+    /// it commits. MySQL commits every one of them on its own.</summary>
+    public virtual bool SchemaChangesAreTransactional => false;
+
+    /// <summary>True when EF Core runs the operation outside of the migration's transaction. It commits what was before
+    /// the operation, and what follows gets a new transaction.</summary>
+    public virtual bool RunsOutsideTransaction(MigrationOperation operation, MigrationInfo migration) =>
+        operation is SqlOperation { SuppressTransaction: true };
+
+    /// <summary>The statement in the rule's safe alternative that works only in another transaction than the steps
+    /// before it, or null when there is none. The report then says how to get one on EF Core 9.</summary>
+    public virtual string? AdviceStatementForOwnTransaction(string ruleId) => null;
 
     // MC0003 — CREATE INDEX ------------------------------------------------
     public virtual bool IndexCreationBlocksWrites => false;
@@ -35,7 +50,13 @@ public abstract class ProviderProfile
 
     // MC0005 — ALTER COLUMN ... TYPE ---------------------------------------
     public virtual bool AnalyzesColumnTypeChange => false;
-    public virtual bool ColumnTypeChangeRequiresRewrite(string? oldColumnType, string? newColumnType) => true;
+    public virtual RewriteRisk ColumnTypeChangeRewrites(string? oldColumnType, string? newColumnType) => RewriteRisk.Certain;
+
+    /// <summary>Provider-specific sentence describing why the type change hurts, and what a rewrite that is only
+    /// possible depends on.</summary>
+    public virtual string ColumnTypeChangeRisk(RewriteRisk rewrites) => rewrites == RewriteRisk.Certain
+        ? "This rewrites the whole table under a heavy lock."
+        : "This may rewrite the whole table under a heavy lock.";
     public virtual string? ColumnTypeChangeSafeAlternative => null;
 
     // MC0006 — ADD FOREIGN KEY ---------------------------------------------
@@ -50,7 +71,11 @@ public abstract class ProviderProfile
 
     // MC0011 — ADD NOT NULL column with a default --------------------------
     public virtual bool AnalyzesAddNotNullColumnWithDefault => false;
-    public virtual bool AddNotNullColumnWithDefaultRewrites(bool defaultIsConstant) => true;
+
+    /// <param name="columnType">The store type of the new column, when the migration names it.</param>
+    /// <param name="defaultValueSql">The whole default expression, or null when the default is a constant value.</param>
+    public virtual RewriteRisk AddNotNullColumnWithDefaultRewrites(string? columnType, string? defaultValueSql) =>
+        RewriteRisk.Possible;
     public virtual string? AddNotNullColumnWithDefaultSafeAlternative => null;
 
     // MC0012 — ADD CHECK CONSTRAINT ----------------------------------------
@@ -62,6 +87,7 @@ public abstract class ProviderProfile
 
     // MC0018 — DROP INDEX ---------------------------------------------------
     public virtual bool DropIndexLocksTable => false;
+    public virtual Severity DropIndexSeverity => Severity.Error;
 
     /// <summary>Provider-specific sentence describing why dropping an index hurts.</summary>
     public virtual string? DropIndexRisk => null;
@@ -82,10 +108,10 @@ public abstract class ProviderProfile
     public virtual bool AddIdentityColumnRewrites => false;
 
     /// <summary>
-    /// Provider annotation that marks a column as identity/auto-increment (e.g. Npgsql's
-    /// <c>Npgsql:ValueGenerationStrategy</c>), or null when the provider is not modeled.
+    /// True when the new column is an identity or auto-increment one. EF Core has no property for that, only an
+    /// annotation of the provider (e.g. Npgsql's <c>Npgsql:ValueGenerationStrategy</c>).
     /// </summary>
-    public virtual string? IdentityValueGenerationAnnotation => null;
+    public virtual bool IsIdentityColumn(AddColumnOperation operation) => false;
     public virtual string? AddIdentityColumnSafeAlternative => null;
 
     // MC0015 — ADD UNIQUE CONSTRAINT ---------------------------------------

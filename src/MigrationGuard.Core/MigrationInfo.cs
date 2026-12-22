@@ -18,13 +18,15 @@ public sealed class MigrationInfo
         IReadOnlyList<SafeToRunSuppression>? suppressions = null,
         Version? providerPackageVersion = null,
         SourceLocation? location = null,
-        IReadOnlyDictionary<MigrationOperation, SourceLocation>? operationLocations = null)
+        IReadOnlyDictionary<MigrationOperation, SourceLocation>? operationLocations = null,
+        Version? efCoreVersion = null)
     {
         Id = id ?? throw new ArgumentNullException(nameof(id));
         UpOperations = upOperations ?? throw new ArgumentNullException(nameof(upOperations));
         DownOperations = downOperations ?? throw new ArgumentNullException(nameof(downOperations));
         Suppressions = suppressions ?? Array.Empty<SafeToRunSuppression>();
         ProviderPackageVersion = providerPackageVersion;
+        EfCoreVersion = efCoreVersion;
         Location = location;
         _operationLocations = operationLocations;
     }
@@ -44,6 +46,13 @@ public sealed class MigrationInfo
     /// behavior depends on it, not on the database version.
     /// </summary>
     public Version? ProviderPackageVersion { get; }
+
+    /// <summary>
+    /// Version of <c>Microsoft.EntityFrameworkCore.Relational</c> the migrations assembly was compiled against, or
+    /// null when unknown (hand-built migrations). It decides which migrations share a transaction: EF Core 9 runs all
+    /// pending ones in one, every other version gives each its own.
+    /// </summary>
+    public Version? EfCoreVersion { get; }
 
     /// <summary>The first line of <c>Up</c>, or null when unknown (hand-built migrations, or an assembly
     /// without readable debug symbols).</summary>

@@ -23,12 +23,19 @@ public sealed class MigrationGuardConfiguration
 
     public AnalysisContext CreateContext() => new(Provider, LargeTables);
 
-    public AnalysisOptions CreateOptions(IReadOnlySet<string>? baseline = null, IReadOnlyList<string>? notes = null) => new()
+    public AnalysisOptions CreateOptions(
+        IReadOnlySet<string>? baseline = null,
+        IReadOnlyList<string>? notes = null,
+        bool deployedTogether = false)
     {
-        SeverityOverrides = SeverityOverrides,
-        Baseline = baseline ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-        Notes = notes ?? Array.Empty<string>(),
-    };
+        return new AnalysisOptions
+        {
+            SeverityOverrides = SeverityOverrides,
+            Baseline = baseline ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            Notes = notes ?? Array.Empty<string>(),
+            DeployedTogether = deployedTogether,
+        };
+    }
 
     /// <summary>A copy with a different provider — used when the provider is auto-detected after the
     /// configuration is already built.</summary>

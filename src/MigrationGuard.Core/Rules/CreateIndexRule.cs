@@ -8,9 +8,7 @@ namespace MigrationGuard.Core;
 /// provider profile reports that index creation blocks writes (so unknown providers stay silent).
 /// EF Core itself has no "concurrent" index, but the providers express one as an annotation on the
 /// operation (<see cref="ProviderProfile.NonBlockingIndexAnnotation"/>); when it is <c>true</c>, the
-/// provider generates the non-blocking build and the rule stays silent. Default severity: Error. An index
-/// on a table created in the same migration is not flagged — the table is brand-new and empty, so there is
-/// no existing traffic to block (the same reason MC0006/MC0012 ignore constraints inside a CreateTable).
+/// provider generates the non-blocking build and the rule stays silent. Default severity: Error.
 /// </summary>
 internal sealed class CreateIndexRule : IMigrationRule
 {
@@ -21,15 +19,9 @@ internal sealed class CreateIndexRule : IMigrationRule
         if (!ctx.Provider.IndexCreationBlocksWrites)
             yield break;
 
-        var newTables = migration.UpOperations
-            .OfType<CreateTableOperation>()
-            .Select(t => t.Name)
-            .ToHashSet(StringComparer.Ordinal);
-
-        foreach (MigrationOperation op in migration.UpOperations)
+        foreach (MigrationOperation op in Ops.OnExistingTables(migration.UpOperations))
         {
             if (op is CreateIndexOperation index
-                && !newTables.Contains(index.Table)
                 && !Ops.HasTrueAnnotation(index, ctx.Provider.NonBlockingIndexAnnotation))
             {
                 yield return new Diagnostic(

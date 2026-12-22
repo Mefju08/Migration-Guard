@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- One build per EF Core generation the lab compares: EF Core 8 is the lowest supported version and the
+         reference of the matrix, EF Core 11 the newest. Their providers cannot share one package graph. -->
+    <TargetFrameworks>net8.0;net11.0</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="8.0.34" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.11" />
+    <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="8.0.3" />
+    <!-- Oracle's provider. It has no release for EF Core 11. -->
+    <PackageReference Include="MySql.EntityFrameworkCore" Version="8.0.31" />
+    <!-- Lifts the version Pomelo floors, which carries GHSA-473q-m89c-ghf8 (as in MigrationGuard.Fixtures). -->
+    <PackageReference Include="MySqlConnector" Version="2.6.1" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
+    <PackageReference Include="Microting.EntityFrameworkCore.MySql" Version="11.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Testcontainers" Version="4.17.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MigrationGuard.Core\MigrationGuard.Core.csproj" />
+  </ItemGroup>
+
+  <!-- The other programs of the 'transactions' command: built with the lab, started as processes. -->
+  <ItemGroup>
+    <ProjectReference Include="..\MigrationGuard.LockLab.Ef9\MigrationGuard.LockLab.Ef9.csproj"
+                      ReferenceOutputAssembly="false" Private="false" SkipGetTargetFrameworkProperties="true" UndefineProperties="TargetFramework" />
+    <ProjectReference Include="..\MigrationGuard.LockLab.Ef10\MigrationGuard.LockLab.Ef10.csproj"
+                      ReferenceOutputAssembly="false" Private="false" SkipGetTargetFrameworkProperties="true" UndefineProperties="TargetFramework" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MigrationGuard.Evidence.Tests" />
+  </ItemGroup>
+
+</Project>

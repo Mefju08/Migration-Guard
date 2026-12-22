@@ -1,0 +1,736 @@
+{
+  "engine": "postgresql",
+  "version": "17",
+  "serverVersion": "17.12",
+  "runs": [
+    {
+      "efCore": "8.0.34",
+      "providerVersion": "8.0.11",
+      "scenarios": [
+        {
+          "id": "NextMigration",
+          "commands": [
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT ck_orders_note CHECK (note IS NOT NULL) NOT VALID",
+              "transaction": 1,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT fk_orders_customers FOREIGN KEY (customer_id) REFERENCES customers (id) NOT VALID",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT ck_orders_quantity CHECK (quantity >= 0) NOT VALID",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_note",
+              "transaction": 2,
+              "heldAfter": "SHARE UPDATE EXCLUSIVE"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT fk_orders_customers",
+              "transaction": 2,
+              "heldBefore": "SHARE UPDATE EXCLUSIVE",
+              "heldAfter": "SHARE UPDATE EXCLUSIVE"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_quantity",
+              "transaction": 2,
+              "heldBefore": "SHARE UPDATE EXCLUSIVE",
+              "heldAfter": "SHARE UPDATE EXCLUSIVE"
+            },
+            {
+              "migration": "3_SetNotNull",
+              "sql": "ALTER TABLE orders ALTER COLUMN note SET NOT NULL",
+              "transaction": 3,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "3_SetNotNull",
+              "sql": "ALTER TABLE orders DROP CONSTRAINT ck_orders_note",
+              "transaction": 3,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            }
+          ]
+        },
+        {
+          "id": "SuppressTransaction",
+          "commands": [
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT ck_orders_note CHECK (note IS NOT NULL) NOT VALID",
+              "transaction": 1,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT fk_orders_customers FOREIGN KEY (customer_id) REFERENCES customers (id) NOT VALID",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT ck_orders_quantity CHECK (quantity >= 0) NOT VALID",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_note"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT fk_orders_customers"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_quantity"
+            },
+            {
+              "migration": "3_SetNotNull",
+              "sql": "ALTER TABLE orders ALTER COLUMN note SET NOT NULL",
+              "transaction": 2,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "3_SetNotNull",
+              "sql": "ALTER TABLE orders DROP CONSTRAINT ck_orders_note",
+              "transaction": 2,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            }
+          ]
+        },
+        {
+          "id": "Boundaries",
+          "commands": [
+            {
+              "migration": "1_WidenColumn",
+              "sql": "ALTER TABLE orders ALTER COLUMN note TYPE text",
+              "transaction": 1,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "CREATE TABLE order_notes ( id integer NOT NULL )",
+              "transaction": 2
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "CREATE INDEX CONCURRENTLY ix_orders_note ON orders (note)"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "ALTER TABLE orders ADD position integer",
+              "transaction": 3,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "3_Backfill",
+              "sql": "UPDATE orders SET position = id",
+              "transaction": 4,
+              "heldAfter": "ROW EXCLUSIVE"
+            },
+            {
+              "migration": "4_CreateIndexConcurrently",
+              "sql": "ALTER TABLE orders ADD first integer",
+              "transaction": 5,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "4_CreateIndexConcurrently",
+              "sql": "CREATE INDEX CONCURRENTLY ix_orders_position ON orders (position)"
+            },
+            {
+              "migration": "4_CreateIndexConcurrently",
+              "sql": "ALTER TABLE orders ADD second integer",
+              "transaction": 6,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "5_DropIndexConcurrently",
+              "sql": "ALTER TABLE orders ADD third integer",
+              "transaction": 7,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "5_DropIndexConcurrently",
+              "sql": "DROP INDEX ix_orders_position",
+              "transaction": 7,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "5_DropIndexConcurrently",
+              "sql": "ALTER TABLE orders ADD fourth integer",
+              "transaction": 7,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "efCore": "9.0.23",
+      "providerVersion": "9.0.4",
+      "scenarios": [
+        {
+          "id": "NextMigration",
+          "commands": [
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT ck_orders_note CHECK (note IS NOT NULL) NOT VALID",
+              "transaction": 1,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT fk_orders_customers FOREIGN KEY (customer_id) REFERENCES customers (id) NOT VALID",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT ck_orders_quantity CHECK (quantity >= 0) NOT VALID",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_note",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT fk_orders_customers",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_quantity",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "3_SetNotNull",
+              "sql": "ALTER TABLE orders ALTER COLUMN note SET NOT NULL",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "3_SetNotNull",
+              "sql": "ALTER TABLE orders DROP CONSTRAINT ck_orders_note",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            }
+          ]
+        },
+        {
+          "id": "SuppressTransaction",
+          "commands": [
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT ck_orders_note CHECK (note IS NOT NULL) NOT VALID",
+              "transaction": 1,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT fk_orders_customers FOREIGN KEY (customer_id) REFERENCES customers (id) NOT VALID",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT ck_orders_quantity CHECK (quantity >= 0) NOT VALID",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_note"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT fk_orders_customers"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_quantity"
+            },
+            {
+              "migration": "3_SetNotNull",
+              "sql": "ALTER TABLE orders ALTER COLUMN note SET NOT NULL",
+              "transaction": 2,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "3_SetNotNull",
+              "sql": "ALTER TABLE orders DROP CONSTRAINT ck_orders_note",
+              "transaction": 2,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            }
+          ]
+        },
+        {
+          "id": "Boundaries",
+          "commands": [
+            {
+              "migration": "1_WidenColumn",
+              "sql": "ALTER TABLE orders ALTER COLUMN note TYPE text",
+              "transaction": 1,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "CREATE TABLE order_notes ( id integer NOT NULL )",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "CREATE INDEX CONCURRENTLY ix_orders_note ON orders (note)"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "ALTER TABLE orders ADD position integer",
+              "transaction": 2,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "3_Backfill",
+              "sql": "UPDATE orders SET position = id",
+              "transaction": 3,
+              "heldAfter": "ROW EXCLUSIVE"
+            },
+            {
+              "migration": "4_CreateIndexConcurrently",
+              "sql": "ALTER TABLE orders ADD first integer",
+              "transaction": 3,
+              "heldBefore": "ROW EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "4_CreateIndexConcurrently",
+              "sql": "CREATE INDEX CONCURRENTLY ix_orders_position ON orders (position)"
+            },
+            {
+              "migration": "4_CreateIndexConcurrently",
+              "sql": "ALTER TABLE orders ADD second integer",
+              "transaction": 4,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "5_DropIndexConcurrently",
+              "sql": "ALTER TABLE orders ADD third integer",
+              "transaction": 5,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "5_DropIndexConcurrently",
+              "sql": "DROP INDEX ix_orders_position",
+              "transaction": 5,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "5_DropIndexConcurrently",
+              "sql": "ALTER TABLE orders ADD fourth integer",
+              "transaction": 5,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "efCore": "10.0.16",
+      "providerVersion": "10.0.4",
+      "scenarios": [
+        {
+          "id": "NextMigration",
+          "commands": [
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT ck_orders_note CHECK (note IS NOT NULL) NOT VALID",
+              "transaction": 1,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT fk_orders_customers FOREIGN KEY (customer_id) REFERENCES customers (id) NOT VALID",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT ck_orders_quantity CHECK (quantity >= 0) NOT VALID",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_note",
+              "transaction": 2,
+              "heldAfter": "SHARE UPDATE EXCLUSIVE"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT fk_orders_customers",
+              "transaction": 2,
+              "heldBefore": "SHARE UPDATE EXCLUSIVE",
+              "heldAfter": "SHARE UPDATE EXCLUSIVE"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_quantity",
+              "transaction": 2,
+              "heldBefore": "SHARE UPDATE EXCLUSIVE",
+              "heldAfter": "SHARE UPDATE EXCLUSIVE"
+            },
+            {
+              "migration": "3_SetNotNull",
+              "sql": "ALTER TABLE orders ALTER COLUMN note SET NOT NULL",
+              "transaction": 3,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "3_SetNotNull",
+              "sql": "ALTER TABLE orders DROP CONSTRAINT ck_orders_note",
+              "transaction": 3,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            }
+          ]
+        },
+        {
+          "id": "SuppressTransaction",
+          "commands": [
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT ck_orders_note CHECK (note IS NOT NULL) NOT VALID",
+              "transaction": 1,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT fk_orders_customers FOREIGN KEY (customer_id) REFERENCES customers (id) NOT VALID",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT ck_orders_quantity CHECK (quantity >= 0) NOT VALID",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_note"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT fk_orders_customers"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_quantity"
+            },
+            {
+              "migration": "3_SetNotNull",
+              "sql": "ALTER TABLE orders ALTER COLUMN note SET NOT NULL",
+              "transaction": 2,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "3_SetNotNull",
+              "sql": "ALTER TABLE orders DROP CONSTRAINT ck_orders_note",
+              "transaction": 2,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            }
+          ]
+        },
+        {
+          "id": "Boundaries",
+          "commands": [
+            {
+              "migration": "1_WidenColumn",
+              "sql": "ALTER TABLE orders ALTER COLUMN note TYPE text",
+              "transaction": 1,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "CREATE TABLE order_notes ( id integer NOT NULL )",
+              "transaction": 2
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "CREATE INDEX CONCURRENTLY ix_orders_note ON orders (note)"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "ALTER TABLE orders ADD position integer",
+              "transaction": 3,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "3_Backfill",
+              "sql": "UPDATE orders SET position = id",
+              "transaction": 4,
+              "heldAfter": "ROW EXCLUSIVE"
+            },
+            {
+              "migration": "4_CreateIndexConcurrently",
+              "sql": "ALTER TABLE orders ADD first integer",
+              "transaction": 5,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "4_CreateIndexConcurrently",
+              "sql": "CREATE INDEX CONCURRENTLY ix_orders_position ON orders (position)"
+            },
+            {
+              "migration": "4_CreateIndexConcurrently",
+              "sql": "ALTER TABLE orders ADD second integer",
+              "transaction": 6,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "5_DropIndexConcurrently",
+              "sql": "ALTER TABLE orders ADD third integer",
+              "transaction": 7,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "5_DropIndexConcurrently",
+              "sql": "DROP INDEX ix_orders_position",
+              "transaction": 7,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "5_DropIndexConcurrently",
+              "sql": "ALTER TABLE orders ADD fourth integer",
+              "transaction": 7,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "efCore": "11.0.1",
+      "providerVersion": "11.0.0",
+      "scenarios": [
+        {
+          "id": "NextMigration",
+          "commands": [
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT ck_orders_note CHECK (note IS NOT NULL) NOT VALID",
+              "transaction": 1,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT fk_orders_customers FOREIGN KEY (customer_id) REFERENCES customers (id) NOT VALID",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT ck_orders_quantity CHECK (quantity >= 0) NOT VALID",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_note",
+              "transaction": 2,
+              "heldAfter": "SHARE UPDATE EXCLUSIVE"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT fk_orders_customers",
+              "transaction": 2,
+              "heldBefore": "SHARE UPDATE EXCLUSIVE",
+              "heldAfter": "SHARE UPDATE EXCLUSIVE"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_quantity",
+              "transaction": 2,
+              "heldBefore": "SHARE UPDATE EXCLUSIVE",
+              "heldAfter": "SHARE UPDATE EXCLUSIVE"
+            },
+            {
+              "migration": "3_SetNotNull",
+              "sql": "ALTER TABLE orders ALTER COLUMN note SET NOT NULL",
+              "transaction": 3,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "3_SetNotNull",
+              "sql": "ALTER TABLE orders DROP CONSTRAINT ck_orders_note",
+              "transaction": 3,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            }
+          ]
+        },
+        {
+          "id": "SuppressTransaction",
+          "commands": [
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT ck_orders_note CHECK (note IS NOT NULL) NOT VALID",
+              "transaction": 1,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT fk_orders_customers FOREIGN KEY (customer_id) REFERENCES customers (id) NOT VALID",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "1_AddConstraintsNotValid",
+              "sql": "ALTER TABLE orders ADD CONSTRAINT ck_orders_quantity CHECK (quantity >= 0) NOT VALID",
+              "transaction": 1,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_note"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT fk_orders_customers"
+            },
+            {
+              "migration": "2_ValidateConstraints",
+              "sql": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_quantity"
+            },
+            {
+              "migration": "3_SetNotNull",
+              "sql": "ALTER TABLE orders ALTER COLUMN note SET NOT NULL",
+              "transaction": 2,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "3_SetNotNull",
+              "sql": "ALTER TABLE orders DROP CONSTRAINT ck_orders_note",
+              "transaction": 2,
+              "heldBefore": "ACCESS EXCLUSIVE",
+              "heldAfter": "ACCESS EXCLUSIVE"
+            }
+          ]
+        },
+        {
+          "id": "Boundaries",
+          "commands": [
+            {
+              "migration": "1_WidenColumn",
+              "sql": "ALTER TABLE orders ALTER COLUMN note TYPE text",
+              "transaction": 1,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "CREATE TABLE order_notes ( id integer NOT NULL )",
+              "transaction": 2
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "CREATE INDEX CONCURRENTLY ix_orders_note ON orders (note)"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "ALTER TABLE orders ADD position integer",
+              "transaction": 3,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "3_Backfill",
+              "sql": "UPDATE orders SET position = id",
+              "transaction": 4,
+              "heldAfter": "ROW EXCLUSIVE"
+            },
+            {
+              "migration": "4_CreateIndexConcurrently",
+              "sql": "ALTER TABLE orders ADD first integer",
+              "transaction": 5,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "4_CreateIndexConcurrently",
+              "sql": "CREATE INDEX CONCURRENTLY ix_orders_position ON orders (position)"
+            },
+            {
+              "migration": "4_CreateIndexConcurrently",
+              "sql": "ALTER TABLE orders ADD second integer",
+              "transaction": 6,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "5_DropIndexConcurrently",
+              "sql": "ALTER TABLE orders ADD third integer",
+              "transaction": 7,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            },
+            {
+              "migration": "5_DropIndexConcurrently",
+              "sql": "DROP INDEX CONCURRENTLY ix_orders_position"
+            },
+            {
+              "migration": "5_DropIndexConcurrently",
+              "sql": "ALTER TABLE orders ADD fourth integer",
+              "transaction": 8,
+              "heldAfter": "ACCESS EXCLUSIVE"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

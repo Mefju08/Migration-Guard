@@ -10,6 +10,8 @@ namespace MigrationGuard.Core;
 /// </summary>
 internal sealed class PgColumnType
 {
+    private const int MaxTimestampPrecision = 6;
+
     private PgColumnType(string baseName, IReadOnlyList<int> modifiers)
     {
         BaseName = baseName;
@@ -51,6 +53,11 @@ internal sealed class PgColumnType
         }
 
         string baseName = Normalize(string.Join(' ', text.Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+
+        // timestamp(6) holds as many digits as a plain timestamp, and PostgreSQL treats them alike (measured).
+        if (baseName.StartsWith("timestamp ", StringComparison.Ordinal) && modifiers is [MaxTimestampPrecision])
+            modifiers.Clear();
+
         return new PgColumnType(baseName, modifiers);
     }
 
@@ -60,6 +67,12 @@ internal sealed class PgColumnType
         "char" or "character" => "character",
         "varbit" => "bit varying",
         "decimal" => "numeric",
+        "int" or "int4" => "integer",
+        "int2" => "smallint",
+        "int8" => "bigint",
+        "bool" => "boolean",
+        "float4" => "real",
+        "float8" => "double precision",
         "timestamptz" => "timestamp with time zone",
         "timestamp" => "timestamp without time zone",
         _ => baseName,

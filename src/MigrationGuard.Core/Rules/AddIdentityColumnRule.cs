@@ -5,7 +5,7 @@ namespace MigrationGuard.Core;
 /// <summary>
 /// MC0014 — adding an identity / auto-incrementing column to an existing table. PostgreSQL rewrites
 /// the entire table and its indexes. Provider-aware: identity is expressed as a provider annotation
-/// (e.g. Npgsql's <c>Npgsql:ValueGenerationStrategy</c>), so the profile supplies the annotation name.
+/// (e.g. Npgsql's <c>Npgsql:ValueGenerationStrategy</c>), so the profile recognizes it.
 /// Columns created as part of a CreateTable are ignored (a new table has nothing to rewrite).
 /// Default severity: Error.
 /// </summary>
@@ -18,13 +18,9 @@ internal sealed class AddIdentityColumnRule : IMigrationRule
         if (!ctx.Provider.AddIdentityColumnRewrites)
             yield break;
 
-        string? annotationName = ctx.Provider.IdentityValueGenerationAnnotation;
-        if (annotationName is null)
-            yield break;
-
-        foreach (MigrationOperation op in migration.UpOperations)
+        foreach (MigrationOperation op in Ops.OnExistingTables(migration.UpOperations))
         {
-            if (op is AddColumnOperation add && IsIdentity(add, annotationName))
+            if (op is AddColumnOperation add && ctx.Provider.IsIdentityColumn(add))
             {
                 yield return new Diagnostic(
                     Id,
@@ -37,9 +33,4 @@ internal sealed class AddIdentityColumnRule : IMigrationRule
             }
         }
     }
-
-    private static bool IsIdentity(AddColumnOperation add, string annotationName) =>
-        add.FindAnnotation(annotationName)?.Value?.ToString() is { } strategy
-        && (strategy.Contains("Identity", StringComparison.OrdinalIgnoreCase)
-            || strategy.Contains("Serial", StringComparison.OrdinalIgnoreCase));
 }

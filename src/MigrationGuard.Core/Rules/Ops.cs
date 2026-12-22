@@ -7,30 +7,68 @@ namespace MigrationGuard.Core;
 /// deliberately naive scans (SPEC §8: no SQL parsing anywhere).</summary>
 internal static partial class Ops
 {
-    public static string? TableOf(MigrationOperation op) => op switch
+    public static string? TableOf(MigrationOperation op) => QualifiedTableOf(op)?.Name;
+
+    private static (string? Schema, string? Name)? QualifiedTableOf(MigrationOperation op) => op switch
     {
-        AddColumnOperation o => o.Table,
-        DropColumnOperation o => o.Table,
-        AlterColumnOperation o => o.Table,
-        RenameColumnOperation o => o.Table,
-        CreateIndexOperation o => o.Table,
-        DropIndexOperation o => o.Table,
-        AddForeignKeyOperation o => o.Table,
-        DropForeignKeyOperation o => o.Table,
-        AddPrimaryKeyOperation o => o.Table,
-        DropPrimaryKeyOperation o => o.Table,
-        AddUniqueConstraintOperation o => o.Table,
-        DropUniqueConstraintOperation o => o.Table,
-        AddCheckConstraintOperation o => o.Table,
-        DropCheckConstraintOperation o => o.Table,
-        UpdateDataOperation o => o.Table,
-        DeleteDataOperation o => o.Table,
-        InsertDataOperation o => o.Table,
-        CreateTableOperation o => o.Name,
-        DropTableOperation o => o.Name,
-        RenameTableOperation o => o.Name,
+        AddColumnOperation o => (o.Schema, o.Table),
+        DropColumnOperation o => (o.Schema, o.Table),
+        AlterColumnOperation o => (o.Schema, o.Table),
+        RenameColumnOperation o => (o.Schema, o.Table),
+        CreateIndexOperation o => (o.Schema, o.Table),
+        DropIndexOperation o => (o.Schema, o.Table),
+        AddForeignKeyOperation o => (o.Schema, o.Table),
+        DropForeignKeyOperation o => (o.Schema, o.Table),
+        AddPrimaryKeyOperation o => (o.Schema, o.Table),
+        DropPrimaryKeyOperation o => (o.Schema, o.Table),
+        AddUniqueConstraintOperation o => (o.Schema, o.Table),
+        DropUniqueConstraintOperation o => (o.Schema, o.Table),
+        AddCheckConstraintOperation o => (o.Schema, o.Table),
+        DropCheckConstraintOperation o => (o.Schema, o.Table),
+        UpdateDataOperation o => (o.Schema, o.Table),
+        DeleteDataOperation o => (o.Schema, o.Table),
+        InsertDataOperation o => (o.Schema, o.Table),
+        CreateTableOperation o => (o.Schema, o.Name),
+        DropTableOperation o => (o.Schema, o.Name),
+        RenameTableOperation o => (o.Schema, o.Name),
         _ => null,
     };
+
+    /// <summary>
+    /// The operations a lock can hurt: those on a table that existed before the migration. Nobody uses a table the
+    /// migration itself created, unless that table takes the name of an older one: the running application uses that
+    /// name. A foreign key locks two tables, so it is left out only when both are new. An operation that does not name
+    /// its table stays in.
+    /// </summary>
+    public static IEnumerable<MigrationOperation> OnExistingTables(IEnumerable<MigrationOperation> operations)
+    {
+        var created = new HashSet<(string? Schema, string? Name)>();
+        var replaced = new HashSet<(string? Schema, string? Name)>();
+        foreach (MigrationOperation op in operations)
+        {
+            switch (op)
+            {
+                case CreateTableOperation create:
+                    created.Add((create.Schema, create.Name));
+                    break;
+                case RenameTableOperation rename:
+                    (string? Schema, string? Name) newName = (rename.NewSchema ?? rename.Schema, rename.NewName ?? rename.Name);
+                    if (!created.Remove((rename.Schema, rename.Name)))
+                        replaced.Add((rename.Schema, rename.Name));
+                    else if (!replaced.Contains(newName))
+                        created.Add(newName);
+                    break;
+                case DropTableOperation drop when !created.Remove((drop.Schema, drop.Name)):
+                    replaced.Add((drop.Schema, drop.Name));
+                    break;
+            }
+
+            bool onNewTable = QualifiedTableOf(op) is { } table && created.Contains(table);
+            bool onExistingParent = op is AddForeignKeyOperation key && !created.Contains((key.PrincipalSchema, key.PrincipalTable));
+            if (!onNewTable || onExistingParent)
+                yield return op;
+        }
+    }
 
     public static bool IsSchemaChange(MigrationOperation op) =>
         op is AddColumnOperation or DropColumnOperation or AlterColumnOperation
@@ -62,10 +100,22 @@ internal static partial class Ops
     /// the statements the tool itself recommends. Shared by MC0010 and the coverage counts.</summary>
     public static bool IsUnanalyzedSql(MigrationOperation op) => op is SqlOperation sql && !IsOwnAdvice(sql);
 
+    /// <summary>True when the provider's value generation strategy makes the column an identity or serial one.</summary>
+    public static bool HasIdentityStrategy(MigrationOperation operation, string annotationName) =>
+        operation.FindAnnotation(annotationName)?.Value?.ToString() is { } strategy
+        && (strategy.Contains("Identity", StringComparison.OrdinalIgnoreCase)
+            || strategy.Contains("Serial", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>True when the operation carries the boolean annotation set to <c>true</c> — the condition
     /// the providers' SQL generators test.</summary>
     public static bool HasTrueAnnotation(MigrationOperation op, string? annotationName) =>
         annotationName is not null && op.FindAnnotation(annotationName)?.Value is true;
+
+    /// <summary>True when the provider the migrations were compiled against turns the operation into a non-blocking
+    /// drop. Older versions ignore the annotation.</summary>
+    public static bool DropsIndexWithoutBlocking(DropIndexOperation op, MigrationInfo migration, ProviderProfile provider) =>
+        migration.ProviderPackageVersion?.Major >= provider.NonBlockingDropIndexProviderMajorVersion
+        && HasTrueAnnotation(op, provider.NonBlockingIndexAnnotation);
 
     /// <summary>
     /// True when any statement in <paramref name="sql"/> begins with <paramref name="keyword"/>, after

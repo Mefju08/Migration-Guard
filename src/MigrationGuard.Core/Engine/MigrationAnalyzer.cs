@@ -49,22 +49,18 @@ public sealed class MigrationAnalyzer
         ArgumentNullException.ThrowIfNull(migrations);
         ArgumentNullException.ThrowIfNull(ctx);
         options ??= new AnalysisOptions();
+        MigrationInfo[] pending = [.. migrations.Where(migration => !options.Baseline.Contains(migration.Id))];
+        if (options.DeployedTogether)
+            ctx = ctx.ForDeploymentOf(pending);
 
         var diagnostics = new List<Diagnostic>();
         var suppressed = new List<SuppressedDiagnostic>();
         var notes = new List<string>(options.Notes);
-        int baselined = 0;
         int operations = 0;
         int unanalyzedSql = 0;
 
-        foreach (MigrationInfo migration in migrations)
+        foreach (MigrationInfo migration in pending)
         {
-            if (options.Baseline.Contains(migration.Id))
-            {
-                baselined++;
-                continue;
-            }
-
             operations += migration.UpOperations.Count;
             unanalyzedSql += migration.UpOperations.Count(Ops.IsUnanalyzedSql);
             notes.AddRange(BlankReasonNotes(migration));
@@ -76,7 +72,11 @@ public sealed class MigrationAnalyzer
 
                 foreach (Diagnostic found in rule.Analyze(migration, ctx))
                 {
-                    Diagnostic diagnostic = found.Location is null ? found with { Location = migration.Location } : found;
+                    Diagnostic diagnostic = found with
+                    {
+                        Location = found.Location ?? migration.Location,
+                        SafeAlternative = MigrationTransactions.CompleteAdvice(found.SafeAlternative, found.RuleId, migration, ctx.Provider),
+                    };
                     if (migration.FindSuppression(diagnostic.RuleId) is { } suppression)
                     {
                         suppressed.Add(new SuppressedDiagnostic(diagnostic, suppression.Reason));
@@ -97,7 +97,7 @@ public sealed class MigrationAnalyzer
                 "provider not configured — provider-specific rules did not run. Set it to enable them: " +
                 "o.Provider = DbProvider.PostgreSql(17) / DbProvider.SqlServer(2022), or \"provider\" in migrationguard.json.");
 
-        return new AnalysisResult(diagnostics, suppressed, migrations.Count - baselined, baselined, notes, operations, unanalyzedSql);
+        return new AnalysisResult(diagnostics, suppressed, pending.Length, migrations.Count - pending.Length, notes, operations, unanalyzedSql);
     }
 
     /// <summary>One note per rule whose <c>[SafeToRun]</c> has no reason — also when the rule found nothing,

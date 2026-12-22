@@ -1,0 +1,29 @@
+# Run log — e3 (zakres transakcji i rady w osobnych migracjach)
+
+- 2026-12-22: branch `feat/evidence-e3` od `feat/evidence-e2`, po zielonym CI PR 13. PR idzie do `master` i czeka na scalenie PR 11 i 13.
+- 2026-12-22, pomiar przed kodem: prawdziwe migracje przez `Migrate()` na PostgreSQL 17 z EF Core 8.0.34, 9.0.23, 10.0.16 i 11.0.1. Wynik zgodny z planem: tylko EF Core 9 łączy oczekujące migracje w jedną transakcję i trzyma `ACCESS EXCLUSIVE` przez cały `VALIDATE`; z `suppressTransaction: true` blokady nie ma na żadnej wersji. Na 8, 10 i 11 podczas `VALIDATE` w następnej migracji jest tylko `SHARE UPDATE EXCLUSIVE`.
+- 2026-12-22: najpierw sygnatury z dotychczasowym zachowaniem i testy (26 padło na asercjach), potem kod.
+- 2026-12-22: decyzje, których plan nie rozstrzygał:
+  - EF Core 9 i 10 nie mieszczą się w dwóch budowach laboratorium, więc doszły dwa małe programy `MigrationGuard.LockLab.Ef9` i `.Ef10` z tymi samymi plikami scenariuszy. Polecenie `transactions` uruchamia wszystkie cztery wersje na jednym kontenerze i zapisuje jeden plik `docs/evidence/data/transactions/postgresql.json`. Wystarcza jedna wersja serwera, bo o transakcjach decyduje EF Core;
+  - scenariusz „granice” zawiera też `suppressTransaction` w środku migracji oraz budowę i usunięcie indeksu z `CONCURRENTLY`. Test porównuje podział z analizy z zapisanymi numerami transakcji, polecenie po poleceniu, na czterech wersjach;
+  - `AnalysisContext.TransactionOf(migration, operation)` zwraca listę `TransactionOperation(Migration, Operation)`. Operacja spoza `Up` tej migracji to `ArgumentException`, a nie cicha pusta lista;
+  - na MySQL i przy nieznanym providerze lista to cała migracja bez podziału: MySQL zatwierdza każdą zmianę schematu osobno, więc transakcja nic nie mówi o blokadach, a komunikat MC0007 ma zostać taki jak dziś;
+  - o tym, które rady potrzebują osobnej transakcji, mówi profil (`AdviceStatementForOwnTransaction`, zwraca nazwę polecenia), a zdanie o EF Core 9 dopisuje silnik, więc reguła nie musi o tym pamiętać. e5b włącza je dla rad SQL Server jedną metodą profilu;
+  - MC0007 zgłasza nadal jedno znalezisko na migrację. Gdy zmian danych jest kilka, wskazuje pierwszą, która dzieli transakcję ze zmianą schematu, bo to ona jest groźniejsza;
+  - MC0007 nie mówi już o blokadach schematu, gdy zmiana danych i zmiana schematu są w jednej migracji, ale rozdziela je operacja poza transakcją. Liczba znalezisk i poziom bez zmian.
+- 2026-12-22: przypadki `*-advice-one-migration` w macierzy to teraz zwykłe porównanie, a radą jest wersja w osobnych migracjach. Z listy znanych rozbieżności zniknęły wszystkie wpisy „e3”; został klucz obcy wewnątrz `CREATE TABLE` (c4).
+- 2026-12-22, przegląd (`code-review`, poziom high): 6 uwag, 5 poprawionych, jedna zostawiona:
+  - zdanie o EF Core 9 mówiło „to polecenie”, choć MC0004 ma cztery kroki. Teraz wymienia `VALIDATE CONSTRAINT`, a nazwę polecenia podaje profil;
+  - komunikat MC0007 o wspólnej transakcji twierdził, że blokady schematu trwają całą transakcję, a zmiana schematu bywa po zmianie danych. Teraz: „dopóki wszystkie migracje się nie skończą”;
+  - `UPDATE` z `suppressTransaction: true` dostawał zdanie o blokadach do końca transakcji (błąd sprzed e3). Ma teraz własne zdanie, a gdy migracja zmienia dane także w transakcji, reguła wskazuje tę drugą zmianę;
+  - strony MC0011 i MC0014 mówią, że kroki MC0004 idą w osobnych migracjach, a ADR-004, że nowe migracje są traktowane jako jedno wdrożenie;
+  - zostawione: zmiana schematu zapisana surowym SQL nie liczy się dla MC0007 jako zmiana schematu, więc komunikat mówi tylko o blokadach wierszy. Tak było przed e3, a znalezisko i tak się pojawia.
+- 2026-12-22, porządki (`simplify`): zdanie o EF Core 9 dopisuje silnik zamiast trzech reguł; o tym, co działa poza transakcją, decyduje jedna metoda profilu (`RunsOutsideTransaction`) zamiast osobnej flagi dla indeksów; MC0007 liczy każdą transakcję raz, więc tysiące wierszy z `HasData` nie dają kwadratowej pracy; wspólny zapis JSON i wspólne ustawienia obu programów. Odrzucone: pamięć podręczna podziału dla tysięcy oczekujących migracji oraz SDK 10 tylko w jednym zadaniu workflow, bo zysk jest mniejszy niż dodatkowy kod.
+- 2026-12-22, `security-review`: pominięty. Zmiana nie dotyka uwierzytelniania, sekretów, uprawnień ani poleceń budowanych z danych użytkownika; laboratorium uruchamia tylko własne programy z listą argumentów.
+- Zgodność wstecz (przed 1.0):
+  - `SAFE`, wynik narzędzia: liczba znalezisk i poziomy bez zmian. Zmieniły się teksty rad MC0004, MC0006 i MC0012 na PostgreSQL oraz komunikat MC0007 w opisanych przypadkach. Kto porównuje całe teksty, zobaczy różnicę;
+  - `SAFE`, publiczne API, tylko dodane: `MigrationInfo.EfCoreVersion`, `AnalysisContext.TransactionOf`, `TransactionOperation`, `AnalysisOptions.DeployedTogether` i trzy metody `ProviderProfile` z wartością domyślną;
+  - `RISKY`, zgodność binarna: konstruktor `MigrationInfo` i `MigrationGuardConfiguration.CreateOptions` mają dodatkowy parametr opcjonalny. Kod źródłowy się kompiluje, ale rozszerzenie skompilowane ze starszą wersją trzeba zbudować ponownie;
+  - `SAFE`: konfiguracja, opcje CLI, kody wyjścia, SARIF i `[SafeToRun]` bez zmian.
+- 2026-12-22, `verify`: build Release 0 ostrzeżeń; 1025 testów zielonych w 8 przebiegach, 0 pominiętych, bez Dockera; cztery paczki; `transactions --check` zgodne z repo. `dotnet format` na Windows zgłasza tylko dwie stare linie w `Ops.cs` (chce CRLF wbrew `.gitattributes`). CLI z `--baseline-ref` na zestawie z EF Core 9 (`MigrationGuard.LockLab.Ef9`) wymienia w MC0007 drugą migrację.
+- 2026-12-22, zamknięcie: [PR 14](https://github.com/Mefju08/Migration-Guard/pull/14), CI zielone (10 sprawdzeń).

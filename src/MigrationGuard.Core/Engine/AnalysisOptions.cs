@@ -15,6 +15,13 @@ public sealed class AnalysisOptions
         new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// The analyzed migrations are all pending on the target and will be deployed by one command. Only then can
+    /// <see cref="AnalysisContext.TransactionOf"/> tell which migrations share a transaction on EF Core 9: the whole
+    /// history of a project was not one deployment.
+    /// </summary>
+    public bool DeployedTogether { get; init; }
+
+    /// <summary>
     /// Notes to surface in the report ahead of any the engine produces itself — e.g. the caller
     /// auto-detected the provider and wants to say so. Rules never read these.
     /// </summary>

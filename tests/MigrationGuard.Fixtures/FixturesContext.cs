@@ -21,6 +21,7 @@ public class Order
     public string Remarks { get; set; } = "";
     public long Quantity { get; set; }
     public DateTime CreatedAt { get; set; }
+    public Guid PublicId { get; set; }
     public decimal TotalWithTax { get; set; }
     public int Sequence { get; set; }
     public string Code { get; set; } = "";
@@ -58,8 +59,10 @@ public class FixturesContext : DbContext
             .WithMany()
             .HasForeignKey(c => c.ReferredById);
 
-        // A volatile default: NOT NULL + now() rewrites the table even on PostgreSQL 11+ (MC0011).
+        // PostgreSQL 11+ evaluates now() once and does not rewrite the table (MC0011 stays silent), but it computes
+        // a volatile default for every row (MC0011).
         modelBuilder.Entity<Order>().Property(o => o.CreatedAt).HasDefaultValueSql("now()");
+        modelBuilder.Entity<Order>().Property(o => o.PublicId).HasDefaultValueSql("gen_random_uuid()");
 
         modelBuilder.Entity<Order>().ToTable(t =>
             t.HasCheckConstraint("CK_Orders_Quantity_Positive", "\"Quantity\" >= 0"));

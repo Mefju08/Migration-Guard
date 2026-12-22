@@ -1,0 +1,34 @@
+# Run log — e2 (poprawki reguł z decyzji 4 poza podziałem na transakcje)
+
+- 2026-12-22: branch `feat/evidence-e2` od `feat/evidence-e1`, po zielonym CI PR 11. PR idzie do `master` i czeka na scalenie PR 11.
+- 2026-12-22: najpierw sama zmiana kontraktu profilu przy zielonych testach, potem testy nowego zachowania (47 padło na asercjach), potem kod.
+- 2026-12-22: decyzje, których plan nie rozstrzygał:
+  - wspólny publiczny typ `RewriteRisk` (`None`, `Possible`, `Certain`) dla MC0005 i MC0011 zamiast dwóch osobnych. `ColumnTypeChangeRequiresRewrite` → `ColumnTypeChangeRewrites`, a `AddNotNullColumnWithDefaultRewrites` dostaje typ kolumny i całe wyrażenie. e5b i e6 nie muszą już zmieniać tych metod;
+  - MC0005 z `Possible` jest Warning, a zdanie o przyczynie podaje profil (`ColumnTypeChangeRisk`), bo tylko on wie, od czego przepisanie zależy;
+  - `timestamptz` → `timestamp(3)` zostaje Error: laboratorium pokazało przepisanie także przy `TimeZone=UTC` (nowy przypadek);
+  - MC0005 milczy tylko wtedy, gdy migracja podaje oba typy kolumny i są równe. Brak jednego z nich zostawia dotychczasowe zgłoszenie;
+  - tabele z tej samej migracji pomija jedna metoda `Ops.OnExistingTables`, używana przez wszystkie dziesięć reguł blokad. Idzie po operacjach po kolei, więc rozumie schemat, zmianę nazwy oraz usunięcie i ponowne utworzenie tabeli. Przy okazji naprawia MC0003, który porównywał same nazwy bez schematu i milczał także dla indeksu założonego przed usunięciem starej tabeli o tej samej nazwie;
+  - rada MC0011 dla PostgreSQL odsyła do kroków MC0004 zamiast do zwykłego `NOT NULL`, a rada MC0014 podaje sekwencję i mówi, czego potrzebuje identity. Dla MySQL rada MC0014 mówi wprost, że osobny krok tylko przenosi koszt. Wszystkie trzy były w e1 oznaczone jako nieskuteczne;
+  - MC0012 na MySQL: `NOT ENFORCED` też tylko przenosi koszt (włączenie kopiuje tabelę i blokuje zapis), więc rada poleca okno o małym ruchu i mówi o tym wprost;
+  - każda pozycja obu list MC0011 ma przypadek w laboratorium; doszły `'{}'::integer[]` i `nextval('…'::regclass)`.
+- 2026-12-22: fixture `AddOrderCreatedAt` (`now()`) był przykładem MC0011, a po zmianie jest przykładem ciszy. Dla MC0011 doszła migracja `AddOrderPublicId` z `gen_random_uuid()`, wygenerowana przez `dotnet ef`. Bez `largeTables` nic nie zgłasza, więc liczba znalezisk w pozostałych testach się nie zmieniła; w README zmienia się tylko liczba migracji w przykładzie wyniku (24 → 25), co zostaje dla e7.
+- 2026-12-22, pomiar: PostgreSQL 15–19 i MySQL 8.4/9.7 w obu budowach. Dane MySQL bez zmian, na PostgreSQL doszły tylko nowe i zmienione przypadki. Z listy znanych rozbieżności zniknęły wszystkie wpisy „e2”; zostały trzy rady w jednej transakcji (e3) i klucz obcy wewnątrz `CREATE TABLE` (c4).
+- 2026-12-22, czego plan nie miał: `timestamp(6)` to dla PostgreSQL to samo co `timestamp`. Reguła zgłaszała `timestamptz` → `timestamptz(6)` jako Error, choć nic się nie przepisuje, a `timestamptz` → `timestamp(6)` zależy od strefy tak samo jak bez precyzji. Oba zmierzone i poprawione w `PgColumnType`.
+- 2026-12-22: z dokumentacji, bez pomiaru: kolumna o typie domenowym z ograniczeniem przepisuje tabelę przy każdej wartości domyślnej. Migracja podaje tylko nazwę typu, więc MC0011 tego nie widzi; mówi o tym strona reguły.
+- 2026-12-22, przegląd (`code-review`, poziom high): 7 uwag, 6 poprawionych z testami, jedna zostawiona:
+  - tabela przebudowana i podstawiona pod starą nazwę (`CreateTable` → kopia → `DropTable` → `RenameTable`) liczyła się jako nowa, choć aplikacja używa tej nazwy. Teraz reguły ją zgłaszają. Sprawdzone testem reguły, nie w laboratorium;
+  - rada MC0011 nie mówiła, że wartość domyślną trzeba ustawić przed wypełnianiem wierszy; bez tego nowe wiersze zostają z `NULL` i walidacja się nie udaje;
+  - `int` → `integer` i inne pary nazw tego samego typu dawały Error, choć PostgreSQL niczego nie przepisuje (błąd sprzed e2, zmierzony dla `int`);
+  - ostrzeżenie o strefie czasowej mówi teraz, jak je rozwiązać: `SET LOCAL TIME ZONE` w migracji. Zmierzone: przy sesji `Europe/Warsaw` i `SET LOCAL TIME ZONE 'UTC'` tabela nie jest przepisywana;
+  - strona MC0014 zostawiała pierwszą sekwencję; nazwy nowych testów dopasowane do projektu;
+  - README nadal pokazuje MC0018 jako Error i milczenie MC0012 na MySQL. Plan oddaje README etapowi e7, więc zostaje.
+- 2026-12-22, porządki (`simplify`): jedna reguła „precyzja nie maleje” zamiast dwóch, prostszy warunek zmiany typu, jedno miejsce z krokami MC0004 dla trzech przypadków laboratorium, jeden spis „operacja → tabela”. Poziom MC0018 i oba zdania MC0005 podaje teraz profil (`DropIndexSeverity`, `ColumnTypeChangeRisk`), więc e5b nie zmieni tego kontraktu drugi raz. Ta sama wada nazw typów co na PostgreSQL była na MySQL (`int` → `integer`, `numeric` → `decimal`); poprawiona i zmierzona. Odrzucone: usunięcie dwóch starszych testów MC0003, które pokrywają się z nowymi, bo usuwanie testów nie jest częścią zadania.
+- 2026-12-22, `security-review`: pominięty. Zmiana nie dotyka uwierzytelniania, sekretów, uprawnień ani poleceń budowanych z danych użytkownika; dwa wyrażenia regularne czytają tekst migracji, są zakotwiczone i nie mają zagnieżdżonych powtórzeń.
+- Zgodność wstecz (przed 1.0, źródło: plan, „Zmiany łamiące do noty 0.7.0”):
+  - `BREAKING`, wynik narzędzia: MC0012 zgłasza Error na MySQL od wersji 8, więc build z `CHECK` może przestać przechodzić. Można go wyciszyć przez `[SafeToRun]` albo poziom w konfiguracji;
+  - `BREAKING`, publiczne API: `ProviderProfile.ColumnTypeChangeRequiresRewrite` → `ColumnTypeChangeRewrites`, `AddNotNullColumnWithDefaultRewrites` ma inne parametry i zwraca `RewriteRisk`. Dotyczy tylko kogoś, kto ma własny profil;
+  - `RISKY`, wynik narzędzia: MC0018 na PostgreSQL i zmiana `timestamp` ↔ `timestamptz` to Warning, więc nie zatrzymują już buildu. Kto chce Error, ustawia go w konfiguracji;
+  - `SAFE`: reguły blokad milczą dla nowych tabel, MC0005 i MC0011 w zmierzonych przypadkach; nowe teksty rad. MC0003 zgłasza dodatkowo indeks na tabeli o tej samej nazwie w innym schemacie, co wcześniej pomijał błędnie;
+  - `SAFE`: konfiguracja, format wyjścia, SARIF i `[SafeToRun]` bez zmian.
+- 2026-12-22, `verify`: build Release bez ostrzeżeń, 954 testy zielone w 8 przebiegach (0 pominiętych) z niedostępnym Dockerem, cztery paczki. Ostatni pomiar na siedmiu wersjach w obu budowach; macierz wygenerowana z niego. Test „`now()` jest zgłaszane” zastąpiony testem „`now()` milczy”, bo tak każe plan. `dotnet format` na Windows zgłasza w `Ops.cs` trzy linie sprzed e2: chce w nich końca CRLF wbrew `.gitattributes`, więc zostają.
+- 2026-12-22: PR https://github.com/Mefju08/Migration-Guard/pull/13, CI zielone (10 sprawdzeń, w tym laboratorium na siedmiu wersjach).
