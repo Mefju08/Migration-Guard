@@ -20,9 +20,11 @@ migrations. The numbers describe these projects and not all EF Core projects.
 | `hostile/` | Our own hostile project and the test that every attack fails |
 | `../tools/MigrationGuard.Corpus/` | The runner: reads the migrations with the code of the tool, checks the results, writes the summary |
 
+The verdicts will be in `verdicts/`, when the rules of the next version are measured.
+
 No code of the projects is copied here. A result has the ids of migrations, the kinds of their operations, and for
-every finding the rule, the index of the operation, and the file and line in the project's repository. It has no SQL
-and no names of tables or columns.
+every finding the rule, the index and the shape of the operation, and the file and line in the project's repository. It
+has no SQL and no names of tables or columns.
 
 ## Running it
 
@@ -37,9 +39,12 @@ Every project has a job of its own. The job is red when the project could not be
 how far it got. The results are artifacts of the run. A result is written by code we do not trust: it can be
 false, so its form is checked and the name of the project is taken from the manifest.
 
-A run takes every table as small, which is the default of the tool, and then every table as large
-(`findingsWithLargeTables`), because MC0008 and MC0011 report nothing otherwise. The version of the database is the default
-of the tool: PostgreSQL 16, SQL Server 2022, MySQL 8.
+Every DbContext is analyzed more than once (`runs`): with every table as small, which is the default of the tool, and with
+every table as large, because MC0008 and MC0011 report nothing otherwise. A database with several editions repeats both for
+each of them. The version of the database is the default of the tool: PostgreSQL 16, SQL Server 2022, MySQL 8.
+
+The findings are the ones a user of the tool gets. The runner starts the tool itself for every run and compares: a
+different finding makes the project red.
 
 ## Adding or changing a project
 
@@ -50,9 +55,8 @@ of the tool: PostgreSQL 16, SQL Server 2022, MySQL 8.
 
 ## What a verdict means
 
-For the report that follows, every finding gets one of three verdicts. A verdict is given once for a shape of an operation (the
-rule, the database, the kind of the operation and whatever else the message depends on) and counts as often as the shape
-occurs.
+Every finding gets one of three verdicts. A verdict is given once for a rule, a database, its edition and the shape of the
+operation, and it counts as often as they occur.
 
 - **False** when at least one of these holds: the message is not true for this operation, database and version; the risk cannot
   occur, for example because the migration itself created the table; the migration already does what the advice says.
@@ -62,3 +66,37 @@ occurs.
 
 For MC0001 and MC0002 nobody knows which release of the application was running, so the finding is true when the column or
 table existed before the migration.
+
+## Shapes and independent findings
+
+A shape is the kind of the operation with the features that decide the verdict, for example
+`AddColumnOperation; default=now(); message=5d41402a; table=existing; type=date`. A type or a default that is not a well-known one is written as
+a hash, so that it is told apart but not shown.
+[`OperationShape.cs`](../tools/MigrationGuard.Corpus/OperationShape.cs) has the features of every rule. A rule that
+depends on something new needs a new feature there. `message` is a hash of what the rule says, without the names in it:
+when the text of a rule changes, its old verdicts do not fit any more and have to be given again.
+
+One migration that renames sixty columns says as much about a rule as one that renames a single column. So
+findings of one rule and one shape in one migration count as one **independent** finding. A project that supports several databases
+has the same change for each of them; in the total for all databases it counts once. The name of the
+migration decides what the same change is, so two unrelated ones with one name, such as `InitialCreate`, count once too.
+
+## The report
+
+```bash
+dotnet run --project tools/MigrationGuard.Corpus -f net11.0 -- report corpus/manifest.json <directory with results> corpus/verdicts
+```
+
+It only reads results, so it can run anywhere. It ends with exit code 1 when an included project was not analyzed or a
+shape has no verdict, and then lists the missing shapes, each with a link to an example. A verdict file is a list of:
+
+```json
+{
+  "rule": "MC0011", "engine": "postgresql", "edition": null,
+  "shape": "AddColumnOperation; default=now(); message=5d41402a; table=existing; type=date",
+  "first": "False", "second": "False",
+  "reason": "why"
+}
+```
+
+`first` and `second` are the two readings: `True`, `False` or `Uncertain`. When they differ, the verdict is uncertain.
