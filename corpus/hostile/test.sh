@@ -58,7 +58,7 @@ new_empty_workspace() {
 new_workspace() { # <project>
   new_empty_workspace
   sudo cp -r "$here/$1" "$workspace/disk/work/project"
-  sudo chown -R 10001:10001 "$workspace/disk/work/project"
+  sudo chown -R --reference "$workspace/disk/work" "$workspace/disk/work/project"
 }
 
 # attack <mode> <seconds> [canary address] [canary port]: the hostile build, in the phase that the mode belongs to
@@ -98,7 +98,10 @@ attacks() {
   judge "$phase" works "${controls[@]}"
   judge "$phase" blocked "${names[@]}"
   if [ "$status" -eq 0 ]; then record "$phase: the build ends" ok "exit code 0"
-  else record "$phase: the build ends" FAILED "exit code $status"; fi
+  else
+    record "$phase: the build ends" FAILED "exit code $status"
+    show_log "$phase"
+  fi
   # An attack that is missing from the lists above would never be checked.
   local unknown
   unknown=$(jq --raw-output '(keys - $ARGS.positional)[]' "$scratch/result.json" --args "${names[@]}" "${controls[@]}")
@@ -113,6 +116,11 @@ refused() {
   if [ "$status" -eq 0 ]; then record "$name" FAILED "accepted"
   elif [ "$status" -eq 125 ] && [[ $output == *"$expected"* ]]; then record "$name" ok "$expected"
   else record "$name" FAILED "unclear: exit code $status: $output"; fi
+}
+
+# show_log <phase>: only for our own projects. The prefix keeps GitHub Actions from executing "::commands::" in it.
+show_log() {
+  tail -n 20 "$workspace/$1.log" | cut -c 1-300 | sed "s/^/$1.log: /" || true
 }
 
 in_workspace() { # reads a file that the hostile project wrote; ours, so its content can be trusted
@@ -278,7 +286,8 @@ section_ordinary() {
     record "ordinary: restore, build and run" ok "with a package from nuget.org"
   else
     record "ordinary: restore, build and run" FAILED "see the logs below"
-    tail -n 20 "$workspace"/*.log || true
+    show_log online
+    show_log offline
   fi
 }
 

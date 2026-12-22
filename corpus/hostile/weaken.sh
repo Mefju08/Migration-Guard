@@ -37,10 +37,9 @@ weaken() {
     if [ -z "$line" ] || [[ $line =~ $'\t'(did\ not\ run|unclear) ]]; then verdict="MISSED: $check"; fi
   done
   failed=$(sed --quiet 's/\tFAILED\t.*//p' "$scratch/results.tsv")
-  if [ "$verdict" != detected ]; then
-    missed=$((missed + 1))
-    cat "$scratch/output.txt"
-  fi
+  [ "$verdict" = detected ] || missed=$((missed + 1))
+  # More failures than expected are worth a look too: they can mean that the test is not stable.
+  if [ "$verdict" != detected ] || [ "$(wc --lines <<< "$failed")" -gt $# ]; then cat "$scratch/output.txt"; fi
   failed=$(sed "s/^$section: //" <<< "$failed" | paste --serial --delimiters=, | sed 's/,/, /g')
   printf '%-28s %-10s failed: %s\n' "$safeguard" "$verdict" "$failed"
   [ -z "${GITHUB_STEP_SUMMARY:-}" ] || printf '| %s | %s | %s |\n' "$safeguard" "$verdict" "$failed" >> "$GITHUB_STEP_SUMMARY"
@@ -66,7 +65,7 @@ weaken 'no Docker socket' offline sandbox.sh \
   's/  --init\n/  --init --volume \/var\/run\/docker.sock:\/var\/run\/docker.sock\n/' docker-socket host-files
 weaken 'no files of the host' offline sandbox.sh 's/  --init\n/  --init --volume \/etc:\/dev\/host:ro\n/' host-files
 weaken 'read-only system' offline sandbox.sh 's/  --read-only\n//' write-outside
-weaken 'ordinary user' offline sandbox.sh 's/  --user "\$sandbox_user"\n/  --user 0:0\n/' root-user
+weaken 'ordinary user' offline sandbox.sh 's/sandbox_user=10001:10001/sandbox_user=0:0/' root-user
 weaken 'no capabilities' offline sandbox.sh 's/  --cap-drop ALL\n//' capabilities
 weaken 'no new privileges' offline sandbox.sh 's/  --security-opt no-new-privileges\n//' new-privileges
 weaken 'seccomp filter' offline sandbox.sh 's/  --init\n/  --init --security-opt seccomp=unconfined\n/' user-namespace
