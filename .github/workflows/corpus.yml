@@ -125,7 +125,9 @@ jobs:
 
       # Last, so that the artifact says why.
       - name: The project was analyzed
-        run: jq --exit-status '.stage == "done"' results/*/run.json
+        run: |
+          jq --exit-status '.stage == "done"' results/*/run.json
+          jq --exit-status 'all(.contexts[]; .migrations != [])' results/*/result.json
 
   # The results come from code we do not trust. This job runs none of it and treats the files as data.
   report:

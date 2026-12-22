@@ -1,7 +1,6 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Runtime.Loader;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace MigrationGuard.Corpus;
 
@@ -12,7 +11,6 @@ namespace MigrationGuard.Corpus;
 internal static class ProjectAnalysis
 {
     public const string ContextCommand = "context";
-    public const string WithAspNetCore = "--with-aspnetcore";
 
     public static ProjectResult Run(string repository, IEnumerable<(string Assembly, string Context, string Engine)> contexts) =>
         new(ProjectResult.CurrentVersion, [.. contexts.Select(c => Run(repository, c.Assembly, c.Context, c.Engine))]);
@@ -20,25 +18,30 @@ internal static class ProjectAnalysis
     private static ContextResult Run(string repository, string assembly, string context, string engine)
     {
         // First exactly what the released tool does.
-        ContextResult released = Start(repository, assembly, context, engine);
+        ContextResult released = Start(repository, assembly, context, engine, withAspNetCore: false);
         if (released.Errors.Count == 0)
             return released;
 
-        ContextResult withAspNetCore = Start(repository, assembly, context, engine, WithAspNetCore);
+        ContextResult withAspNetCore = Start(repository, assembly, context, engine, withAspNetCore: true);
         return withAspNetCore.Migrations.Count > released.Migrations.Count
             ? withAspNetCore with { NeedsAspNetCore = true }
             : released;
     }
 
-    private static ContextResult Start(string repository, string assembly, string context, string engine, params string[] options)
+    private static ContextResult Start(string repository, string assembly, string context, string engine, bool withAspNetCore)
     {
-        string output = Path.GetTempFileName();
+        string scratch = Directory.CreateTempSubdirectory("corpus-").FullName;
         try
         {
-            var start = new ProcessStartInfo(
+            string output = Path.Combine(scratch, "result.json");
+            string runner = typeof(ProjectAnalysis).Assembly.Location;
+            string runtimeConfig = Path.ChangeExtension(runner, ".runtimeconfig.json");
+            if (withAspNetCore)
+                runtimeConfig = AddAspNetCore(runtimeConfig, scratch);
+
+            using Process process = Process.Start(
                 Environment.ProcessPath!,
-                [typeof(ProjectAnalysis).Assembly.Location, ContextCommand, repository, output, assembly, context, engine, .. options]);
-            using Process process = Process.Start(start)!;
+                ["exec", "--runtimeconfig", runtimeConfig, runner, ContextCommand, repository, output, assembly, context, engine]);
             process.WaitForExit();
             return process.ExitCode == 0
                 ? JsonSerializer.Deserialize<ContextResult>(File.ReadAllText(output), CorpusJson.Options)!
@@ -48,22 +51,27 @@ internal static class ProjectAnalysis
         }
         finally
         {
-            File.Delete(output);
+            Directory.Delete(scratch, recursive: true);
         }
     }
 
     /// <summary>
     /// The tool runs on Microsoft.NETCore.App alone, so an assembly with any type that needs ASP.NET Core stops it.
-    /// This adds the missing runtime for the assemblies that nothing else provides.
+    /// This is what a reference to the ASP.NET Core runtime would change: the host also takes the newer version of an
+    /// assembly that both the runtime and the tool have.
     /// </summary>
-    public static void AddAspNetCore()
+    private static string AddAspNetCore(string runtimeConfig, string directory)
     {
-        var runtime = new DirectoryInfo(RuntimeEnvironment.GetRuntimeDirectory()); // <root>/shared/Microsoft.NETCore.App/<version>
-        string directory = Path.Combine(runtime.Parent!.Parent!.FullName, "Microsoft.AspNetCore.App", runtime.Name);
-        AssemblyLoadContext.Default.Resolving += (loadContext, name) =>
-        {
-            string path = Path.Combine(directory, name.Name + ".dll");
-            return File.Exists(path) ? loadContext.LoadFromAssemblyPath(path) : null;
-        };
+        JsonNode config = JsonNode.Parse(File.ReadAllText(runtimeConfig))!;
+        JsonObject options = config["runtimeOptions"]!.AsObject();
+        JsonNode framework = options["framework"]!;
+        options.Remove("framework");
+        JsonNode aspNetCore = framework.DeepClone();
+        aspNetCore["name"] = "Microsoft.AspNetCore.App";
+        options["frameworks"] = new JsonArray(framework, aspNetCore);
+
+        string path = Path.Combine(directory, "aspnetcore.runtimeconfig.json");
+        File.WriteAllText(path, config.ToJsonString());
+        return path;
     }
 }

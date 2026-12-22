@@ -83,7 +83,8 @@ internal static partial class ResultCheck
     [GeneratedRegex(@"\A\d{1,5}(\.\d{1,5}){1,3}\z", RegexOptions.ECMAScript)]
     private static partial Regex VersionNumber();
 
-    [GeneratedRegex(@"\A[A-Za-z0-9_.-]{1,200}\z")]
+    /// <summary>The name given to <c>dotnet ef migrations add</c> can have spaces.</summary>
+    [GeneratedRegex(@"\A[A-Za-z0-9_.-][A-Za-z0-9_. -]{0,199}\z")]
     private static partial Regex MigrationId();
 
     [GeneratedRegex(@"\A[A-Za-z0-9_]{1,100}\z")]

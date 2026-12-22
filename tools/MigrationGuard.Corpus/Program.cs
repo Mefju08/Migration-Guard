@@ -24,9 +24,7 @@ internal static class Program
                     Write(output, ProjectAnalysis.Run(repository, contexts.Chunk(3).Select(c => (c[0], c[1], c[2]))));
                     return 0;
 
-                case [ProjectAnalysis.ContextCommand, var repository, var output, var assembly, var context, var engine, .. var options]:
-                    if (options is [ProjectAnalysis.WithAspNetCore])
-                        ProjectAnalysis.AddAspNetCore();
+                case [ProjectAnalysis.ContextCommand, var repository, var output, var assembly, var context, var engine]:
                     Write(output, ContextAnalysis.Run(assembly, context, engine, repository));
                     return 0;
 

@@ -7,6 +7,8 @@ namespace MigrationGuard.Corpus.Tests;
 /// <summary>The runner, started as a process like in the sandbox, on our own migrations.</summary>
 public class AnalysisTests
 {
+    private static readonly Lazy<ProjectResult> WebApplication = new(() => Analyze(Built.WebFixture, ("WebContext", "postgresql")));
+
     [Theory]
     [InlineData("FixturesContext", "postgresql")]
     [InlineData("SqlServerFixturesContext", "sqlserver")]
@@ -53,7 +55,7 @@ public class AnalysisTests
     [Fact]
     public void AWebApplication_IsReadWithTheAspNetCoreRuntime_AndMarked()
     {
-        ContextResult result = Assert.Single(Analyze(Built.WebFixture, ("WebContext", "postgresql")).Contexts);
+        ContextResult result = Assert.Single(WebApplication.Value.Contexts);
 
         Assert.True(result.NeedsAspNetCore);
         Assert.Equal(["20261222120000_DropLegacy", "20261222120200_Prints"], result.Migrations.Select(m => m.Id));
@@ -64,12 +66,11 @@ public class AnalysisTests
     [Fact]
     public void AMigrationThatFails_IsListed_WithoutItsText()
     {
-        ProjectResult project = Analyze(Built.WebFixture, ("WebContext", "postgresql"));
-        ContextResult result = Assert.Single(project.Contexts);
+        ContextResult result = Assert.Single(WebApplication.Value.Contexts);
 
         Assert.Equal(["20261222120100_Fails"], result.Unreadable);
         Assert.Equal(["could not analyze: InvalidOperationException"], result.Errors);
-        Assert.DoesNotContain("secret", JsonSerializer.Serialize(project, CorpusJson.Options));
+        Assert.DoesNotContain("secret", JsonSerializer.Serialize(result, CorpusJson.Options));
     }
 
     [Fact]

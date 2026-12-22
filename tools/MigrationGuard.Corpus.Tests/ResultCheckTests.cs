@@ -18,6 +18,19 @@ public class ResultCheckTests
         Assert.Equal(7, result.Contexts[0].Findings[0].Line);
     }
 
+    /// <summary><c>dotnet ef migrations add "Add two columns"</c> is allowed, and projects do it.</summary>
+    [Theory]
+    [InlineData("contexts.0.unreadable.0")]
+    [InlineData("contexts.0.migrations.0.id")]
+    public void AnIdWithSpaces_IsAccepted(string path)
+    {
+        JsonNode result = Valid();
+        result["contexts"]![0]!["findings"]!.AsArray().Clear();
+        Set(result, path, "20260101000000_Add two columns");
+
+        ResultCheck.Read(result.ToJsonString(), Project);
+    }
+
     [Theory]
     [InlineData("contexts.0.context", "OtherDb")]
     [InlineData("contexts.0.engine", "mysql")]

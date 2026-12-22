@@ -13,6 +13,16 @@ public static class Program
 /// <summary>This type cannot be loaded without the ASP.NET Core runtime.</summary>
 public class HomeController : ControllerBase;
 
+/// <summary>The tool brings an older version of the assembly of this interface.</summary>
+public sealed class Scope : IServiceScope
+{
+    public IServiceProvider ServiceProvider => throw new NotSupportedException();
+
+    public void Dispose()
+    {
+    }
+}
+
 public class WebContext(DbContextOptions<WebContext> options) : DbContext(options);
 
 [DbContext(typeof(WebContext))]
