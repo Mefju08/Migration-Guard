@@ -26,3 +26,4 @@
   - `RISKY`, zgodność binarna: konstruktor `MigrationInfo` i `MigrationGuardConfiguration.CreateOptions` mają dodatkowy parametr opcjonalny. Kod źródłowy się kompiluje, ale rozszerzenie skompilowane ze starszą wersją trzeba zbudować ponownie;
   - `SAFE`: konfiguracja, opcje CLI, kody wyjścia, SARIF i `[SafeToRun]` bez zmian.
 - 2026-12-22, `verify`: build Release 0 ostrzeżeń; 1025 testów zielonych w 8 przebiegach, 0 pominiętych, bez Dockera; cztery paczki; `transactions --check` zgodne z repo. `dotnet format` na Windows zgłasza tylko dwie stare linie w `Ops.cs` (chce CRLF wbrew `.gitattributes`). CLI z `--baseline-ref` na zestawie z EF Core 9 (`MigrationGuard.LockLab.Ef9`) wymienia w MC0007 drugą migrację.
+- 2026-12-22, zamknięcie: [PR 14](https://github.com/Mefju08/Migration-Guard/pull/14), CI zielone (10 sprawdzeń).
