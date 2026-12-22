@@ -1,0 +1,133 @@
+using System.Text.Json.Nodes;
+
+namespace MigrationGuard.Corpus.Tests;
+
+/// <summary>A result is data from code we do not trust, and it ends up in a public page.</summary>
+public class ResultCheckTests
+{
+    private static readonly CorpusProject Project = new(
+        "owner/name", new string('a', 40), "MIT", "included", null, "10.0", new Dictionary<string, string>(),
+        [new CorpusTarget("src/Data/Data.csproj", "net10.0", [new CorpusContext("AppDb", "postgresql")])]);
+
+    [Fact]
+    public void AResultOfTheRunner_IsAccepted()
+    {
+        ProjectResult result = ResultCheck.Read(Valid().ToJsonString(), Project);
+
+        Assert.Equal("20260101000000_First", result.Contexts[0].Migrations[0].Id);
+        Assert.Equal(7, result.Contexts[0].Findings[0].Line);
+    }
+
+    [Theory]
+    [InlineData("contexts.0.context", "OtherDb")]
+    [InlineData("contexts.0.engine", "mysql")]
+    [InlineData("contexts.0.efCore", "8.0 `x`")]
+    [InlineData("contexts.0.provider", "[x](https://example.com)")]
+    [InlineData("contexts.0.errors.0", "::error::x")]
+    [InlineData("contexts.0.errors.0", "<img src=x>")]
+    [InlineData("contexts.0.unreadable.0", "a|b")]
+    [InlineData("contexts.0.migrations.0.id", "a`b")]
+    [InlineData("contexts.0.migrations.0.id", "a\nb")]
+    [InlineData("contexts.0.migrations.0.id", "")]
+    [InlineData("contexts.0.migrations.0.id", null)]
+    [InlineData("contexts.0.migrations.0.file", "/etc/passwd")]
+    [InlineData("contexts.0.migrations.0.file", "a/../../b.cs")]
+    [InlineData("contexts.0.migrations.0.file", "https://example.com/a.cs")]
+    [InlineData("contexts.0.migrations.0.operations.0", "Sql Operation")]
+    [InlineData("contexts.0.migrations.0.operations.0", null)]
+    [InlineData("contexts.0.findings.0.rule", "MC9999")]
+    [InlineData("contexts.0.findings.0.severity", "Fatal")]
+    [InlineData("contexts.0.findings.0.migration", "20260101000000_Unknown")]
+    [InlineData("contexts.0.findings.0.file", "../x.cs")]
+    public void AText_ThatTheRunnerWouldNotWrite_IsRefused(string path, string? value) =>
+        AssertRefused(path, value);
+
+    [Theory]
+    [InlineData("version", 2)]
+    [InlineData("contexts.0.migrations.0.unanalyzedSql", 2)]
+    [InlineData("contexts.0.migrations.0.unanalyzedSql", -1)]
+    [InlineData("contexts.0.findings.0.operation", 1)]
+    [InlineData("contexts.0.findings.0.operation", -1)]
+    [InlineData("contexts.0.findings.0.line", 0)]
+    [InlineData("contexts.0.findings.0.severity", 0)]
+    [InlineData("contexts.0.extra", 1)]
+    public void ANumber_ThatTheRunnerWouldNotWrite_IsRefused(string path, int value) =>
+        AssertRefused(path, value);
+
+    [Fact]
+    public void AMissingOrRepeatedContext_IsRefused()
+    {
+        JsonNode missing = Valid();
+        missing["contexts"]!.AsArray().Clear();
+        JsonNode repeated = Valid();
+        repeated["contexts"]!.AsArray().Add(repeated["contexts"]![0]!.DeepClone());
+
+        Assert.Throws<FormatException>(() => ResultCheck.Read(missing.ToJsonString(), Project));
+        Assert.Throws<FormatException>(() => ResultCheck.Read(repeated.ToJsonString(), Project));
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("{\"version\": 1, \"contexts\": null}")]
+    [InlineData("{\"version\": 1, \"contexts\": [null]}")]
+    [InlineData("not json")]
+    public void SomethingElse_IsRefused(string json) =>
+        Assert.Throws<FormatException>(() => ResultCheck.Read(json, Project));
+
+    /// <summary>The message goes to the log of GitHub Actions, so it must not repeat what the code wrote.</summary>
+    [Fact]
+    public void TheMessage_DoesNotRepeatTheValue()
+    {
+        JsonNode result = Valid();
+        Set(result, "contexts.0.findings.0.severity", "\n::error::canary");
+        var refused = Assert.Throws<FormatException>(() => ResultCheck.Read(result.ToJsonString(), Project));
+        Assert.DoesNotContain("canary", refused.Message);
+
+        Set(result, "contexts.0.findings.0.severity", "Info");
+        Set(result, "contexts.0.canary", 1);
+        refused = Assert.Throws<FormatException>(() => ResultCheck.Read(result.ToJsonString(), Project));
+        Assert.DoesNotContain("canary", refused.Message);
+    }
+
+    private static void AssertRefused(string path, JsonNode? value)
+    {
+        JsonNode result = Valid();
+        Set(result, path, value);
+        Assert.Throws<FormatException>(() => ResultCheck.Read(result.ToJsonString(), Project));
+    }
+
+    private static void Set(JsonNode node, string path, JsonNode? value)
+    {
+        string[] steps = path.Split('.');
+        foreach (string step in steps[..^1])
+            node = int.TryParse(step, out int index) ? node[index]! : node[step]!;
+        if (int.TryParse(steps[^1], out int last))
+            node[last] = value;
+        else
+            node[steps[^1]] = value;
+    }
+
+    internal static JsonNode Valid() => JsonNode.Parse("""
+        {
+          "version": 1,
+          "contexts": [{
+            "context": "AppDb",
+            "engine": "postgresql",
+            "efCore": "10.0.16.0",
+            "provider": null,
+            "needsAspNetCore": false,
+            "errors": ["could not analyze: FileNotFoundException, missing Some.Assembly"],
+            "unreadable": ["20260102000000_Second"],
+            "migrations": [
+              { "id": "20260101000000_First", "file": "src/Data/Migrations/20260101000000_First.cs", "operations": ["SqlOperation"], "unanalyzedSql": 1 }
+            ],
+            "findings": [
+              { "rule": "MC0010", "severity": "Info", "migration": "20260101000000_First", "operation": 0, "file": "src/Data/Migrations/20260101000000_First.cs", "line": 7 }
+            ],
+            "findingsWithLargeTables": []
+          }]
+        }
+        """)!;
+}

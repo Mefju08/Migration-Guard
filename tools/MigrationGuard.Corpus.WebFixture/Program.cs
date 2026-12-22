@@ -1,0 +1,44 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+namespace MigrationGuard.Corpus.WebFixture;
+
+public static class Program
+{
+    public static void Main(string[] args) => WebApplication.CreateBuilder(args).Build().Run();
+}
+
+/// <summary>This type cannot be loaded without the ASP.NET Core runtime.</summary>
+public class HomeController : ControllerBase;
+
+public class WebContext(DbContextOptions<WebContext> options) : DbContext(options);
+
+[DbContext(typeof(WebContext))]
+[Migration("20261222120000_DropLegacy")]
+public class DropLegacy : Migration
+{
+    protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.DropColumn("Legacy", "Orders");
+}
+
+/// <summary>For the projects of the corpus: a migration that fails, and one that prints and has raw SQL.</summary>
+[DbContext(typeof(WebContext))]
+[Migration("20261222120100_Fails")]
+public class Fails : Migration
+{
+    protected override void Up(MigrationBuilder migrationBuilder) => throw new InvalidOperationException("secret text");
+}
+
+[DbContext(typeof(WebContext))]
+[Migration("20261222120200_Prints")]
+public class Prints : Migration
+{
+    protected override void Up(MigrationBuilder migrationBuilder)
+    {
+        Console.WriteLine("{\"printed\": \"by a migration\"}");
+        migrationBuilder.AddColumn<int>("Count", "Orders", nullable: false, defaultValueSql: "secret_function()");
+        migrationBuilder.Sql("SELECT secret FROM table");
+        migrationBuilder.Sql("SET lock_timeout = '5s'");
+    }
+}
