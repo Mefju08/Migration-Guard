@@ -1,0 +1,84 @@
+name: Corpus
+
+# Runs the corpus of public EF Core projects in the sandbox. For now it runs only our own ordinary project: the
+# list of projects and the runner that reads migrations come with the next stage of docs/plans/evidence/PLAN.md.
+#
+# Started by hand only, never by a pull request: a restore and a build execute the code of the project. The jobs
+# have no secrets, no cache and a token that can only read this public repository.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      IMAGE: mcr.microsoft.com/dotnet/sdk@sha256:75e4e163eab3277548a21815b44d3ac4aef3ecfd86150ab7543ba9074555dc2e
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # sandbox.sh refuses to work on a machine that has one.
+      - name: Turn off the crash handler of the machine
+        run: cat /proc/sys/kernel/core_pattern && sudo sysctl --write kernel.core_pattern=core
+
+      # On this machine and before anything else runs on it: the image of the runner changes without a commit here.
+      - name: Check the sandbox
+        run: bash corpus/hostile/test.sh
+
+      - name: Fetch, restore and build in the sandbox
+        env:
+          REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          sandbox="bash corpus/run/sandbox.sh"
+          workspace="$RUNNER_TEMP/ordinary"
+          mkdir -p "$RUNNER_TEMP/runner" results
+
+          $sandbox create "$workspace"
+          $sandbox fetch-source "$workspace" "$IMAGE" "$REPOSITORY" "$GITHUB_SHA"
+          $sandbox online "$workspace" "$IMAGE" 600 api.nuget.org \
+            "cd source/corpus/hostile/ordinary && dotnet restore"
+          $sandbox offline "$workspace" "$IMAGE" 600 "$RUNNER_TEMP/runner" \
+            "cd source/corpus/hostile/ordinary && dotnet build --no-restore && dotnet run --no-build -- /work/out/result.json"
+          $sandbox collect "$workspace" "$IMAGE" results/ordinary.json
+          $sandbox destroy "$workspace"
+
+      - name: Upload the results
+        uses: actions/upload-artifact@v4
+        with:
+          name: corpus-results
+          path: results/*.json
+
+  # The results come from code we do not trust. This job runs none of it and treats the files as data.
+  report:
+    needs: analyze
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Download the results
+        uses: actions/download-artifact@v4
+        with:
+          name: corpus-results
+          path: results
+
+      - name: Check the results and write the summary
+        run: |
+          set -euo pipefail
+          echo '| Project | Package |' >> "$GITHUB_STEP_SUMMARY"
+          echo '|---|---|' >> "$GITHUB_STEP_SUMMARY"
+          for file in results/*.json; do
+            # sandbox.sh checked the size too, but on the machine that ran the code.
+            test "$(stat --format %s "$file")" -le 20000000 || { echo "::error::a result is too large"; exit 1; }
+            jq --exit-status --slurp 'length == 1 and (.[0] | keys == ["package", "project"]
+              and all(.[]; type == "string" and test("\\A[A-Za-z0-9.-]{1,100}\\z")))' \
+              "$file" > /dev/null || { echo "::error::a result does not match the schema"; exit 1; }
+            # As code, because GitHub turns even a bare host name into a link.
+            jq --raw-output '"| `\(.project)` | `\(.package)` |"' "$file" >> "$GITHUB_STEP_SUMMARY"
+          done

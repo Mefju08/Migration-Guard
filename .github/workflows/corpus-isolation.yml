@@ -1,0 +1,56 @@
+name: Corpus isolation
+
+# Checks the sandbox that corpus.yml uses for other people's projects. Only our own test projects run here, so a
+# pull request may start it.
+on:
+  pull_request:
+    branches: [ main, master ]
+    paths:
+      - corpus/run/**
+      - corpus/hostile/**
+      - .github/workflows/corpus.yml
+      - .github/workflows/corpus-isolation.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  attacks:
+    runs-on: ubuntu-24.04   # the same as in corpus.yml: the kernel and Docker are part of the sandbox
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # sandbox.sh refuses to work on a machine that has one.
+      - name: Turn off the crash handler of the machine
+        run: cat /proc/sys/kernel/core_pattern && sudo sysctl --write kernel.core_pattern=core
+
+      - name: Every attack fails and an ordinary project builds
+        run: bash corpus/hostile/test.sh
+
+  # Without this, a check that can no longer see a hole would stay green.
+  detection:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        sections: [ online limits, offline, time output, source arguments host ]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # sandbox.sh refuses to work on a machine that has one.
+      - name: Turn off the crash handler of the machine
+        run: cat /proc/sys/kernel/core_pattern && sudo sysctl --write kernel.core_pattern=core
+
+      - name: Every removed safeguard is noticed
+        run: bash corpus/hostile/weaken.sh ${{ matrix.sections }}
