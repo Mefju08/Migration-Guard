@@ -11,13 +11,13 @@ public enum Outcome
     /// <summary>The rule reports the operation, but what it warns about did not happen.</summary>
     FalseAlarm,
 
-    /// <summary>The rule is silent, but what it warns about was measured.</summary>
+    /// <summary>What the rule warns about was measured, but it is silent, or it does not name error 1712.</summary>
     MissedRisk,
 
     /// <summary>The rule is silent, and there was nothing to report.</summary>
     CorrectSilence,
 
-    /// <summary>The engine rejects the operation. No rule claims anything about that, so nothing is compared.</summary>
+    /// <summary>The engine rejects the operation, and no rule claims anything about that.</summary>
     DoesNotRun,
 
     /// <summary>The advice keeps its promise.</summary>
@@ -48,10 +48,15 @@ public static class Verdicts
     /// <summary>Tables the analysis treats as large, because MC0011 looks at no others.</summary>
     private static readonly string[] LargeTables = ["orders", "order_notes"];
 
+    /// <summary>SQL Server rejects an online operation in an edition without them. That is known before the deployment,
+    /// unlike other errors, so a rule can be expected to say it.</summary>
+    internal static bool IsNotInThisEdition(string error) => error.StartsWith("1712:", StringComparison.Ordinal);
+
     /// <param name="labCase">The case.</param>
     /// <param name="results">Its results, one per variant.</param>
     /// <param name="reported">Severity the rule gives the operation, or null when it is silent.</param>
-    public static Verdict Of(LabCase labCase, IReadOnlyList<CaseResult> results, Severity? reported)
+    /// <param name="message">What the rule says; it may claim that the operation fails.</param>
+    public static Verdict Of(LabCase labCase, IReadOnlyList<CaseResult> results, Severity? reported, string message = "")
     {
         if (labCase.Role == CaseRole.Reference)
             return new Verdict(Outcome.Reference);
@@ -64,11 +69,20 @@ public static class Verdicts
         if (labCase.Role == CaseRole.Advice)
             return new Verdict(results.All(result => Keeps(labCase, result)) ? Outcome.AdviceWorks : Outcome.AdviceFails);
 
-        if (results.Any(result => result.Steps.Any(step => step.Error is not null)))
-            return new Verdict(Outcome.DoesNotRun, reported);
+        string? error = results.SelectMany(result => result.Steps).FirstOrDefault(step => step.Error is not null)?.Error;
+        if (error is not null)
+        {
+            // Whoever runs the migration meets this error and nothing else, so another warning does not make up for it.
+            string number = error.Split(':')[0];
+            return new Verdict(
+                message.Contains(number, StringComparison.Ordinal) ? Outcome.Confirmed
+                : IsNotInThisEdition(error) ? Outcome.MissedRisk
+                : Outcome.DoesNotRun,
+                reported);
+        }
 
         // One harmful variant is a reason to warn; an Error has to be right for everyone.
-        bool harmful = results.Any(result => result.Steps.Any(step => IsRisk(labCase.RuleId, step)));
+        bool harmful = results.Any(result => result.Steps.Any(step => IsRisk(labCase, step)));
         bool severityTooHigh = reported == Severity.Error && harmful && !results.All(result => result.Steps.Any(DeservesError));
         return new Verdict(
             (harmful, reported) switch
@@ -88,11 +102,11 @@ public static class Verdicts
             || (BreaksPreviousVersion(labCase.RuleId) ? step.BreaksPreviousVersion : step.WorkGrowsWithTable) is not null);
 
     /// <summary>What the rule warns about.</summary>
-    private static bool IsRisk(string ruleId, StepResult step) => ruleId switch
+    private static bool IsRisk(LabCase labCase, StepResult step) => labCase.RuleId switch
     {
-        _ when BreaksPreviousVersion(ruleId) => step.BreaksPreviousVersion == true,
+        _ when BreaksPreviousVersion(labCase.RuleId) => step.BreaksPreviousVersion == true,
         RuleIds.MC0006 => step.BlocksWrites,
-        RuleIds.MC0018 => step.BlocksReads || step.BlocksWrites,
+        RuleIds.MC0018 when !labCase.HasNoLighterWay => step.BlocksReads || step.BlocksWrites,
         _ => step.RewritesTable == true || BlocksForLong(step),
     };
 
@@ -121,7 +135,7 @@ public static class Verdicts
     public static IReadOnlyList<Diagnostic> Analyze(LabCase labCase, Evidence evidence)
     {
         LabEngine engine = LabEngine.Find(evidence.Engine);
-        ProviderProfile profile = engine.Profile(LabEngine.MajorOf(evidence.Version), evidence.Provider);
+        ProviderProfile profile = engine.Profile(evidence.Server.Major, evidence.Provider);
         MigrationInfo[] migrations =
         [
             .. labCase.Migrations.Where(migration => migration.Measured).Select((migration, i) => new MigrationInfo(
@@ -145,6 +159,7 @@ public static class Verdicts
         return Of(
             labCase,
             [.. evidence.Cases.Where(result => result.Id == labCase.Id)],
-            found.Count == 0 ? null : found.Max(d => d.Severity));
+            found.Count == 0 ? null : found.Max(d => d.Severity),
+            string.Join('\n', found.Select(d => d.Message)));
     }
 }

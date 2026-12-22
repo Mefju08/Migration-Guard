@@ -84,6 +84,26 @@ public sealed class VerdictsTests
     }
 
     [Fact]
+    public void An_operation_the_edition_does_not_have_is_a_risk_the_rule_has_to_name()
+    {
+        LabCase labCase = Operation("mc0003-x", "x", _ => { });
+        CaseResult[] results = [new(labCase.Id, null, [new StepResult { Sql = [], Error = "1712: no" }])];
+
+        Assert.Equal(new Verdict(Outcome.MissedRisk), Verdicts.Of(labCase, results, null));
+        Assert.Equal(new Verdict(Outcome.MissedRisk, Severity.Warning), Verdicts.Of(labCase, results, Severity.Warning, "holds the lock"));
+        Assert.Equal(new Verdict(Outcome.Confirmed, Severity.Error), Verdicts.Of(labCase, results, Severity.Error, "fails with error 1712"));
+    }
+
+    [Fact]
+    public void A_short_lock_the_engine_cannot_avoid_is_no_reason_to_report_a_dropped_index()
+    {
+        LabCase labCase = Operation("mc0018-x", "x", _ => { }) with { HasNoLighterWay = true };
+
+        Assert.Equal(new Verdict(Outcome.CorrectSilence), Verdicts.Of(labCase, [new(labCase.Id, null, [ShortLock])], null));
+        Assert.Equal(new Verdict(Outcome.MissedRisk), Verdicts.Of(labCase, [new(labCase.Id, null, [Scan])], null));
+    }
+
+    [Fact]
     public void A_case_without_a_result_is_not_measured()
     {
         Assert.Equal(new Verdict(Outcome.NotMeasured, Severity.Error), Judge("mc0004-x", Severity.Error));

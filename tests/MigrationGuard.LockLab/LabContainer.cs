@@ -1,23 +1,24 @@
+using System.Security.Cryptography;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 
 namespace MigrationGuard.LockLab;
 
-/// <summary>A throwaway database server. Everything lives in memory and disappears with the container.</summary>
+/// <summary>A throwaway database server. Its data disappears with the container.</summary>
 internal static class LabContainer
 {
-    /// <summary>A password for a server that only this process can reach, for as long as the lab runs.</summary>
-    public const string Password = "lab";
+    /// <summary>A new one for every run. The prefix has the kinds of characters SQL Server insists on.</summary>
+    public static string Password { get; } = "Lab-" + RandomNumberGenerator.GetHexString(32);
 
+    /// <param name="inMemory">A directory to keep in memory, or null for a server that cannot work like that.</param>
     public static async Task<IContainer> StartAsync(
-        string image, int port, string dataDirectory, IReadOnlyDictionary<string, string> environment, string[] command)
+        string image, int port, string? inMemory, IReadOnlyDictionary<string, string> environment, string[] command)
     {
-        IContainer container = new ContainerBuilder(image)
+        ContainerBuilder builder = new ContainerBuilder(image)
             .WithPortBinding(port, assignRandomHostPort: true)
-            .WithTmpfsMount(dataDirectory)
             .WithEnvironment(environment)
-            .WithCommand(command)
-            .Build();
+            .WithCommand(command);
+        IContainer container = (inMemory is null ? builder : builder.WithTmpfsMount(inMemory)).Build();
         await container.StartAsync();
         return container;
     }

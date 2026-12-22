@@ -10,9 +10,6 @@ namespace MigrationGuard.LockLab;
 /// <summary>What the lab measures on MySQL, with the same tables as <see cref="PostgreSqlCases"/>.</summary>
 public static class MySqlCases
 {
-    private static readonly LabMigration Backfill =
-        new(b => b.Sql("UPDATE orders SET extra = id"), Measured: false);
-
     public static IReadOnlyList<LabCase> All { get; } =
     [
         // MC0001, MC0002
@@ -173,12 +170,6 @@ public static class MySqlCases
     private static LabCase AddWithDefault(string slug, string type, string sql) =>
         Operation($"mc0011-{slug}", $"Add a NOT NULL column with `{sql}`", b => b.AddColumn<object>(
             "extra", "orders", type, nullable: false, defaultValueSql: sql));
-
-    private static void SetNotNull(MigrationBuilder b, string table, string column, string type) =>
-        b.AlterColumn<string>(column, table, type, nullable: false, oldClrType: typeof(string), oldType: type, oldNullable: true);
-
-    private static void AddForeignKey(MigrationBuilder b, string table, string column) =>
-        b.AddForeignKey($"fk_{table}_customers", table, column, "customers", principalColumn: "id");
 
     private static void AddGenerated(MigrationBuilder b, string table, string sql, bool stored) =>
         b.AddColumn<int>("extra", table, "int", nullable: false, computedColumnSql: sql, stored: stored);

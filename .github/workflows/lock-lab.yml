@@ -40,6 +40,14 @@ jobs:
           - { engine: postgresql, version: '19', image: 'postgres:19' }
           - { engine: mysql, version: '8.4', image: 'mysql:8.4' }
           - { engine: mysql, version: '9.7', image: 'mysql:9.7' }
+          - { engine: sqlserver, version: '2017-enterprise', image: 'mcr.microsoft.com/mssql/server:2017-latest' }
+          - { engine: sqlserver, version: '2017-standard', image: 'mcr.microsoft.com/mssql/server:2017-latest' }
+          - { engine: sqlserver, version: '2019-enterprise', image: 'mcr.microsoft.com/mssql/server:2019-latest' }
+          - { engine: sqlserver, version: '2019-standard', image: 'mcr.microsoft.com/mssql/server:2019-latest' }
+          - { engine: sqlserver, version: '2022-enterprise', image: 'mcr.microsoft.com/mssql/server:2022-latest' }
+          - { engine: sqlserver, version: '2022-standard', image: 'mcr.microsoft.com/mssql/server:2022-latest' }
+          - { engine: sqlserver, version: '2025-enterprise', image: 'mcr.microsoft.com/mssql/server:2025-latest' }
+          - { engine: sqlserver, version: '2025-standard', image: 'mcr.microsoft.com/mssql/server:2025-latest' }
 
     steps:
       - name: Checkout
@@ -87,12 +95,15 @@ jobs:
           dotnet tests/MigrationGuard.LockLab/bin/Release/net11.0/MigrationGuard.LockLab.dll \
             measure "$ENGINE" "$VERSION" --check --output lab-output
 
-      # EF Core decides about the transactions, not the server, so one job is enough. The command starts postgres:17.
+      # EF Core decides about the transactions, not the server, so one version of an engine is enough. The command knows
+      # which one.
       - name: Measure which migrations share a transaction
-        if: (success() || failure()) && matrix.image == 'postgres:17'
+        if: (success() || failure()) && (matrix.image == 'postgres:17' || matrix.version == '2025-enterprise')
+        env:
+          ENGINE: ${{ matrix.engine }}
         run: |
           dotnet tests/MigrationGuard.LockLab/bin/Release/net8.0/MigrationGuard.LockLab.dll \
-            transactions --check --output lab-output
+            transactions "$ENGINE" --check --output lab-output
 
       - name: Upload the new results
         if: failure()

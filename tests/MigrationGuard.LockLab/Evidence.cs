@@ -8,11 +8,14 @@ namespace MigrationGuard.LockLab;
 /// <c>docs/evidence/data/</c>; it holds conclusions only, so that two runs on different machines are equal.</summary>
 public sealed record Evidence
 {
-    /// <summary><c>postgresql</c> or <c>mysql</c>.</summary>
+    /// <summary><c>postgresql</c>, <c>mysql</c> or <c>sqlserver</c>.</summary>
     public required string Engine { get; init; }
 
     /// <summary>The supported version, e.g. <c>18</c> or <c>8.4</c>.</summary>
     public required string Version { get; init; }
+
+    /// <summary><c>enterprise</c> or <c>standard</c>, on an engine whose editions behave differently.</summary>
+    public string? Edition { get; init; }
 
     /// <summary>The exact version the server reports. Left out when two runs are compared.</summary>
     public required string ServerVersion { get; init; }
@@ -26,6 +29,9 @@ public sealed record Evidence
     public required IReadOnlyList<CaseResult> Cases { get; init; }
 
     [JsonIgnore]
+    public LabServer Server => new(Version, Edition);
+
+    [JsonIgnore]
     public int EfCoreMajor => System.Version.Parse(EfCore).Major;
 
     /// <summary>Null for the reference, which has a result for every case: EF Core 8, on MySQL with Pomelo. Another
@@ -34,15 +40,15 @@ public sealed record Evidence
     public string? Build => BuildOf(EfCoreMajor, Provider);
 
     [JsonIgnore]
-    public string FileName => FileNameOf(Engine, Version, Build);
+    public string FileName => FileNameOf(Engine, Server, Build);
 
     public static string? BuildOf(int efCoreMajor, string provider) =>
         provider == OracleProvider ? "oracle"
         : efCoreMajor == ReferenceEfCoreMajor ? null
         : $"efcore-{efCoreMajor}";
 
-    public static string FileNameOf(string engine, string version, string? build) =>
-        build is null ? $"{engine}-{version}.json" : $"{engine}-{version}-{build}.json";
+    public static string FileNameOf(string engine, LabServer server, string? build) =>
+        build is null ? $"{engine}-{server}.json" : $"{engine}-{server}-{build}.json";
 
     public const string OracleProvider = "MySql.EntityFrameworkCore";
 
@@ -88,7 +94,7 @@ public sealed record StepResult
     /// <summary>Every row of <c>orders</c> was read.</summary>
     public bool? ReadsEveryRow { get; init; }
 
-    /// <summary><c>orders</c> got a new file.</summary>
+    /// <summary>Every row of <c>orders</c> was written again, to new storage or where it was.</summary>
     public bool? RewritesTable { get; init; }
 
     /// <summary>The work is larger for 40,000 rows than for 1,000.</summary>

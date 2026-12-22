@@ -1,7 +1,7 @@
+using System.Data.Common;
 using System.Diagnostics;
 using System.Text.Json;
 using DotNet.Testcontainers.Containers;
-using Npgsql;
 
 namespace MigrationGuard.LockLab;
 
@@ -9,8 +9,6 @@ namespace MigrationGuard.LockLab;
 /// the transactions, not the server, so one version of it is enough.</summary>
 public static class TransactionLab
 {
-    private const string ServerMajor = "17";
-
     /// <summary>The builds with another EF Core than this one, which is EF Core 8.</summary>
     private static readonly (string Project, string Framework)[] OtherPrograms =
     [
@@ -19,22 +17,28 @@ public static class TransactionLab
         ("MigrationGuard.LockLab", "net11.0"),
     ];
 
-    public static async Task<TransactionEvidence> MeasureAsync()
+    public static async Task<TransactionEvidence> MeasureAsync(TransactionEngine engine)
     {
-        (IContainer container, string connectionString) = await PostgreSqlLab.StartServerAsync(ServerMajor);
+        LabServer server = ServerOf(engine);
+        (IContainer container, string connectionString) = await (engine == TransactionEngine.PostgreSql
+            ? PostgreSqlLab.StartServerAsync(server.Version)
+            : SqlServerLab.StartServerAsync(server));
         await using (container)
         {
-            var runs = new List<TransactionRun> { TransactionProbe.Run(connectionString) };
+            var runs = new List<TransactionRun> { TransactionProbe.Run(engine, connectionString) };
             foreach ((string project, string framework) in OtherPrograms)
-                runs.Add(await RunAsync(project, framework, connectionString));
+                runs.Add(await RunAsync(project, framework, engine, connectionString));
 
-            await using var connection = new NpgsqlConnection(connectionString);
+            await using DbConnection connection = engine.Connect(connectionString);
             await connection.OpenAsync();
-            return new TransactionEvidence(LabEngine.PostgreSql.Name, ServerMajor, connection.PostgreSqlVersion.ToString(), runs);
+            return new TransactionEvidence(engine.Name, server.ToString(), connection.ServerVersion.Split(' ')[0], runs);
         }
     }
 
-    private static async Task<TransactionRun> RunAsync(string project, string framework, string connectionString)
+    private static LabServer ServerOf(TransactionEngine engine) =>
+        engine == TransactionEngine.PostgreSql ? new("17") : new("2025", SqlServerLab.Enterprise);
+
+    private static async Task<TransactionRun> RunAsync(string project, string framework, TransactionEngine engine, string connectionString)
     {
         string configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name; // Debug or Release
         string program = Path.Combine(EvidenceFiles.Root, "tests", project, "bin", configuration, framework, $"{project}.dll");
@@ -44,7 +48,8 @@ public static class TransactionLab
         var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true };
         start.ArgumentList.Add(program);
         start.ArgumentList.Add("migrate");
-        start.ArgumentList.Add(connectionString);
+        start.ArgumentList.Add(engine.Name);
+        start.Environment[TransactionProbe.ConnectionVariable] = connectionString;
 
         using Process process = Process.Start(start)!;
         string output = await process.StandardOutput.ReadToEndAsync();

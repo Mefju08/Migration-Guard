@@ -44,6 +44,11 @@ public sealed record LabMigration(
 /// <param name="Sql">Run on the connection of the measured step, before it. PostgreSQL only.</param>
 public sealed record LabVariant(string Name, string Sql);
 
+/// <summary>A column named <c>value</c> that <c>orders</c> has only in this case. SQL Server only.</summary>
+/// <param name="Type">Its store type.</param>
+/// <param name="Value">An expression for its value in row <c>n</c>.</param>
+public sealed record LabColumn(string Type, string Value);
+
 /// <summary>One thing the lab measures on one engine.</summary>
 public sealed record LabCase(string Id, string Title, CaseRole Role, params LabMigration[] Migrations)
 {
@@ -60,13 +65,18 @@ public sealed record LabCase(string Id, string Title, CaseRole Role, params LabM
     /// <summary>A query of the application version that is still running during the deploy.</summary>
     public string? PreviousVersionQuery { get; init; }
 
+    public LabColumn? ExtraColumn { get; init; }
+
+    /// <summary>The engine has no way to do it without a short lock, so the lock alone is no reason to report it.</summary>
+    public bool HasNoLighterWay { get; init; }
+
     /// <summary>First major version of the server that has the feature.</summary>
     public int MinServerMajor { get; init; }
 
     /// <summary>First server version the case no longer applies to.</summary>
     public int MaxServerMajorExclusive { get; init; } = int.MaxValue;
 
-    public bool AppliesTo(int serverMajor) => serverMajor >= MinServerMajor && serverMajor < MaxServerMajorExclusive;
+    public bool AppliesTo(LabServer server) => server.Major >= MinServerMajor && server.Major < MaxServerMajorExclusive;
 
     public static LabCase Operation(string id, string title, Action<MigrationBuilder> up) =>
         new(id, title, CaseRole.Operation, new LabMigration(up));
@@ -86,4 +96,14 @@ public sealed record LabCase(string Id, string Title, CaseRole Role, params LabM
 
     public static LabCase Organizational(string id, string title, string quote) =>
         Avoids(id, title, quote) with { Advice = AdviceKind.Organizational };
+
+    /// <summary>Fills the column an advice added, which is not measured.</summary>
+    internal static readonly LabMigration Backfill =
+        new(b => b.Sql("UPDATE orders SET extra = id"), Measured: false);
+
+    internal static void SetNotNull(MigrationBuilder b, string table, string column, string type) =>
+        b.AlterColumn<string>(column, table, type, nullable: false, oldClrType: typeof(string), oldType: type, oldNullable: true);
+
+    internal static void AddForeignKey(MigrationBuilder b, string table, string column) =>
+        b.AddForeignKey($"fk_{table}_customers", table, column, "customers", principalColumn: "id");
 }
