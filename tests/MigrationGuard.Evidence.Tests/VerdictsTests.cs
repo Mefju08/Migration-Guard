@@ -131,6 +131,16 @@ public sealed class VerdictsTests
     }
 
     [Fact]
+    public void An_advice_may_fail_only_with_the_error_the_rule_names()
+    {
+        LabCase advice = Avoids("mc0003-x", "x", "x", _ => { }) with { AnnouncedError = "1712" };
+        Assert.Equal(Outcome.AdviceNamesError, Judge(advice, new StepResult { Sql = [], Error = "1712: no" }).Outcome);
+        Assert.Equal(Outcome.AdviceFails, Judge(advice, Rejected).Outcome);
+        Assert.Equal(Outcome.AdviceFails, Judge(advice, Scan).Outcome);
+        Assert.Equal(Outcome.AdviceWorks, Judge(advice, OnlineBuild).Outcome);
+    }
+
+    [Fact]
     public void An_advice_that_moves_the_cost_starts_light_and_pays_later()
     {
         LabCase advice = MovesCost("mc0014-x", "x", "x", _ => { });

@@ -18,8 +18,7 @@ public sealed class RulesAgainstEvidenceTests
         [RuleIds.MC0003, RuleIds.MC0011, RuleIds.MC0015, RuleIds.MC0018];
 
     /// <summary>The same on SQL Server.</summary>
-    private static readonly string[] SilentOnSqlServer =
-        [RuleIds.MC0005, RuleIds.MC0013, RuleIds.MC0014, RuleIds.MC0015, RuleIds.MC0018];
+    private static readonly string[] SilentOnSqlServer = [RuleIds.MC0018];
 
     private static readonly IReadOnlyList<LockLab.Evidence> All = EvidenceFiles.ReadAll();
 
@@ -112,7 +111,28 @@ public sealed class RulesAgainstEvidenceTests
 
         Assert.All(printed, rule => Assert.True(advices.Contains(rule.Key), $"{rule.Key} has no advice case"));
         Assert.All(advices.SelectMany(rule => rule), advice =>
-            Assert.Contains(printed[advice.RuleId], text => text.Contains(advice.AdviceQuote!, StringComparison.OrdinalIgnoreCase)));
+            Assert.Contains(printed[advice.RuleId], text =>
+                text.Contains(advice.AdviceQuote!, StringComparison.OrdinalIgnoreCase)
+                && (advice.AnnouncedError is null || text.Contains($"error {advice.AnnouncedError}", StringComparison.Ordinal))));
+    }
+
+    /// <summary>Microsoft does not document these costs, so the rule may claim only what was measured.</summary>
+    [Fact]
+    public void Type_changes_on_sql_server_are_rated_by_their_measured_class()
+    {
+        ProviderProfile profile = DbProvider.SqlServer(2022);
+
+        Assert.All(SqlServerCases.HeavyTypeChanges, c => Assert.Equal(RewriteRisk.Certain, profile.ColumnTypeChangeRewrites(c.From, c.To)));
+        Assert.All(SqlServerCases.LightTypeChanges, c => Assert.Equal(RewriteRisk.None, profile.ColumnTypeChangeRewrites(c.From, c.To)));
+        AssertMeasured(SqlServerTypeChange.MeasuredAsHeavy, SqlServerCases.HeavyTypeChanges);
+        AssertMeasured(SqlServerTypeChange.MeasuredAsLight, SqlServerCases.LightTypeChanges);
+
+        static void AssertMeasured((string From, string To)[] claimed, (string From, string To)[] measured)
+        {
+            var classes = measured.Select(c => SqlServerTypeChange.Of(c.From, c.To)).ToHashSet();
+            Assert.All(claimed, c => Assert.Contains(SqlServerTypeChange.Of(c.From, c.To), classes));
+            Assert.Distinct(claimed.Select(c => SqlServerTypeChange.Of(c.From, c.To)));
+        }
     }
 
     [Theory]

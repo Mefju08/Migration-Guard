@@ -26,6 +26,9 @@ public enum Outcome
     /// <summary>The advice fails, or its steps cost what the rule warns about.</summary>
     AdviceFails,
 
+    /// <summary>The engine rejects the advice with the error the rule names, so nobody is surprised.</summary>
+    AdviceNamesError,
+
     /// <summary>The advice is a way of working; there is nothing to measure.</summary>
     Organizational,
 
@@ -50,7 +53,7 @@ public static class Verdicts
 
     /// <summary>SQL Server rejects an online operation in an edition without them. That is known before the deployment,
     /// unlike other errors, so a rule can be expected to say it.</summary>
-    internal static bool IsNotInThisEdition(string error) => error.StartsWith("1712:", StringComparison.Ordinal);
+    internal static bool IsNotInThisEdition(string error) => error.StartsWith($"{SqlServerCases.NotInThisEditionError}:", StringComparison.Ordinal);
 
     /// <param name="labCase">The case.</param>
     /// <param name="results">Its results, one per variant.</param>
@@ -67,7 +70,12 @@ public static class Verdicts
             return new Verdict(Outcome.NotMeasured, reported);
 
         if (labCase.Role == CaseRole.Advice)
-            return new Verdict(results.All(result => Keeps(labCase, result)) ? Outcome.AdviceWorks : Outcome.AdviceFails);
+        {
+            return new Verdict(
+                results.All(result => Keeps(labCase, result)) ? Outcome.AdviceWorks
+                : results.All(result => EndsWithTheAnnouncedError(labCase, result)) ? Outcome.AdviceNamesError
+                : Outcome.AdviceFails);
+        }
 
         string? error = results.SelectMany(result => result.Steps).FirstOrDefault(step => step.Error is not null)?.Error;
         if (error is not null)
@@ -116,6 +124,10 @@ public static class Verdicts
         (step.BlocksReads || step.BlocksWrites) && step.WorkGrowsWithTable == true;
 
     private static bool BreaksPreviousVersion(string ruleId) => ruleId is RuleIds.MC0001 or RuleIds.MC0002;
+
+    private static bool EndsWithTheAnnouncedError(LabCase advice, CaseResult result) =>
+        advice.AnnouncedError is { } number
+        && result.Steps[^1].Error?.StartsWith($"{number}:", StringComparison.Ordinal) == true;
 
     private static bool Keeps(LabCase advice, CaseResult result)
     {

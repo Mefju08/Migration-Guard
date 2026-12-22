@@ -93,7 +93,7 @@ public class AddNotNullColumnRuleTests
     [Fact]
     public void Analyze_ConstantDefault_OnSqlServer_ReportsWarning()
     {
-        // SQL Server metadata-only behavior is edition-dependent and unverified -> flagged conservatively.
+        // Only an edition with the features of Enterprise does it without a rewrite, and the rule does not know the edition.
         MigrationInfo migration = Build.Migration(
             "004_Add",
             [Build.AddNotNullColumnWithDefault("users", "score", constant: 0)]);

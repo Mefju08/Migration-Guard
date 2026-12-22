@@ -9,8 +9,13 @@ namespace MigrationGuard.LockLab;
 /// <summary>What the lab measures on SQL Server, with the same tables as <see cref="PostgreSqlCases"/>.</summary>
 public static partial class SqlServerCases
 {
+    /// <summary>"Online index operations can only be performed in Enterprise edition of SQL Server."</summary>
+    internal const string NotInThisEditionError = "1712";
+
+    private const string Window = "in a maintenance window";
+
     /// <summary>Changes of a type that SQL Server makes without looking at the rows.</summary>
-    private static readonly (string From, string To)[] LightTypeChanges =
+    internal static readonly (string From, string To)[] LightTypeChanges =
     [
         ("nvarchar(50)", "nvarchar(100)"), ("varchar(50)", "varchar(100)"), ("varbinary(50)", "varbinary(100)"),
         ("integer", "int"), ("decimal(10,2)", "decimal(10, 2)"), ("decimal", "decimal(18,0)"),
@@ -178,10 +183,11 @@ public static partial class SqlServerCases
             b.Sql("UPDATE orders SET note = 'new'");
             CreateIndexOnline(b, "orders", "note");
         }),
-        Avoids("mc0003-advice-online", "An index configured with `IsCreatedOnline()`, alone in its migration", "Create the index WITH (ONLINE = ON)",
+        Online("mc0003-advice-online", "An index configured with `IsCreatedOnline()`, alone in its migration", "leave it alone in its migration",
             b => CreateIndexOnline(b, "orders", "note")),
-        Avoids("mc0003-advice-raw", "`CREATE INDEX … WITH (ONLINE = ON)` as raw SQL outside of the transaction", "or use raw SQL",
+        Online("mc0003-advice-raw", "`CREATE INDEX … WITH (ONLINE = ON)` as raw SQL outside of the transaction", "or use raw SQL with suppressTransaction: true",
             b => b.Sql("CREATE INDEX ix_orders_note ON orders (note) WITH (ONLINE = ON)", suppressTransaction: true)),
+        Organizational("mc0003-advice-window", "A maintenance window in the other editions", Window),
 
         // MC0004
         Operation("mc0004-set-not-null", "Make a column NOT NULL", b => SetNotNull(b, "orders", "note", "nvarchar(100)")),
@@ -195,10 +201,11 @@ public static partial class SqlServerCases
         }),
         Operation("mc0004-drop-not-null", "Make a column nullable", b => b.AlterColumn<int>(
             "code", "orders", "int", nullable: true, oldClrType: typeof(int), oldType: "int")),
-        Avoids("mc0004-advice-online", "`ALTER COLUMN … NOT NULL WITH (ONLINE = ON)`, alone in its migration", "ALTER COLUMN ... WITH (ONLINE = ON)",
+        Online("mc0004-advice-online", "`ALTER COLUMN … NOT NULL WITH (ONLINE = ON)`, alone in its migration", "ALTER COLUMN ... WITH (ONLINE = ON)",
             b => b.Sql("ALTER TABLE orders ALTER COLUMN note nvarchar(100) NOT NULL WITH (ONLINE = ON)")),
-        Avoids("mc0004-advice-online-raw", "The same outside of the transaction", "ALTER COLUMN ... WITH (ONLINE = ON)",
+        Online("mc0004-advice-online-raw", "The same outside of the transaction", "as raw SQL with suppressTransaction: true",
             b => b.Sql("ALTER TABLE orders ALTER COLUMN note nvarchar(100) NOT NULL WITH (ONLINE = ON)", suppressTransaction: true)),
+        Organizational("mc0004-advice-window", "A maintenance window in the other editions", Window),
 
         // MC0005
         .. LightTypeChanges.Concat(HeavyTypeChanges).Select(change => ChangeType(change.From, change.To)),
@@ -210,7 +217,7 @@ public static partial class SqlServerCases
             b.AlterColumn<long>("order_id", "order_notes", "bigint", nullable: false, oldClrType: typeof(int), oldType: "int");
         }),
         .. HeavyTypeChanges.Select(change => ChangeTypeOnline(change.From, change.To)),
-        Reference("mc0005-new-column", "Add a column of the new type, drop the old one later",
+        Avoids("mc0005-new-column", "Add a column of the new type, drop the old one later", "Add a new column of the target type",
             b => b.AddColumn<long>("extra", "orders", "bigint", nullable: true),
             b => b.DropColumn("code", "orders")),
 
@@ -230,7 +237,7 @@ public static partial class SqlServerCases
         }),
         Operation("mc0006-inline", "Create a table with a foreign key to an existing one",
             b => CreateOrderNotes(b, t => t.ForeignKey("fk_order_notes_customers", x => x.order_id, "customers", "id"))),
-        Avoids("mc0006-advice", "`WITH NOCHECK`, then `WITH CHECK CHECK CONSTRAINT` in the next migration", "WITH CHECK CHECK CONSTRAINT",
+        MovesCost("mc0006-advice", "`WITH NOCHECK`, then `WITH CHECK CHECK CONSTRAINT` in the next migration", "this second step takes the same lock and reads every row",
             b => b.Sql("ALTER TABLE orders WITH NOCHECK ADD CONSTRAINT fk_orders_customers FOREIGN KEY (customer_id) REFERENCES customers (id)"),
             b => b.Sql("ALTER TABLE orders WITH CHECK CHECK CONSTRAINT fk_orders_customers")),
 
@@ -257,8 +264,8 @@ public static partial class SqlServerCases
             Backfill,
             new LabMigration(b => SetNotNull(b, "orders", "extra", "int")))
         {
-            Advice = AdviceKind.Avoids,
-            AdviceQuote = "column as nullable, backfill in batches, then add the NOT NULL constraint separately",
+            Advice = AdviceKind.MovesCost,
+            AdviceQuote = "that last step reads every row",
         },
 
         // MC0012
@@ -271,7 +278,7 @@ public static partial class SqlServerCases
         }),
         Operation("mc0012-inline", "Create a table with a check constraint",
             b => CreateOrderNotes(b, t => t.CheckConstraint("ck_order_notes_order_id", "order_id > 0"))),
-        Avoids("mc0012-advice", "`WITH NOCHECK`, then `WITH CHECK CHECK CONSTRAINT` in the next migration", "WITH CHECK CHECK CONSTRAINT",
+        MovesCost("mc0012-advice", "`WITH NOCHECK`, then `WITH CHECK CHECK CONSTRAINT` in the next migration", "this second step takes the same lock and reads every row",
             b => b.Sql("ALTER TABLE orders WITH NOCHECK ADD CONSTRAINT ck_orders_quantity CHECK (quantity >= 0)"),
             b => b.Sql("ALTER TABLE orders WITH CHECK CHECK CONSTRAINT ck_orders_quantity")),
 
@@ -288,7 +295,7 @@ public static partial class SqlServerCases
             id = t.Column<int>("int", nullable: false),
             extra = t.Column<int>("int", nullable: false, computedColumnSql: "id * 2", stored: true),
         })),
-        Reference("mc0013-plain", "Add a plain nullable column", b => b.AddColumn<int>("extra", "orders", "int", nullable: true)),
+        Avoids("mc0013-plain", "Add a plain nullable column", "add a plain nullable column", b => b.AddColumn<int>("extra", "orders", "int", nullable: true)),
 
         // MC0014
         Operation("mc0014-identity", "Add an identity column", b => AddIdentity(b, "orders", "SqlServer:Identity", "1, 1")),
@@ -306,10 +313,14 @@ public static partial class SqlServerCases
         {
             id = t.Column<int>("int", nullable: false).Annotation("SqlServer:Identity", "1, 1"),
         })),
-        new LabCase("mc0014-sequence", "Add a nullable column with `DEFAULT NEXT VALUE FOR` a sequence, backfill it, then make it NOT NULL", CaseRole.Reference,
+        new LabCase("mc0014-sequence", "Add a nullable column with `DEFAULT NEXT VALUE FOR` a sequence, backfill it, then make it NOT NULL", CaseRole.Advice,
             new LabMigration(b => b.AddColumn<int>("extra", "orders", "int", nullable: true, defaultValueSql: "NEXT VALUE FOR order_numbers")),
             Backfill,
-            new LabMigration(b => SetNotNull(b, "orders", "extra", "int"))),
+            new LabMigration(b => SetNotNull(b, "orders", "extra", "int")))
+        {
+            Advice = AdviceKind.MovesCost,
+            AdviceQuote = "DEFAULT NEXT VALUE FOR a sequence",
+        },
 
         // MC0015
         Operation("mc0015-unique-constraint", "Add a unique constraint",
@@ -321,9 +332,9 @@ public static partial class SqlServerCases
         }),
         Operation("mc0015-inline", "Create a table with a unique constraint",
             b => CreateOrderNotes(b, t => t.UniqueConstraint("uq_order_notes_order_id", x => x.order_id))),
-        Reference("mc0015-online", "`ADD CONSTRAINT … UNIQUE … WITH (ONLINE = ON)`, alone in its migration",
+        Online("mc0015-online", "`ADD CONSTRAINT … UNIQUE … WITH (ONLINE = ON)`, alone in its migration", "UNIQUE (...) WITH (ONLINE = ON)",
             b => b.Sql("ALTER TABLE orders ADD CONSTRAINT uq_orders_code UNIQUE (code) WITH (ONLINE = ON)")),
-        Reference("mc0015-online-raw", "The same outside of the transaction",
+        Online("mc0015-online-raw", "The same outside of the transaction", "as raw SQL with suppressTransaction: true",
             b => b.Sql("ALTER TABLE orders ADD CONSTRAINT uq_orders_code UNIQUE (code) WITH (ONLINE = ON)", suppressTransaction: true)),
 
         // MC0018. ONLINE is only for clustered indexes there, and EF Core does not drop those.
@@ -343,12 +354,16 @@ public static partial class SqlServerCases
     internal static IEnumerable<string> RuntimeConstantIds =>
         ["mc0011-constant", .. RuntimeConstants.Select(c => $"mc0011-{c.Slug}"), .. ConstantsByType.Select(c => $"mc0011-type-{Slug(c.Type)}")];
 
+    /// <summary>An advice for the editions with online operations; the rule says how it fails in the others.</summary>
+    private static LabCase Online(string id, string title, string quote, Action<MigrationBuilder> up) =>
+        Avoids(id, title, quote, up) with { AnnouncedError = NotInThisEditionError };
+
     private static LabCase ChangeType(string from, string to) =>
         WithColumnToChange(from, to, Operation(ChangeTypeId(from, to), $"Change `{from}` to `{to}`", b => b.AlterColumn<object>(
             "value", "orders", to, nullable: false, oldClrType: typeof(object), oldType: from)));
 
     private static LabCase ChangeTypeOnline(string from, string to) =>
-        WithColumnToChange(from, to, Reference($"{ChangeTypeId(from, to)}-online", $"Change `{from}` to `{to}` with `ONLINE = ON`",
+        WithColumnToChange(from, to, Online($"{ChangeTypeId(from, to)}-online", $"Change `{from}` to `{to}` with `ONLINE = ON`", "ALTER COLUMN ... WITH (ONLINE = ON)",
             b => b.Sql($"ALTER TABLE orders ALTER COLUMN value {to} NOT NULL WITH (ONLINE = ON)")));
 
     private static LabCase WithColumnToChange(string from, string to, LabCase labCase) =>

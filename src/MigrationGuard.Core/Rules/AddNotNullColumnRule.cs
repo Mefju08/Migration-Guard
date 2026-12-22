@@ -21,6 +21,10 @@ internal sealed class AddNotNullColumnRule : IMigrationRule
             if (op is not AddColumnOperation add || add.IsNullable)
                 continue;
 
+            // The provider leaves the default of an identity column out, and MC0014 reports the column.
+            if (ctx.Provider.IsIdentityColumn(add))
+                continue;
+
             bool hasDefault = add.DefaultValue is not null || !string.IsNullOrEmpty(add.DefaultValueSql);
             if (!hasDefault || !ctx.IsLargeTable(add.Table))
                 continue;

@@ -1,0 +1,36 @@
+# Run log — e5b (reguły SQL Server)
+
+- 2026-12-22: branch `feat/evidence-e5b` od `feat/evidence-e5a` po zielonym CI PR 18. Włączony zwykłym merge `master` (`63755e4`) z PR 16 (c2) i PR 17 (poprawki z korpusu), bo PR 17 zmienia MC0005.
+- 2026-12-22, zrobione według planu: MC0005, MC0013, MC0014 i MC0015 zgłaszają na SQL Server; MC0003 zgłasza indeks online, na który czeka się tak samo jak na zwykły; rady MC0003–MC0006, MC0011 i MC0012 mówią o transakcji, edycji, błędzie 1712 i koszcie drugiego kroku. Lista rozbieżności nie ma już wpisów e5b.
+- 2026-12-22, decyzje, których plan nie rozstrzygał:
+  - lista zmierzonych klas MC0005 to po jednej parze typów na klasę w `SqlServerTypeChange`. Test porównuje ją z przypadkami laboratorium w obie strony: reguła nie może twierdzić niczego, czego nie zmierzono, a każda zmierzona para ma zgodną ocenę;
+  - typy bez podanej długości albo precyzji dostają wartość domyślną (`decimal` to `decimal(18,0)`, `datetime2` to `datetime2(7)`), a `float(1–24)` to `real`. Tak samo zachował się pomiar;
+  - `ProviderProfile.DefaultColumnType` (z PR 17) ma też SQL Server, z testem wobec generatorów providera 8 i 11. Tekst i dane binarne bez długości są nieustalone, bo w kluczu albo indeksie typ jest krótszy;
+  - gdy migracja nie podaje żadnego z typów, a typ CLR się nie zmienia, MC0005 milczy także na SQL Server. Plan chciał przy braku typu Warning. Nic w takiej migracji nie mówi jednak o zmianie typu, a ostrzeżenie pojawiałoby się przy każdej zmianie samej dopuszczalności NULL, którą zgłasza już MC0004. Pozostałe przypadki bez typu dają Warning, zgodnie z planem;
+  - MC0003 dla indeksu online ma poziom Warning, wspólny z podstawową postacią reguły (ADR-006), i nazywa wcześniejszą operację. Dla surowego SQL mówi „may lock”, bo narzędzie go nie parsuje;
+  - `UpdateData` i `DeleteData` przed indeksem online liczą się jak blokada. Zmierzono `UPDATE` wszystkich wierszy; że zmiana pojedynczych wierszy też zatrzyma ich użytkowników na czas budowy, to wniosek z blokady do `COMMIT`;
+  - rada, która w edycji bez operacji online kończy się zapowiedzianym błędem 1712, ma w macierzy osobny werdykt „fails, and the rule says so”. Test sprawdza, że numer błędu jest w tekście rady.
+- 2026-12-22, różnice między pomiarem a planem (pomiar z e5a ma pierwszeństwo):
+  - operacja po indeksie online nie daje ostrzeżenia, bo nie szkodzi;
+  - `CREATE TABLE` z kluczem obcym do istniejącej tabeli przed indeksem online daje ostrzeżenie, choć tabela jest nowa. Wstawienie wiersza go nie daje;
+  - rada MC0011 przenosi koszt, więc jej tekst mówi o ostatnim kroku.
+- 2026-12-22, naprawione przy okazji, bo dotyczy nowej rady: podpowiedź MC0010 „CREATE INDEX without CONCURRENTLY” pojawiała się przy surowym `CREATE INDEX … WITH (ONLINE = ON)`, czyli przy własnej radzie MC0003 dla SQL Server.
+- 2026-12-22, przykłady T-SQL ze stron reguł uruchomione na SQL Server 2025 w jednorazowym kontenerze. Pierwsza wersja wypełniania sekwencją używała `UPDATE TOP` i kończyła się błędem 11739, więc strona MC0014 pokazuje partie po zakresie klucza. `ALTER COLUMN` bez powtórzonego `NOT NULL` pozwala na NULL; strona MC0005 o tym mówi.
+- 2026-12-22, przegląd (`code-review`, 12 uwag): naprawione z testami:
+  - rady MC0004 i MC0005 nie mówiły, że SQL Server odrzuca surowe `ALTER COLUMN … WITH (ONLINE = ON)` (błąd 5074), gdy kolumny używa indeks, klucz albo wartość domyślna. Sprawdzone na SQL Server 2025; przykłady na stronach używały właśnie takich kolumn;
+  - `HasMaxLength(-1)` bez podanego typu było czytane jako `nvarchar(-1)`. Ten sam błąd miały profile PostgreSQL i MySQL z PR 17;
+  - zmiana nazwy indeksu albo ustawień nowej tabeli liczyła się w MC0003 jak blokada istniejącej;
+  - MC0011 zgłaszał kolumnę identity, bo `dotnet ef` wpisuje przy niej `defaultValue: 0`, choć provider pomija tę wartość. MC0014 zgłasza ją z właściwą radą;
+  - komunikat MC0003 przy `CREATE TABLE` z kluczem obcym mówi teraz o kluczu, a przy zmianie danych „may lock”.
+- 2026-12-22, z przeglądu opisane na stronie MC0005, bez zmiany reguły, bo operacja migracji tego nie pokazuje albo nie ma pomiaru: EF Core usuwa i tworzy na nowo indeksy kolumny, której typ się zmienia, także przy darmowym wydłużeniu `nvarchar`; sama zmiana collation.
+- Do rozważenia poza tym planem: MC0010 zgłasza surowe `CREATE INDEX … WITH (ONLINE = ON)`, `ALTER COLUMN … WITH (ONLINE = ON)` i `ADD CONSTRAINT … UNIQUE … WITH (ONLINE = ON)`, czyli własne rady narzędzia. Dla PostgreSQL lista własnych rad zna `CREATE INDEX CONCURRENTLY`.
+- README: poprawiona tabela reguł i akapit o SQL Server, bo po tej zmianie mówiły nieprawdę. Resztę README robi e7.
+- Przegląd bezpieczeństwa: nie dotyczy. Zmiana nie dotyka uwierzytelniania, sekretów, zapytań ani komend budowanych z danych; nowe wyrażenie regularne nie ma zagnieżdżonych powtórzeń.
+- Zgodność wstecz:
+  - `BREAKING` (wynik analizy na SQL Server, źródło: plan, etap e5b): MC0005, MC0013, MC0014 i MC0015 zgłaszają Error tam, gdzie milczały, więc `check` może zakończyć się kodem 1 na migracjach, które przechodziły. Łagodzenie: baseline, `[SafeToRun]` z powodem albo poziom w `migrationguard.json`;
+  - `RISKY`: MC0003 (Warning) zgłasza indeks online po operacji, która trzyma blokadę. Kod wyjścia zmienia się tylko tam, gdzie konfiguracja podnosi MC0003 do Error;
+  - `RISKY`: teksty rad i komunikatów MC0003–MC0006, MC0011 i MC0012 na SQL Server są inne; dotyczy tylko porównań pełnego tekstu;
+  - `SAFE`: MC0011 nie zgłasza kolumn identity (wszystkie providery), bo robi to MC0014;
+  - `SAFE`: `ProviderProfile` ma nową właściwość wirtualną `AddColumnRewriteRisk` z wartością domyślną równą dotychczasowemu tekstowi. Konfiguracja, CLI, kody wyjścia i format JSON bez zmian.
+- 2026-12-22, porządki (`simplify`): jedno zdanie ryzyka dla MC0013 i MC0014 zamiast dwóch takich samych; jedna tabela zmierzonych klas i jednokrotne czytanie typów; decyzja MC0003 w osobnej metodzie. Odrzucone: wspólny parser typów trzech baz (różnią się tekstem po nawiasie i `max`); zapamiętanie podziału na transakcje (oszczędność rzędu milisekund); `RenameIndex` i `AlterTable` w `QualifiedTableOf`, bo zmieniłoby to MC0008 na wszystkich bazach bez pomiaru.
+- 2026-12-22, `verify`: build Release 0 ostrzeżeń; 1412 testów zielonych w 8 przebiegach, 0 pominiętych, bez Dockera; cztery paczki. `dotnet format` na Windows zgłasza trzy niezmienione linie w `Ops.cs` (lista warunków w `IsOwnAdvice`), bo chce CRLF wbrew `.gitattributes`, tak jak w e5a.

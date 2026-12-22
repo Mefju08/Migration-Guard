@@ -30,7 +30,7 @@ public class SqlServerEndToEndTests
     [InlineData("SqlInitialCreate")]                                          // CreateTable only — clean
     [InlineData("SqlCreateProductNameIndex", RuleIds.MC0003)]
     [InlineData("SqlMakeProductCodeRequired", RuleIds.MC0004)]                // Sch-M lock — verified
-    [InlineData("SqlWidenProductAmount")]                                     // MC0005 unverified -> silent
+    [InlineData("SqlWidenProductAmount", RuleIds.MC0005)]                     // int -> bigint rewrites the table
     [InlineData("SqlAddProductCategory", RuleIds.MC0003, RuleIds.MC0006)]     // FK validated WITH CHECK under Sch-M
     [InlineData("SqlDropProductLegacy", RuleIds.MC0001)]                      // provider-agnostic rule still fires
     [InlineData("SqlAddProductVersion")]                                      // MC0011 only when the table is declared large
@@ -69,16 +69,12 @@ public class SqlServerEndToEndTests
     }
 
     [Fact]
-    public void SqlServer_UnverifiedRules_StaySilent()
+    public void SqlServer_RulesAboutOtherDatabases_StaySilent()
     {
         AnalysisResult result = AnalyzeSqlServer(largeTables: true);
 
-        // These model facts not verified for SQL Server (type-change rewrite list, generated/identity
-        // column rewrites, unique-constraint locking, jsonb guidance) — the profile stays silent rather
-        // than inventing advice. MC0004/MC0006/MC0012 are no longer here: the Sch-M lock and WITH CHECK
-        // validation are documented, so they now fire (see the Theory above).
-        Assert.DoesNotContain(result.Diagnostics, d => d.RuleId is
-            RuleIds.MC0005 or RuleIds.MC0013 or RuleIds.MC0014 or RuleIds.MC0015 or RuleIds.MC0016);
+        // jsonb exists only on PostgreSQL, and SQL Server has no lighter way to drop an index than the short lock it takes.
+        Assert.DoesNotContain(result.Diagnostics, d => d.RuleId is RuleIds.MC0016 or RuleIds.MC0018);
     }
 
     [Fact]
@@ -88,8 +84,8 @@ public class SqlServerEndToEndTests
 
         Diagnostic diagnostic = Assert.Single(result.Diagnostics, d => d.RuleId == RuleIds.MC0004);
 
-        // Warning, not Error: the Sch-M lock is documented but the validation scan is not spelled out,
-        // and ONLINE = ON (2016+) exists as a mitigation. PostgreSQL keeps Error for the same operation.
+        // Measured: it reads every row under Sch-M, as on PostgreSQL. It stays a Warning until numbers from real
+        // projects support an Error (ADR-006).
         Assert.Equal(Severity.Warning, diagnostic.Severity);
     }
 
@@ -100,7 +96,7 @@ public class SqlServerEndToEndTests
 
         // SqlAddProductVersion uses a CONSTANT default. On PostgreSQL 11+ that is metadata-only and stays
         // silent (see MigrationCheckEndToEndTests.LargeTable_ConstantDefaultOnPostgres16_DoesNotReportMC0011);
-        // on SQL Server the behavior is edition-dependent and unverified, so we flag it conservatively.
+        // on SQL Server only an edition with the features of Enterprise does the same, and the rule does not know it.
         Diagnostic diagnostic = Assert.Single(
             result.Diagnostics,
             d => d.RuleId == RuleIds.MC0011 && d.MigrationId.EndsWith("SqlAddProductVersion", StringComparison.Ordinal));

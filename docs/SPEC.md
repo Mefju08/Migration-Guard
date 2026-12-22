@@ -169,9 +169,10 @@ not apply to the configured provider stays silent.
   - PostgreSQL: plain `CREATE INDEX` blocks writes for the duration of the build.
     Safe path: `migrationBuilder.Sql("CREATE INDEX CONCURRENTLY ...", suppressTransaction: true)`
     — `CONCURRENTLY` cannot run inside a transaction.
-  - SQL Server: recommend `ONLINE = ON` (note the edition requirement).
+  - SQL Server: recommend `ONLINE = ON`, alone in its transaction (note the edition requirement and error 1712).
   - Silent when the operation carries the configured provider's own annotation for a non-blocking build
-    set to `true` (`Npgsql:CreatedConcurrently`, `SqlServer:Online`).
+    set to `true` (`Npgsql:CreatedConcurrently`, `SqlServer:Online`). On SQL Server that index is still reported when an
+    earlier operation of its transaction locks an existing table, because the lock is held for the whole build.
   - Silent, like every rule about locks (MC0003–MC0006, MC0011–MC0015, MC0018), for a table created in the same
     migration. MC0006 is silent only when the principal table is new as well.
 - **MC0004** (Error, PostgreSQL) `AlterColumnOperation` making a column `NOT NULL`:
@@ -183,9 +184,11 @@ not apply to the configured provider stays silent.
   `int` → `bigint` is a rewrite). Encode the known-safe list per provider conservatively. Warning when the rewrite
   depends on something the migration does not say (PostgreSQL `timestamp` ↔ `timestamptz`: the session's time zone).
   A type the migration does not name is the provider's default, where all measured packages agree on it.
+  SQL Server documents no list of free changes, so a class of changes (both types and the direction of length, precision and
+  scale) is an Error only when the lab measured it, and a Warning otherwise.
 - **MC0006** (Warning, PostgreSQL) `AddForeignKeyOperation` — validation of existing
   rows under lock. Safe path: `NOT VALID`, then `VALIDATE CONSTRAINT` in the next migration.
-  An advice that needs its own transaction (MC0004, MC0006, MC0012) also names `suppressTransaction: true` when the
+  An advice that needs its own transaction (PostgreSQL: MC0004, MC0006, MC0012; SQL Server: MC0003, MC0004, MC0005, MC0015) also names `suppressTransaction: true` when the
   migrations were compiled against EF Core 9, which runs all pending ones in one transaction, or the version is unknown.
 - **MC0011** (Warning) `AddColumnOperation` with `NOT NULL` + default on a large table —
   safe on PostgreSQL 11+ (non-volatile default, metadata-only), a rewrite before that. Default expressions are

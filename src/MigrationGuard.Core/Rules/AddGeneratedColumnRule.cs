@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore.Migrations.Operations;
 namespace MigrationGuard.Core;
 
 /// <summary>
-/// MC0013 — adding a stored generated (computed, persisted) column. PostgreSQL rewrites the entire
-/// table and its indexes. Provider-aware. Default severity: Error. A virtual generated column never
+/// MC0013 — adding a stored generated (computed, persisted) column. The database rewrites the
+/// entire table. Provider-aware. Default severity: Error. A virtual generated column never
 /// requires a rewrite and is not flagged.
 /// </summary>
 internal sealed class AddGeneratedColumnRule : IMigrationRule
@@ -24,7 +24,7 @@ internal sealed class AddGeneratedColumnRule : IMigrationRule
                     Id,
                     Severity.Error,
                     migration.Id,
-                    $"Adds stored generated column \"{add.Name}\" to \"{add.Table}\". This rewrites the entire table and its indexes.",
+                    $"Adds stored generated column \"{add.Name}\" to \"{add.Table}\". {ctx.Provider.AddColumnRewriteRisk}",
                     ctx.Provider.AddStoredGeneratedColumnSafeAlternative,
                     RuleDocs.Link(Id),
                     migration.LocationOf(op));
