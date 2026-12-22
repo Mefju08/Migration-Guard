@@ -164,7 +164,8 @@ not apply to the configured provider stays silent.
 ### Rolling-deploy safety
 - **MC0001** (Error) `DropColumnOperation` / `DropTableOperation` — old app instances
   still reference the column/table during a rolling deploy. Safe path: expand → migrate
-  → contract across two releases.
+  → contract across two releases. A required column that stays behind needs a default in the
+  database, or the new version cannot insert rows.
 - **MC0002** (Error) `RenameColumnOperation` / `RenameTableOperation` — a rename is
   drop+add from the perspective of the running old version. Safe path: add new column,
   dual-write, backfill, switch reads, drop old (separate release).

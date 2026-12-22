@@ -8,6 +8,12 @@ namespace MigrationGuard.Core;
 /// </summary>
 internal sealed class DropColumnOrTableRule : IMigrationRule
 {
+    // The default is not optional: tried on PostgreSQL, MySQL and SQL Server (docs/rules/MC0001.md).
+    private const string ColumnAdvice =
+        "Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration. For the first " +
+        "step remove the property, delete only DropColumn from the generated migration, and if the column is NOT NULL without a " +
+        "default in the database, add one there with AlterColumn: otherwise every INSERT of the new version fails.";
+
     public string Id => RuleIds.MC0001;
 
     public IEnumerable<Diagnostic> Analyze(MigrationInfo migration, AnalysisContext ctx)
@@ -22,7 +28,7 @@ internal sealed class DropColumnOrTableRule : IMigrationRule
                         Severity.Error,
                         migration.Id,
                         $"Drops column \"{drop.Name}\" from \"{drop.Table}\". During a rolling deploy, old app instances still read/write this column.",
-                        "Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.",
+                        ColumnAdvice,
                         RuleDocs.Link(Id),
                         migration.LocationOf(op));
                     break;
