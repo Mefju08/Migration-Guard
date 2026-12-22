@@ -564,3 +564,22 @@ OIDC. nuget.org dopisuje do paczek swój podpis i zmienia ich hash, więc atesta
 z GitHub Release. Nowa paczka wymaga wpisu w `.github/scripts/create-sboms.sh` i własnego kroku atestacji SBOM.
 
 **Polityka wersji** jest w README („Versioning and support”), zgłaszanie podatności w `SECURITY.md`.
+
+## Wydanie 0.7.0: reguły oparte na pomiarach (2026-12-22)
+
+Plan i dzienniki etapów: `docs/plans/evidence/` (e1–e7) i `docs/plans/corpus-fixes/`. Zmiany łamiące i kroki po aktualizacji:
+`docs/releases/v0.7.0.md`. Zasady dowodów i poziomów: ADR-006, wyniki: `docs/evidence/lock-matrix.md`.
+
+**Pomiar przed dokumentacją.** Dokumentacja mówi, jaką blokadę bierze polecenie, ale nie mówi, co na danej wersji robi SQL wygenerowany
+przez EF Core. Gdy pomiar przeczy dokumentacji albo planowi, reguła opisuje pomiar.
+
+**Edycja SQL Server jest w konfiguracji**, bo migracja jej nie zdradza. Bez klucza `edition` narzędzie niczego nie zakłada, a rada
+opisuje obie możliwości.
+
+**Rada MC0001 mówi o wartości domyślnej.** Dosłowne „przestań używać kolumny i wdróż” psuło wdrożenie, gdy kolumna była wymagana i nie
+miała wartości domyślnej w bazie. Rozpoznanie takiej migracji przez osobną regułę to dalszy etap.
+
+**Z README zniknęła sekcja o zgodności ze `strong_migrations`**, bo README opisuje to narzędzie i jego dowody, a nie zestawia go z innymi.
+Zostało zdanie o pierwowzorze, a sekcja „Limits” mówi, czego narzędzie nie robi. Samo zestawienie jest wyżej w tych notatkach.
+
+**Czego nie zmierzono:** MariaDB, Azure SQL, zmiany collation i surowego SQL użytkownika.

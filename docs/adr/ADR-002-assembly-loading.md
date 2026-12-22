@@ -13,7 +13,7 @@ MigrationGuard has two consumption modes (SPEC §1):
 1. **`MigrationGuard.Testing`** — runs inside the user's own test process. The migrations
    assembly and its exact EF Core version are already loaded. No custom loading. This is the
    guaranteed path.
-2. **`dotnet migration-check`** (the global Tool) — a standalone process that must load the
+2. **`migration-check`** (the global Tool) — a standalone process that must load the
    user's *compiled* migrations assembly, which it does not reference at build time and whose
    EF Core version it does not control.
 
