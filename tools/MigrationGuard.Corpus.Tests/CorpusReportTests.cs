@@ -140,6 +140,28 @@ public sealed class CorpusReportTests : IDisposable
         Assert.Equal(Render(["owner/a"], verdicts), Render(["owner/a"], [.. verdicts.Reverse()]));
     }
 
+    /// <summary>A person checks it, so everybody has to be able to draw the same one.</summary>
+    [Fact]
+    public void ASample_IsDrawnFromTheShapes_ByItsSeedOnly()
+    {
+        string[] shapes = [.. Enumerable.Range(0, 10).Select(i => $"DropColumnOperation; column=c{i}")];
+        Save("owner/a", Drops("20260101000000_First", [.. shapes, .. shapes])); // two findings of a shape are one row
+        Verdict[] verdicts = [.. shapes.Select(shape => True("MC0001", shape))];
+
+        string first = Sample(verdicts, 4, 1);
+
+        Assert.Contains("seed 1", first);
+        Assert.Equal(4, Rows(first).Distinct().Count());
+        Assert.All(Rows(first), row => Assert.Matches(@"^\| [1-4] \| MC0001 \| postgresql \| - \| `DropColumnOperation; column=c\d` \| True \| because \| \[source\]\(https://.*\) \|  \|$", row));
+        Assert.Equal(first, Sample([.. verdicts.Reverse()], 4, 1));
+        Assert.NotEqual(Rows(first), Rows(Sample(verdicts, 4, 2)));
+        Assert.Equal(10, Rows(Sample(verdicts, 30, 1)).Distinct().Count());
+
+        string Sample(Verdict[] all, int size, int seed) =>
+            CorpusReport.RenderSample(ManifestOf(["owner/a"]), _directory, new Verdicts(all), size, seed);
+        static string[] Rows(string page) => [.. page.Split('\n').Where(line => line.Contains("| MC0001 |"))];
+    }
+
     [Fact]
     public void Verdicts_AreReadFromEveryFile()
     {
@@ -173,7 +195,6 @@ public sealed class CorpusReportTests : IDisposable
         Assert.Throws<FormatException>(() => new Verdicts([True("MC0001", Drop), False("MC0001", Drop)]));
     }
 
-    /// <summary>Only the values of the editions are missing in <see cref="RunConfiguration"/>; the counting knows them.</summary>
     [Fact]
     public void Editions_AreCountedApart()
     {

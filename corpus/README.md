@@ -18,9 +18,10 @@ migrations. The numbers describe these projects and not all EF Core projects.
 | `run/sandbox.sh` | Runs code we do not trust in disposable containers; its header says what it does and does not stop |
 | `run/project.sh` | Takes one project through the sandbox: source, restore, build, analysis, result |
 | `hostile/` | Our own hostile project and the test that every attack fails |
+| `verdicts/` | What two independent readings said about every shape of a finding |
 | `../tools/MigrationGuard.Corpus/` | The runner: reads the migrations with the code of the tool, checks the results, writes the summary |
 
-The verdicts will be in `verdicts/`, when the rules of the next version are measured.
+The result is [`docs/evidence/corpus-report.md`](../docs/evidence/corpus-report.md).
 
 No code of the projects is copied here. A result has the ids of migrations, the kinds of their operations, and for
 every finding the rule, the index and the shape of the operation, and the file and line in the project's repository. It
@@ -40,8 +41,9 @@ how far it got. The results are artifacts of the run. A result is written by cod
 false, so its form is checked and the name of the project is taken from the manifest.
 
 Every DbContext is analyzed more than once (`runs`): with every table as small, which is the default of the tool, and with
-every table as large, because MC0008 and MC0011 report nothing otherwise. A database with several editions repeats both for
-each of them. The version of the database is the default of the tool: PostgreSQL 16, SQL Server 2022, MySQL 8.
+every table as large, because MC0008 and MC0011 report nothing otherwise. SQL Server repeats both for Enterprise and
+Standard, because a repository does not say which edition its database has. The version of the database is the default of
+the tool: PostgreSQL 16, SQL Server 2022, MySQL 8.
 
 The findings are the ones a user of the tool gets. The runner starts the tool itself for every run and compares: a
 different finding makes the project red.
@@ -100,3 +102,6 @@ shape has no verdict, and then lists the missing shapes, each with a link to an 
 ```
 
 `first` and `second` are the two readings: `True`, `False` or `Uncertain`. When they differ, the verdict is uncertain.
+
+`sample` instead of `report`, with a size and a seed at the end, prints random verdicts for a person to check:
+[`docs/evidence/verdict-sample.md`](../docs/evidence/verdict-sample.md). The same seed always draws the same ones.

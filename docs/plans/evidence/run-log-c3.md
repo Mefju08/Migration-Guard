@@ -1,0 +1,6 @@
+# Run log — c3 (przebieg, werdykty i raport)
+
+- 2026-12-22: branch `feat/evidence-c3` od `feat/release-0-7-0` (e7) z włączonym `feat/evidence-c3a`. Etapy r1 i r2 innego planu nie wchodzą, bo trafią na `master` dopiero po wydaniu 0.7.0. Poziomy, reguły i progi zostają bez zmian; decyduje o nich c4.
+- 2026-12-22: **SQL Server ma cztery przebiegi**: `enterprise` i `standard`, każdy przy małych i przy dużych tabelach. Przebiegu bez edycji nie ma, bo plan (decyzja 3) liczy odsetek osobno dla każdej edycji. Udział rozpoznanego surowego SQL podajemy dla Enterprise, bo tylko tam narzędzie rozpoznaje własną radę z `ONLINE = ON`; raport to mówi.
+- 2026-12-22: **kształt MC0003 dla indeksu online ma cechę `before`**: rodzaj pierwszej wcześniejszej operacji tej samej transakcji, która może zablokować istniejącą tabelę, albo `nothing`. Gdy wcześniej jest surowy SQL, cecha jest skrótem jego treści. Cechę liczy runner, a nie reguła, z tego samego powodu co w c3a: błąd reguły nie może się ukryć w kształcie. Tabela utworzona wcześniej w tej samej migracji się nie liczy, także gdy osobna transakcja już ją zatwierdziła.
+- 2026-12-22: **próbkę losuje polecenie `sample`** z rozmiarem i ziarnem, a kolejność wyznacza skrót SHA-256 z ziarna i kształtu. `Random` z ziarnem może dać inne liczby w innej wersji .NET, a próbkę musi dać się odtworzyć.

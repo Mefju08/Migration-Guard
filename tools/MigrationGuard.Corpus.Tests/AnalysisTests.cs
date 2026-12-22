@@ -46,11 +46,18 @@ public class AnalysisTests
     {
         ContextResult result = Assert.Single(Analyze(Built.Fixtures, ("SqlServerFixturesContext", "sqlserver")).Contexts);
 
-        Assert.Equal([false, true], result.Runs.Select(run => run.LargeTables));
-        string[] extra = [.. result.Runs[1].Findings.Except(result.Runs[0].Findings).Select(f => f.Rule).Distinct().Order()];
+        Assert.Equal(
+            [("enterprise", false), ("enterprise", true), ("standard", false), ("standard", true)],
+            result.Runs.Select(run => (run.Edition, run.LargeTables)));
+        // Enterprise adds a column with a constant default without a rewrite.
+        Assert.Equal(["MC0008"], OnlyWithLargeTables(result.Runs[0], result.Runs[1]));
+        Assert.Equal(["MC0008", "MC0011"], OnlyWithLargeTables(result.Runs[2], result.Runs[3]));
 
-        Assert.Equal(["MC0008", "MC0011"], extra);
-        Assert.Empty(result.Runs[0].Findings.Except(result.Runs[1].Findings));
+        static IEnumerable<string> OnlyWithLargeTables(RunResult small, RunResult large)
+        {
+            Assert.Empty(small.Findings.Except(large.Findings));
+            return large.Findings.Except(small.Findings).Select(f => f.Rule).Distinct().Order();
+        }
     }
 
     [Fact]

@@ -58,8 +58,10 @@ internal static partial class OperationShape
                 };
                 break;
             case (RuleIds.MC0003 or RuleIds.MC0018, _):
-                features["build"] = subject.FindAnnotation(context.Provider.NonBlockingIndexAnnotation ?? "")?.Value is true
-                    ? "non-blocking" : "plain";
+                bool nonBlocking = subject.FindAnnotation(context.Provider.NonBlockingIndexAnnotation ?? "")?.Value is true;
+                features["build"] = nonBlocking ? "non-blocking" : "plain";
+                if (nonBlocking && rule == RuleIds.MC0003)
+                    features["before"] = LockBefore(migration, subject, context);
                 features["transaction"] = context.TransactionOf(migration, subject).Count == 1 ? "alone" : "shared";
                 break;
             case (RuleIds.MC0004, _):
@@ -106,6 +108,48 @@ internal static partial class OperationShape
         }
 
         return features;
+    }
+
+    /// <summary>The first operation of the transaction that can lock an existing table before an online build starts. What raw
+    /// SQL locks is in its text only, so then somebody has to read it.</summary>
+    private static string LockBefore(MigrationInfo migration, MigrationOperation online, AnalysisContext context)
+    {
+        var texts = new List<string>();
+        foreach (TransactionOperation earlier in context.TransactionOf(migration, online))
+        {
+            if (ReferenceEquals(earlier.Operation, online))
+                break;
+
+            if (earlier.Operation is SqlOperation sql)
+            {
+                texts.Add(sql.Sql);
+            }
+            else if (IsOnExistingTable(earlier))
+            {
+                string kind = earlier.Operation.GetType().Name.Replace("Operation", "", StringComparison.Ordinal).ToLowerInvariant();
+                if (texts.Count == 0)
+                    return kind;
+                texts.Add(kind);
+                break;
+            }
+        }
+
+        return texts.Count == 0 ? "nothing" : Hash(string.Join('\n', texts));
+    }
+
+    private static bool IsOnExistingTable(TransactionOperation earlier)
+    {
+        int index = earlier.Migration.UpOperations.TakeWhile(operation => !ReferenceEquals(operation, earlier.Operation)).Count();
+        Names names = NamesBefore(earlier.Migration, index);
+        return earlier.Operation switch
+        {
+            InsertDataOperation => false, // locks its own rows only
+            CreateTableOperation create => create.ForeignKeys.Any(HasExistingParent),
+            AddForeignKeyOperation key when HasExistingParent(key) => true,
+            _ => TableOf(earlier.Operation) is { } table && names.StateOf(table) != Names.New,
+        };
+
+        bool HasExistingParent(AddForeignKeyOperation key) => names.StateOf((key.PrincipalSchema, key.PrincipalTable)) != Names.New;
     }
 
     /// <summary>PostgreSQL needs no scan when a constraint already proves it, which is what the advice says.</summary>

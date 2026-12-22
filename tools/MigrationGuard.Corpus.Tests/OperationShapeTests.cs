@@ -117,13 +117,81 @@ public partial class OperationShapeTests
     {
         Assert.Equal("CreateIndexOperation; build=plain; table=existing; transaction=alone",
             Shape("MC0003", builder => builder.CreateIndex("IX", "Orders", "Id")));
-        Assert.Equal("CreateIndexOperation; build=non-blocking; table=existing; transaction=shared",
-            Shape("MC0003", builder =>
-            {
-                builder.AddColumn<int>("Count", "Orders", nullable: true);
-                builder.CreateIndex("IX", "Orders", "Count").Annotation("SqlServer:Online", true);
-            }, DbProvider.SqlServer(2022)));
+        Assert.Equal("CreateIndexOperation; before=addcolumn; build=non-blocking; table=existing; transaction=shared",
+            OnlineIndexAfter(builder => builder.AddColumn<int>("Count", "Orders", nullable: true)));
     }
+
+    /// <summary>An online build blocks others only through a lock that an earlier operation keeps.</summary>
+    [Fact]
+    public void AnOnlineIndex_NamesTheFirstEarlierOperationOnAnExistingTable()
+    {
+        Assert.Contains("; before=nothing;", OnlineIndexAfter(_ => { }));
+        Assert.Contains("; before=nothing;", OnlineIndexAfter(builder =>
+        {
+            builder.CreateTable("Notes", table => new { Id = table.Column<int>() });
+            builder.AddColumn<int>("Count", "Notes", nullable: true);
+            builder.InsertData("Orders", "Id", 1);
+        }));
+        Assert.Contains("; before=dropcolumn;", OnlineIndexAfter(builder =>
+        {
+            builder.CreateTable("Notes", table => new { Id = table.Column<int>() });
+            builder.DropColumn("A", "Customers");
+            builder.AddColumn<int>("Count", "Orders", nullable: true);
+        }));
+        Assert.Contains("; before=createtable;", OnlineIndexAfter(builder => builder.CreateTable(
+            "Notes",
+            table => new { OrderId = table.Column<int>() },
+            constraints: table => table.ForeignKey("FK", note => note.OrderId, "Orders", "Id"))));
+        Assert.Contains("; before=altertable;", OnlineIndexAfter(builder => builder.AlterTable("Orders", comment: "c")));
+        Assert.DoesNotContain("before=", Shape("MC0003", builder =>
+        {
+            builder.DropColumn("A", "Orders");
+            builder.CreateIndex("IX", "Orders", "Id");
+        }, DbProvider.SqlServer(2022)));
+    }
+
+    [Fact]
+    public void ADroppedIndex_DoesNotDependOnEarlierOperations() =>
+        Assert.Equal("DropIndexOperation; build=non-blocking; table=existing; transaction=shared", Shape("MC0018", builder =>
+        {
+            builder.DropColumn("A", "Orders");
+            builder.DropIndex("IX", "Orders").Annotation("Npgsql:CreatedConcurrently", true);
+        }));
+
+    /// <summary>Whether raw SQL locks a table is in its text only.</summary>
+    [Fact]
+    public void AnOnlineIndex_AfterRawSql_DependsOnTheText()
+    {
+        static string After(params string[] statements) => OnlineIndexAfter(builder =>
+        {
+            foreach (string sql in statements)
+                builder.Sql(sql);
+        });
+
+        Assert.Contains("; before=other-", After("UPDATE secret SET a = 1"));
+        Assert.NotEqual(After("UPDATE secret SET a = 1"), After("SELECT 1"));
+        Assert.NotEqual(After("SELECT 1"), After("SELECT 1", "UPDATE secret SET a = 1"));
+        Assert.Contains("; before=other-", OnlineIndexAfter(builder =>
+        {
+            builder.Sql("SELECT 1");
+            builder.DropColumn("A", "Orders");
+        }));
+    }
+
+    [Fact]
+    public void AnOnlineIndex_DoesNotDependOnAnotherTransaction() =>
+        Assert.Equal("CreateIndexOperation; before=nothing; build=non-blocking; table=existing; transaction=alone",
+            OnlineIndexAfter(builder =>
+            {
+                builder.DropColumn("A", "Orders");
+                builder.Sql("SELECT 1", suppressTransaction: true);
+            }));
+
+    private static string OnlineIndexAfter(Action<MigrationBuilder> earlier) => Shape("MC0003", builder =>
+    {
+        earlier(builder);
+        builder.CreateIndex("IX", "Orders", "Count").Annotation("SqlServer:Online", true);
+    }, DbProvider.SqlServer(2022));
 
     [Fact]
     public void AForeignKey_NamesTheStateOfBothTables()
