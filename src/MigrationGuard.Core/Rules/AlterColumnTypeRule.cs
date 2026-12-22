@@ -5,8 +5,8 @@ namespace MigrationGuard.Core;
 /// <summary>
 /// MC0005 — changing a column's type. This rewrites the whole table (under ACCESS EXCLUSIVE on
 /// PostgreSQL) except for binary-coercible changes the provider profile recognizes as no-rewrite
-/// (e.g. widening a varchar). Provider-aware. Default severity: Error, or Warning when the profile says that
-/// the rewrite depends on something the migration does not show.
+/// (e.g. widening a varchar). Provider-aware. A column type the migration does not name is the default one of the
+/// provider. Default severity: Error, or Warning when the rewrite depends on something the migration does not show.
 /// </summary>
 internal sealed class AlterColumnTypeRule : IMigrationRule
 {
@@ -22,10 +22,7 @@ internal sealed class AlterColumnTypeRule : IMigrationRule
             if (op is not AlterColumnOperation alter || alter.OldColumn is null)
                 continue;
 
-            if (!IsTypeChange(alter))
-                continue;
-
-            RewriteRisk rewrites = ctx.Provider.ColumnTypeChangeRewrites(alter.OldColumn.ColumnType, alter.ColumnType);
+            (RewriteRisk rewrites, string reason) = Assess(alter, alter.OldColumn, ctx.Provider);
             if (rewrites == RewriteRisk.None)
                 continue;
 
@@ -33,19 +30,41 @@ internal sealed class AlterColumnTypeRule : IMigrationRule
                 Id,
                 rewrites == RewriteRisk.Certain ? Severity.Error : Severity.Warning,
                 migration.Id,
-                $"Changes the type of column \"{alter.Name}\" on \"{alter.Table}\". {ctx.Provider.ColumnTypeChangeRisk(rewrites)}",
+                $"Changes the type of column \"{alter.Name}\" on \"{alter.Table}\". {reason}",
                 ctx.Provider.ColumnTypeChangeSafeAlternative,
                 RuleDocs.Link(Id),
                 migration.LocationOf(op));
         }
     }
 
-    private static bool IsTypeChange(AlterColumnOperation alter)
+    private static (RewriteRisk Rewrites, string Reason) Assess(
+        AlterColumnOperation alter, ColumnOperation old, ProviderProfile provider)
     {
-        bool columnTypeChanged =
-            !string.Equals(alter.ColumnType, alter.OldColumn!.ColumnType, StringComparison.OrdinalIgnoreCase);
+        string? oldType = old.ColumnType ?? provider.DefaultColumnType(old);
+        string? newType = alter.ColumnType ?? provider.DefaultColumnType(alter);
+        bool oneIsNamed = (old.ColumnType is null) != (alter.ColumnType is null);
+        bool known = oldType is not null && newType is not null
+            && !(oneIsNamed && NamesCharacterSet(old.ColumnType ?? alter.ColumnType));
 
-        // The CLR type matters only without a column type: an int that becomes an enum stays an int column.
-        return columnTypeChanged || (alter.ColumnType is null && alter.ClrType != alter.OldColumn.ClrType);
+        // With both types the CLR type does not matter: an int that becomes an enum stays an int column.
+        bool sameType = known
+            ? string.Equals(oldType, newType, StringComparison.OrdinalIgnoreCase)
+            : alter.ClrType == old.ClrType;
+        if (!sameType)
+        {
+            RewriteRisk rewrites = provider.ColumnTypeChangeRewrites(oldType, newType);
+            return (rewrites, provider.ColumnTypeChangeRisk(rewrites));
+        }
+
+        return known || !oneIsNamed
+            ? (RewriteRisk.None, string.Empty)
+            : (RewriteRisk.Possible,
+                "The migration does not name the column type both before and after the change, so this may rewrite " +
+                "the whole table under a heavy lock. Check the SQL of the migration (dotnet ef migrations script).");
     }
+
+    /// <summary>On MySQL a type can carry them, as in <c>varchar(100) CHARACTER SET utf8mb4</c>. A default type never
+    /// does, so comparing the two cannot tell whether they change.</summary>
+    private static bool NamesCharacterSet(string? type) =>
+        Ops.Mentions(type, " CHARACTER SET ") || Ops.Mentions(type, " COLLATE ");
 }

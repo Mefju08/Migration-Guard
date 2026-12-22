@@ -182,6 +182,7 @@ not apply to the configured provider stays silent.
   except binary-compatible changes (e.g. widening `varchar` length on PostgreSQL is safe;
   `int` → `bigint` is a rewrite). Encode the known-safe list per provider conservatively. Warning when the rewrite
   depends on something the migration does not say (PostgreSQL `timestamp` ↔ `timestamptz`: the session's time zone).
+  A type the migration does not name is the provider's default, where all measured packages agree on it.
 - **MC0006** (Warning, PostgreSQL) `AddForeignKeyOperation` — validation of existing
   rows under lock. Safe path: `NOT VALID`, then `VALIDATE CONSTRAINT` in the next migration.
   An advice that needs its own transaction (MC0004, MC0006, MC0012) also names `suppressTransaction: true` when the
