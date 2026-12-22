@@ -41,9 +41,17 @@ internal sealed class MigrationsLoadContext : AssemblyLoadContext
         if (assemblyName.Name is not null && UnifiedWithHost.Contains(assemblyName.Name))
             return Default.LoadFromAssemblyName(new AssemblyName(assemblyName.Name));
 
+        return FindFile(assemblyName) is { } path
+            ? LoadFromAssemblyPath(path)
+            : null; // BCL / shared framework -> Default context
+    }
+
+    /// <summary>The file that belongs to the target, or null when the target does not bring the assembly.</summary>
+    internal string? FindFile(AssemblyName assemblyName)
+    {
         string? path = _resolver.ResolveAssemblyToPath(assemblyName);
         if (path is not null)
-            return LoadFromAssemblyPath(path);
+            return path;
 
         // Fallback: probe next to the target assembly. Handles app-local dependencies whose deps.json
         // does not drive the resolver (e.g. a class library target, as in the fixtures).
@@ -51,9 +59,9 @@ internal sealed class MigrationsLoadContext : AssemblyLoadContext
         {
             string candidate = Path.Combine(_targetDirectory, assemblyName.Name + ".dll");
             if (File.Exists(candidate))
-                return LoadFromAssemblyPath(candidate);
+                return candidate;
         }
 
-        return null; // BCL / shared framework -> Default context
+        return null;
     }
 }

@@ -225,9 +225,9 @@ missing: [Files and lines](#files-and-lines).
 were raw SQL that MigrationGuard cannot read. "Rules ran on" does not mean "proved safe": only the kinds of operation
 in the [rule catalog](#rule-catalog) have a rule. The line stays when you disable or acknowledge MC0010.
 
-**A migration without `Down`** is analyzed like any other. When `Down` is missing, or throws
-`NotSupportedException` or `NotImplementedException`, only its `Up` is checked. Any other exception from `Down`, and
-every exception from `Up`, means that the migration could not be read, and the run fails.
+**A migration without `Down`** is analyzed like any other. When `Down` is missing or throws an exception itself, only its
+`Up` is checked. When `Down` fails for another reason, such as a missing assembly or file, and on every exception from `Up`,
+the migration could not be read, and the run fails.
 
 ---
 
@@ -296,6 +296,10 @@ detects this case and prints the same guidance as a `hint:` line.
 **The tool runs on the newest .NET runtime installed on the machine**, so it can load an assembly built
 for any runtime you have. If the target needs a runtime that is not installed, the run ends with exit 2
 and a `hint:` to install it — never as clean.
+
+**An assembly that uses ASP.NET Core**, such as a web project with its migrations inside, needs the ASP.NET Core Runtime on
+the machine. The .NET SDK and the `aspnet` container images have it, the `runtime` images do not. The tool notices and runs
+itself again with ASP.NET Core. Other assemblies need only the .NET runtime.
 
 ---
 
@@ -658,7 +662,7 @@ dotnet build MigrationGuard.sln
 dotnet test  MigrationGuard.sln
 ```
 
-Requires the .NET 11 SDK; the full test suite also needs the .NET 8, 10 and 11 runtimes. CI (build + test + pack) runs in [GitHub Actions](https://github.com/Mefju08/Migration-Guard/blob/master/.github/workflows/ci.yml).
+Requires the .NET 11 SDK; the full test suite also needs the .NET and ASP.NET Core runtimes 8, 10 and 11. CI (build + test + pack) runs in [GitHub Actions](https://github.com/Mefju08/Migration-Guard/blob/master/.github/workflows/ci.yml).
 Design decisions live in [docs/adr](https://github.com/Mefju08/Migration-Guard/blob/master/docs/adr), and a running decision log in [docs/NOTES.md](https://github.com/Mefju08/Migration-Guard/blob/master/docs/NOTES.md).
 
 ## License

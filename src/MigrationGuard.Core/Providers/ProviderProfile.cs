@@ -50,6 +50,23 @@ public abstract class ProviderProfile
 
     // MC0005 — ALTER COLUMN ... TYPE ---------------------------------------
     public virtual bool AnalyzesColumnTypeChange => false;
+
+    /// <summary>
+    /// The column type the provider chooses when the migration does not name one, or null when it depends on the
+    /// provider package or its settings. Only what all measured packages agree on.
+    /// </summary>
+    public virtual string? DefaultColumnType(ColumnOperation column) => null;
+
+    /// <summary>A setting that changes the default type in a way the profiles do not follow, such as the precision of
+    /// a date.</summary>
+    private protected static bool HasUnmodeledSetting(ColumnOperation column) =>
+        column.IsRowVersion
+        || column.IsFixedLength == true
+        || (column.Precision is not null && column.ClrType != typeof(decimal))
+        || (column.MaxLength is not null && column.ClrType != typeof(string) && column.ClrType != typeof(byte[]));
+
+    /// <summary>What the change means for the table. A type is null when neither the migration nor
+    /// <see cref="DefaultColumnType"/> tells it, and the CLR type changes; the profile then decides.</summary>
     public virtual RewriteRisk ColumnTypeChangeRewrites(string? oldColumnType, string? newColumnType) => RewriteRisk.Certain;
 
     /// <summary>Provider-specific sentence describing why the type change hurts, and what a rewrite that is only

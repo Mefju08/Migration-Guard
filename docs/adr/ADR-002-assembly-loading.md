@@ -262,6 +262,43 @@ floor, the same binaries work up to EF Core 11 (above), and raising it would cut
 projects. `net8.0` is dropped only by an explicit decision — e.g. when the SDK starts reporting
 NETSDK1138 for it, which `TreatWarningsAsErrors` turns into a build error.
 
+## Assemblies that need ASP.NET Core (2026-12-22)
+
+Found in the corpus of public projects: a web project with its migrations inside ended with exit 2. The tool asks for
+`Microsoft.NETCore.App` alone, the output of a web project does not contain the ASP.NET Core assemblies, and one type
+derived from `ControllerBase` is enough to make `Assembly.GetTypes` fail.
+
+**The tool then runs itself again on both frameworks.** Before the analysis it follows the assembly references of the target
+through the files next to it, reading metadata only. When one of them is in the newest installed ASP.NET Core and neither
+next to the target nor, in that version, among the tool's own assemblies, it starts
+`dotnet exec --roll-forward LatestMajor --runtimeconfig MigrationGuard.Tool.aspnetcore.runtimeconfig.json` with the same
+arguments and returns its exit code; any code other than 0 and 1 becomes 2.
+
+- *Why not name ASP.NET Core in the tool's own runtimeconfig:* the host refuses to start a tool whose framework is missing,
+  so the tool would stop working on machines and images with the .NET runtime alone. Checked in `dotnet/runtime` 8.0 and
+  10.0: other assemblies are analyzed as before.
+- *Why not load the files from the framework directory:* the host picks the newer copy of an assembly that both frameworks
+  or the tool have. Resolving by hand left the older one in use.
+- *Why `LatestMajor` on the command line:* there it also covers the .NET version that ASP.NET Core itself asks for. With the
+  setting in the file, ASP.NET Core 8 next to .NET 11 alone did not start. It also wins over the user's `DOTNET_ROLL_FORWARD`,
+  so that one applies to the first process only.
+- *Without an installed ASP.NET Core* the analysis stays in the first process. It passes when the assembly does not really
+  need the framework, and otherwise ends with exit 2 and a hint that names both the runtime and a missing NuGet package,
+  because `Microsoft.AspNetCore.*` and `Microsoft.Extensions.*` come as both.
+- *The second process never starts a third one:* it sees ASP.NET Core among its own assemblies.
+
+Pinned by `AspNetCoreTargetTests`. `MigrationGuard.Testing` is not affected: it runs in the test process, which has the
+frameworks of the application.
+
+## Exceptions from `Down` (2026-12-22)
+
+Fourteen migrations of the corpus have a `Down` that throws `Exception` or `InvalidOperationException` to say that there is
+no way back. Reading them used to fail, which took the analysis of `Up` away. An exception thrown by the code of the
+migrations assembly itself now means the same as `NotSupportedException`: no way back. An exception born elsewhere still
+surfaces, and so do `TypeLoadException`, `MissingMemberException`, `IOException`, `BadImageFormatException` and
+`TypeInitializationException`, wherever they were thrown: this is how .NET reports what the loader could not find, and such
+a migration must never read as clean.
+
 ## Decision
 
 **The ALC loading path is viable, not fragile. Proceed to Phase 1.**
@@ -283,6 +320,8 @@ Concretely for v1:
 4. **The Tool picks the newest installed runtime** (added 2026-12-20): `net8.0`, `net10.0` and `net11.0`
    builds with `RollForward=LatestMajor`, so it can load a target built for any installed runtime
    (§ ALC vs EF Core 11 and runtime selection).
+5. **The Tool runs itself again with ASP.NET Core when the target needs it** (added 2026-12-22), and does not depend on it
+   otherwise (§ Assemblies that need ASP.NET Core).
 
 ## Consequences
 

@@ -19,11 +19,39 @@ public class MigrationLoaderTests
         protected override void Down(MigrationBuilder migrationBuilder) => throw new NotImplementedException();
     }
 
+    private sealed class DownThrows : Migration
+    {
+        protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.DropColumn("c", "t");
+
+        protected override void Down(MigrationBuilder migrationBuilder) => throw new Exception("Irreversible migration.");
+    }
+
+    private abstract class OneWayMigration : Migration
+    {
+        protected override void Down(MigrationBuilder migrationBuilder) => Refuse();
+
+        private static void Refuse() => throw new InvalidOperationException("This migration cannot be reverted.");
+    }
+
+    private sealed class DownThrowsInItsBase : OneWayMigration
+    {
+        protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.DropColumn("c", "t");
+    }
+
     private sealed class DownFails : Migration
     {
         protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.DropColumn("c", "t");
 
-        protected override void Down(MigrationBuilder migrationBuilder) => throw new InvalidOperationException("down");
+        protected override void Down(MigrationBuilder migrationBuilder) =>
+            migrationBuilder.Sql(File.ReadAllText($"{nameof(DownFails)}.missing.sql"));
+    }
+
+    private sealed class DownCannotLoad : Migration
+    {
+        protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.DropColumn("c", "t");
+
+        protected override void Down(MigrationBuilder migrationBuilder) =>
+            throw new FileNotFoundException("Could not load file or assembly", "Contoso.Provider, Version=1.0.0.0");
     }
 
     private sealed class UpNotSupported : Migration
@@ -34,6 +62,8 @@ public class MigrationLoaderTests
     [Theory]
     [InlineData(typeof(NoDown))]
     [InlineData(typeof(DownNotImplemented))]
+    [InlineData(typeof(DownThrows))]
+    [InlineData(typeof(DownThrowsInItsBase))]
     public void Read_IrreversibleMigration_HasNoDownOperationsAndKeepsUp(Type migrationType)
     {
         MigrationInfo migration = MigrationLoader.Read(migrationType, Npgsql);
@@ -42,16 +72,13 @@ public class MigrationLoaderTests
         Assert.Empty(migration.DownOperations);
     }
 
-    [Fact]
-    public void Read_DownThrowingAnythingElse_IsNotSwallowed()
-    {
-        // Only the two "this migration is not reversible" exceptions are an answer; any other failure means
-        // the migration could not be read, which must never look like a clean result (ADR-002).
-        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(
-            () => MigrationLoader.Read(typeof(DownFails), Npgsql));
-
-        Assert.Equal("down", ex.Message);
-    }
+    [Theory]
+    // Not the migration's own refusal: the file, or the assembly, is missing where the analysis runs. The migration
+    // could not be read, which must never look like a clean result (ADR-002).
+    [InlineData(typeof(DownFails))]
+    [InlineData(typeof(DownCannotLoad))]
+    public void Read_DownFailingForAnotherReason_IsNotSwallowed(Type migrationType) =>
+        Assert.Throws<FileNotFoundException>(() => MigrationLoader.Read(migrationType, Npgsql));
 
     [Fact]
     public void Read_UpThrowingNotSupported_IsNotSwallowed()

@@ -9,7 +9,7 @@ internal static partial class Ops
 {
     public static string? TableOf(MigrationOperation op) => QualifiedTableOf(op)?.Name;
 
-    private static (string? Schema, string? Name)? QualifiedTableOf(MigrationOperation op) => op switch
+    public static (string? Schema, string? Name)? QualifiedTableOf(MigrationOperation op) => op switch
     {
         AddColumnOperation o => (o.Schema, o.Table),
         DropColumnOperation o => (o.Schema, o.Table),

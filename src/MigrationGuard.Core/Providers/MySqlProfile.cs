@@ -70,6 +70,34 @@ public sealed class MySqlProfile : ProviderProfile
         "concurrent writes. Add a new column of the target type, backfill in batches, switch " +
         "reads/writes, then drop the old column across separate releases.";
 
+    // Measured with the SQL generators of Pomelo 8, Oracle 8 and Microting 11 (DefaultColumnTypeTests); what they
+    // disagree on is left out. So is a text or binary column without a length: a key or an index makes it shorter, and
+    // the operation does not say so. A text of 4000 characters is still a varchar, one of 20,000 is not.
+    public override string? DefaultColumnType(ColumnOperation column)
+    {
+        if (HasUnmodeledSetting(column) || column.MaxLength > 4000)
+            return null;
+
+        Type type = column.ClrType;
+        return type switch
+        {
+            _ when type == typeof(bool) => "tinyint(1)",
+            _ when type == typeof(short) => "smallint",
+            _ when type == typeof(int) => "int",
+            _ when type == typeof(long) => "bigint",
+            _ when type == typeof(float) => "float",
+            _ when type == typeof(double) => "double",
+            _ when type == typeof(decimal) && column is { Precision: { } precision, Scale: { } scale } => $"decimal({precision},{scale})",
+            _ when type == typeof(Guid) => "char(36)",
+            _ when type == typeof(string) && column.MaxLength is { } length => $"varchar({length})",
+            _ when type == typeof(byte[]) && column.MaxLength is { } length => $"varbinary({length})",
+            _ when type == typeof(DateTime) => "datetime(6)",
+            _ when type == typeof(DateOnly) => "date",
+            _ when type == typeof(TimeSpan) => "time(6)",
+            _ => null,
+        };
+    }
+
     // The docs speak in BYTES ("in-place ALTER TABLE only supports increasing VARCHAR column size from
     // 0 to 255 bytes, or from 256 bytes to a greater size"); EF gives us CHARACTERS and the charset
     // (1-4 bytes/char for utf8mb4) is unknown. A widening is therefore safe only when it stays in the

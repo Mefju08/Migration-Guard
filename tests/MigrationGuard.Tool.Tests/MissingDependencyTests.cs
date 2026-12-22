@@ -84,6 +84,19 @@ public class MissingDependencyTests
         Assert.DoesNotContain("reinstall", hint, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData("Microsoft.AspNetCore.Mvc.Core, Version=10.0.0.0, Culture=neutral")]
+    [InlineData("Microsoft.Extensions.Hosting, Version=10.0.0.0, Culture=neutral")]
+    public void DescribeMissingDependency_MayComeWithAspNetCore_NamesBothWaysOut(string missing)
+    {
+        string? hint = ToolRunner.DescribeMissingDependency(new FileNotFoundException("missing", missing));
+
+        Assert.NotNull(hint);
+        Assert.Contains(missing, hint);
+        Assert.Contains("ASP.NET Core Runtime", hint);
+        Assert.Contains("CopyLocalLockFileAssemblies", hint);
+    }
+
     [Fact]
     public void DescribeMissingDependency_UnrelatedFailure_ReturnsNull()
     {
