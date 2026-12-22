@@ -50,7 +50,8 @@ root.SetAction(parseResult =>
         BaselineRef = parseResult.GetValue(baselineRefOption),
     };
 
-    return ToolRunner.Run(options, Console.Out, Console.Error);
+    return AspNetCoreRuntime.Rerun(options.AssemblyPath, args)
+        ?? ToolRunner.Run(options, Console.Out, Console.Error);
 });
 
 ParseResult parseResult = root.Parse(args);

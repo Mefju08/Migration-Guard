@@ -235,10 +235,20 @@ internal static class ToolRunner
                    $"('{fullName}'). Install a .NET runtime that matches the target's framework; " +
                    "the tool runs on the newest installed runtime.";
 
-        return $"'{shortName}' was not found next to the target assembly. A class library's build " +
-               "output has no NuGet dependencies in it — point --assembly at the application's build " +
-               "output (or 'dotnet publish' output), or add " +
-               "<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies> to the migrations project.";
+        string missingPackage =
+            "A class library's build output has no NuGet dependencies in it — point --assembly at the application's " +
+            "build output (or 'dotnet publish' output), or add " +
+            "<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies> to the migrations project.";
+
+        // Both names belong to the shared framework of ASP.NET Core and to NuGet packages (ADR-002 § Assemblies that
+        // need ASP.NET Core), so the name alone does not say which one is missing.
+        if (shortName.StartsWith("Microsoft.AspNetCore.", StringComparison.Ordinal)
+            || shortName.StartsWith("Microsoft.Extensions.", StringComparison.Ordinal))
+            return $"'{fullName}' was not found next to the target assembly or in an installed ASP.NET Core. If the " +
+                   "application runs on ASP.NET Core, install the ASP.NET Core Runtime of that version or a newer one; " +
+                   $"the .NET SDK and the 'aspnet' container images have it. {missingPackage}";
+
+        return $"'{shortName}' was not found next to the target assembly. {missingPackage}";
     }
 
     private static string WithHint(string message, Exception? ex)

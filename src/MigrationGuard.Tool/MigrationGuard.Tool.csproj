@@ -18,6 +18,11 @@
     <PackageReference Include="System.CommandLine" Version="2.0.0" />
   </ItemGroup>
 
+  <!-- For AspNetCoreRuntime. The versions are only the lowest ones: it asks the host for the newest installed. -->
+  <ItemGroup>
+    <None Update="MigrationGuard.Tool.aspnetcore.runtimeconfig.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="MigrationGuard.Tool.Tests" />
     <!-- The corpus runner (docs/plans/evidence/PLAN.md) analyzes real projects with this very code. -->
