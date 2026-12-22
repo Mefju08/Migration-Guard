@@ -24,7 +24,7 @@
   - w macierzy inny EF Core albo provider ma własny wiersz tylko tam, gdzie wynik jest inny. Pozostałe wyniki są w plikach danych, a test pilnuje, że każdy przypadek z innym SQL ma pomiar;
   - fixture'y to trzy projekty z jednym modelem (`tests/MigrationGuard.FixturesMySql/`) i własnymi migracjami z `dotnet ef`. W każdym jedna operacja działa tylko dla nazwy własnego providera, więc MC0001 pokazuje, jaką nazwę dostała migracja;
   - paczka Oracle jest na licencji GPL-2.0 z wyjątkiem dla FOSS. Jest tylko w projektach testowych, które nie są pakowane.
-- 2026-12-22, sprawdzenie spoza testów: ta sama migracja zbudowana z dziesięcioma innymi wydaniami (Pomelo 9.0.0; Microting 9.0.0, 9.0.8, 10.0.3, 10.0.5, 10.0.6, 10.0.16; Oracle 9.0.20 na .NET 8 i 9, 10.0.12) i przeanalizowana przez CLI. W każdej warunek na nazwę, którą podał sam provider, był spełniony.
+- 2026-12-22, sprawdzenie spoza testów: ta sama migracja w dziesięciu innych budowach, razem dziewięć wydań (Pomelo 9.0.0; Microting 9.0.0, 9.0.8, 10.0.3, 10.0.5, 10.0.6, 10.0.16; Oracle 9.0.20 na .NET 8 i 9, 10.0.12) i przeanalizowana przez CLI. W każdej budowie warunek na nazwę, którą podał sam provider, był spełniony.
 - 2026-12-22, przegląd (`code-review`, poziom high): 4 drobne uwagi, 3 poprawione, jedna opisana:
   - macierz zestawiała „EF Core 8” z „Oracle's provider”, choć oba wiersze są z EF Core 8. Teraz na MySQL podaje wersję EF Core i provider;
   - komentarze `MySqlProfile` i `ProviderDetector` mówią, że nazwa paczki z referencji wygrywa z nazwą podaną w konstruktorze i że wykrywanie działa też dla skonfigurowanego MySQL;
@@ -42,3 +42,4 @@
   - wspólne publiczne stałe z nazwami paczek: powiększyłyby publiczne API tylko dla testów;
   - jeden kontener na oba providery w laboratorium: oszczędza sekundy przy ręcznym albo cotygodniowym pomiarze.
 - 2026-12-22, `verify`: build Release 0 ostrzeżeń; 1062 testy zielone w 8 przebiegach, 0 pominiętych, bez Dockera; cztery paczki. `measure mysql 8.4` i `9.7` w obu budowach zgodne z repo. PostgreSQL nie był mierzony ponownie, bo jego przypadki się nie zmieniły, a test zgodności porównuje ich SQL; powtarza to workflow w PR. `dotnet format` na Windows zgłasza tylko pięć linii sprzed e4 w `Ops.cs` i `ToolRunner.cs` (chce CRLF wbrew `.gitattributes`).
+- 2026-12-22, oddane: [PR 15](https://github.com/Mefju08/Migration-Guard/pull/15).
