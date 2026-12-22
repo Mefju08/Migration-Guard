@@ -1,0 +1,16 @@
+<Project>
+
+  <!-- What the projects of all EF Core versions share: the contexts, and an output like that of a real application. -->
+  <PropertyGroup>
+    <RootNamespace>MigrationGuard.ReleaseFixtures</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- Copy NuGet dependencies next to the dll, so that the Tool can load it. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)*.cs" />
+  </ItemGroup>
+
+</Project>

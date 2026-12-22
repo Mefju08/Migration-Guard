@@ -27,14 +27,15 @@ internal sealed class MigrationsLoadContext : AssemblyLoadContext
     };
 
     private readonly AssemblyDependencyResolver _resolver;
-    private readonly string _targetDirectory;
 
     public MigrationsLoadContext(string targetAssemblyPath)
         : base("MigrationGuard.MigrationsLoadContext", isCollectible: false)
     {
         _resolver = new AssemblyDependencyResolver(targetAssemblyPath);
-        _targetDirectory = Path.GetDirectoryName(Path.GetFullPath(targetAssemblyPath)) ?? ".";
+        TargetAssemblyPath = Path.GetFullPath(targetAssemblyPath);
     }
+
+    internal string TargetAssemblyPath { get; }
 
     protected override Assembly? Load(AssemblyName assemblyName)
     {
@@ -57,7 +58,7 @@ internal sealed class MigrationsLoadContext : AssemblyLoadContext
         // does not drive the resolver (e.g. a class library target, as in the fixtures).
         if (assemblyName.Name is not null)
         {
-            string candidate = Path.Combine(_targetDirectory, assemblyName.Name + ".dll");
+            string candidate = Path.Combine(Path.GetDirectoryName(TargetAssemblyPath)!, assemblyName.Name + ".dll");
             if (File.Exists(candidate))
                 return candidate;
         }
