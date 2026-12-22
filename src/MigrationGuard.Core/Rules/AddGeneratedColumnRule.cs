@@ -16,7 +16,7 @@ internal sealed class AddGeneratedColumnRule : IMigrationRule
         if (!ctx.Provider.AddStoredGeneratedColumnRewrites)
             yield break;
 
-        foreach (MigrationOperation op in migration.UpOperations)
+        foreach (MigrationOperation op in Ops.OnExistingTables(migration.UpOperations))
         {
             if (op is AddColumnOperation { ComputedColumnSql: not null, IsStored: true } add)
             {

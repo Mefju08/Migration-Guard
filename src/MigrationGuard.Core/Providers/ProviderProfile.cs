@@ -35,7 +35,13 @@ public abstract class ProviderProfile
 
     // MC0005 — ALTER COLUMN ... TYPE ---------------------------------------
     public virtual bool AnalyzesColumnTypeChange => false;
-    public virtual bool ColumnTypeChangeRequiresRewrite(string? oldColumnType, string? newColumnType) => true;
+    public virtual RewriteRisk ColumnTypeChangeRewrites(string? oldColumnType, string? newColumnType) => RewriteRisk.Certain;
+
+    /// <summary>Provider-specific sentence describing why the type change hurts, and what a rewrite that is only
+    /// possible depends on.</summary>
+    public virtual string ColumnTypeChangeRisk(RewriteRisk rewrites) => rewrites == RewriteRisk.Certain
+        ? "This rewrites the whole table under a heavy lock."
+        : "This may rewrite the whole table under a heavy lock.";
     public virtual string? ColumnTypeChangeSafeAlternative => null;
 
     // MC0006 — ADD FOREIGN KEY ---------------------------------------------
@@ -50,7 +56,11 @@ public abstract class ProviderProfile
 
     // MC0011 — ADD NOT NULL column with a default --------------------------
     public virtual bool AnalyzesAddNotNullColumnWithDefault => false;
-    public virtual bool AddNotNullColumnWithDefaultRewrites(bool defaultIsConstant) => true;
+
+    /// <param name="columnType">The store type of the new column, when the migration names it.</param>
+    /// <param name="defaultValueSql">The whole default expression, or null when the default is a constant value.</param>
+    public virtual RewriteRisk AddNotNullColumnWithDefaultRewrites(string? columnType, string? defaultValueSql) =>
+        RewriteRisk.Possible;
     public virtual string? AddNotNullColumnWithDefaultSafeAlternative => null;
 
     // MC0012 — ADD CHECK CONSTRAINT ----------------------------------------
@@ -62,6 +72,7 @@ public abstract class ProviderProfile
 
     // MC0018 — DROP INDEX ---------------------------------------------------
     public virtual bool DropIndexLocksTable => false;
+    public virtual Severity DropIndexSeverity => Severity.Error;
 
     /// <summary>Provider-specific sentence describing why dropping an index hurts.</summary>
     public virtual string? DropIndexRisk => null;

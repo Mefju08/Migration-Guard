@@ -50,6 +50,8 @@ public static class MySqlCases
         ChangeType<string, string>("varchar-longer-next-length-byte", "status", "varchar(50)", "varchar(100)"),
         ChangeType<string, string>("varchar-shorter", "status", "varchar(50)", "varchar(40)"),
         ChangeType<decimal, decimal>("decimal-precision", "total", "decimal(10,2)", "decimal(12,2)"),
+        ChangeType<int, int>("integer-alias", "quantity", "int", "integer"),
+        ChangeType<decimal, decimal>("numeric-alias", "total", "decimal(10,2)", "numeric(10,2)"),
         ChangeType<int, DayOfWeek>("clr-type-only", "quantity", "int", "int") with { Title = "Change only the CLR type (`int` to an enum)" },
         Operation("mc0005-new-table", "Change the type of a column of a table from the same migration", b =>
         {
@@ -95,7 +97,8 @@ public static class MySqlCases
         }),
         Operation("mc0012-inline", "Create a table with a check constraint",
             b => CreateOrderNotes(b, t => t.CheckConstraint("ck_order_notes_order_id", "order_id > 0"))),
-        Reference("mc0012-not-enforced", "Add the constraint `NOT ENFORCED`, then enforce it",
+        Organizational("mc0012-advice", "A low-traffic window", "low-traffic window"),
+        MovesCost("mc0012-not-enforced", "Add the constraint `NOT ENFORCED`, then enforce it", "NOT ENFORCED only moves the cost",
             b => b.Sql("ALTER TABLE orders ADD CONSTRAINT ck_orders_quantity CHECK (quantity >= 0) NOT ENFORCED"),
             b => b.Sql("ALTER TABLE orders ALTER CHECK ck_orders_quantity ENFORCED")),
 
@@ -143,8 +146,8 @@ public static class MySqlCases
             new LabMigration(b => b.Sql(
                 "ALTER TABLE orders MODIFY extra int NOT NULL AUTO_INCREMENT, ADD UNIQUE KEY uq_orders_extra (extra)")))
         {
-            Advice = AdviceKind.Avoids,
-            AdviceQuote = "introduce the auto-increment in a separate migration",
+            Advice = AdviceKind.MovesCost,
+            AdviceQuote = "backfilled first only moves the cost",
         },
 
         // MC0015

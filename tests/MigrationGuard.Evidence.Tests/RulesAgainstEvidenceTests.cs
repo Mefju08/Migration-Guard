@@ -15,7 +15,7 @@ public sealed class RulesAgainstEvidenceTests
 
     /// <summary>Rules that never report anything on MySQL.</summary>
     private static readonly string[] SilentOnMySql =
-        [RuleIds.MC0003, RuleIds.MC0011, RuleIds.MC0012, RuleIds.MC0015, RuleIds.MC0018];
+        [RuleIds.MC0003, RuleIds.MC0011, RuleIds.MC0015, RuleIds.MC0018];
 
     private static readonly IReadOnlyList<LockLab.Evidence> All = EvidenceFiles.ReadAll();
 

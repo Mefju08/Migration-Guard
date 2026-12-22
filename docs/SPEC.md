@@ -169,17 +169,21 @@ not apply to the configured provider stays silent.
   - SQL Server: recommend `ONLINE = ON` (note the edition requirement).
   - Silent when the operation carries the configured provider's own annotation for a non-blocking build
     set to `true` (`Npgsql:CreatedConcurrently`, `SqlServer:Online`).
+  - Silent, like every rule about locks (MC0003–MC0006, MC0011–MC0015, MC0018), for a table created in the same
+    migration. MC0006 is silent only when the principal table is new as well.
 - **MC0004** (Error, PostgreSQL) `AlterColumnOperation` making a column `NOT NULL`:
   full table scan under `ACCESS EXCLUSIVE`. Safe path: `ADD CONSTRAINT ... CHECK (col IS NOT NULL) NOT VALID`
   → `VALIDATE CONSTRAINT` (weaker lock) → `SET NOT NULL` (PG 12+ uses the valid check
   to skip the scan) → drop the check.
 - **MC0005** (Error) `AlterColumnOperation` changing the column type — table rewrite,
   except binary-compatible changes (e.g. widening `varchar` length on PostgreSQL is safe;
-  `int` → `bigint` is a rewrite). Encode the known-safe list per provider conservatively.
+  `int` → `bigint` is a rewrite). Encode the known-safe list per provider conservatively. Warning when the rewrite
+  depends on something the migration does not say (PostgreSQL `timestamp` ↔ `timestamptz`: the session's time zone).
 - **MC0006** (Warning, PostgreSQL) `AddForeignKeyOperation` — validation of existing
   rows under lock. Safe path: `NOT VALID` + `VALIDATE CONSTRAINT`.
 - **MC0011** (Warning) `AddColumnOperation` with `NOT NULL` + default on a large table —
-  safe on PostgreSQL 11+ (non-volatile default, metadata-only), a rewrite before that.
+  safe on PostgreSQL 11+ (non-volatile default, metadata-only), a rewrite before that. Default expressions are
+  compared as a whole with two closed lists, evaluated once and volatile; anything else "may rewrite".
   SQL Server behavior is edition-dependent — **research and cite before encoding**.
 
 ### Long transactions

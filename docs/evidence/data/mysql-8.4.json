@@ -318,6 +318,50 @@
       ]
     },
     {
+      "id": "mc0005-integer-alias",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` MODIFY COLUMN `quantity` integer NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=INSTANT",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-numeric-alias",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` MODIFY COLUMN `total` numeric(10,2) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=INSTANT",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
       "id": "mc0005-clr-type-only",
       "steps": [
         {

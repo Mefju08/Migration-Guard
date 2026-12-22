@@ -80,8 +80,6 @@ public sealed class SqlServerProfile : ProviderProfile
     // config, so the operation is still flagged (Warning) — but the advice states the documented escape.
     public override bool AnalyzesAddNotNullColumnWithDefault => true;
 
-    public override bool AddNotNullColumnWithDefaultRewrites(bool defaultIsConstant) => true;
-
     public override string? AddNotNullColumnWithDefaultSafeAlternative =>
         Version >= MetadataOnlyDefaultVersion
             ? "On SQL Server 2012+ Enterprise edition, adding a NOT NULL column with a runtime-constant " +

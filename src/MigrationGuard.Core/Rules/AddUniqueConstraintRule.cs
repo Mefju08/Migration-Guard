@@ -17,7 +17,7 @@ internal sealed class AddUniqueConstraintRule : IMigrationRule
         if (!ctx.Provider.AddUniqueConstraintLocksTable)
             yield break;
 
-        foreach (MigrationOperation op in migration.UpOperations)
+        foreach (MigrationOperation op in Ops.OnExistingTables(migration.UpOperations))
         {
             if (op is AddUniqueConstraintOperation unique)
             {

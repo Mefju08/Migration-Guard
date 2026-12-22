@@ -14,6 +14,18 @@ public static class PostgreSqlCases
     private static readonly LabMigration Backfill =
         new(b => b.Sql("UPDATE orders SET extra = id"), Measured: false);
 
+    /// <summary>What MC0004 advises: only the validation reads the rows, under a weaker lock.</summary>
+    private static LabMigration[] MakeNotNull(string column) =>
+    [
+        new(b => b.Sql($"ALTER TABLE orders ADD CONSTRAINT ck_orders_{column} CHECK ({column} IS NOT NULL) NOT VALID")),
+        new(b => b.Sql($"ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_{column}")),
+        new(b =>
+        {
+            b.Sql($"ALTER TABLE orders ALTER COLUMN {column} SET NOT NULL");
+            b.Sql($"ALTER TABLE orders DROP CONSTRAINT ck_orders_{column}");
+        }),
+    ];
+
     /// <summary>Default expressions PostgreSQL evaluates once: no rewrite.</summary>
     private static readonly (string Slug, string Type, string Sql)[] StableDefaults =
     [
@@ -38,6 +50,7 @@ public static class PostgreSqlCases
         ("cast-interval", "interval", "'1 day'::interval"),
         ("cast-numeric", "numeric", "'1.5'::numeric"),
         ("cast-int-array", "integer[]", "'{}'::int[]"),
+        ("cast-integer-array", "integer[]", "'{}'::integer[]"),
         ("cast-text-array", "text[]", "'{}'::text[]"),
         ("cast-uuid-array", "uuid[]", "'{}'::uuid[]"),
     ];
@@ -50,6 +63,7 @@ public static class PostgreSqlCases
         ("uuidv7", "uuid", "uuidv7()", 18),
         ("random", "double precision", "random()", 0),
         ("nextval", "bigint", "nextval('order_numbers')", 0),
+        ("nextval-regclass", "bigint", "nextval('order_numbers'::regclass)", 0),
     ];
 
     public static IReadOnlyList<LabCase> All { get; } =
@@ -95,14 +109,8 @@ public static class PostgreSqlCases
                 b.Sql("ALTER TABLE orders ALTER COLUMN note SET NOT NULL");
                 b.Sql("ALTER TABLE orders DROP CONSTRAINT ck_orders_note");
             }),
-        Reference("mc0004-separate-migrations", "`NOT VALID`, `VALIDATE CONSTRAINT` and `SET NOT NULL` in three migrations",
-            b => b.Sql("ALTER TABLE orders ADD CONSTRAINT ck_orders_note CHECK (note IS NOT NULL) NOT VALID"),
-            b => b.Sql("ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_note"),
-            b =>
-            {
-                b.Sql("ALTER TABLE orders ALTER COLUMN note SET NOT NULL");
-                b.Sql("ALTER TABLE orders DROP CONSTRAINT ck_orders_note");
-            }),
+        new LabCase("mc0004-separate-migrations", "`NOT VALID`, `VALIDATE CONSTRAINT` and `SET NOT NULL` in three migrations",
+            CaseRole.Reference, MakeNotNull("note")),
 
         // MC0005
         ChangeType<int, long>("int-to-bigint", "quantity", "integer", "bigint"),
@@ -117,6 +125,18 @@ public static class PostgreSqlCases
             with { Variants = TimeZones },
         ChangeType<DateTime, DateTime>("timestamp-to-timestamptz", "local_at", "timestamp without time zone", "timestamp with time zone")
             with { Variants = TimeZones },
+        ChangeType<DateTime, DateTime>("timestamptz-to-shorter-timestamp", "created_at", "timestamp with time zone", "timestamp(3) without time zone")
+            with { Variants = TimeZones },
+        ChangeType<DateTime, DateTime>("timestamptz-to-timestamp-6", "created_at", "timestamp with time zone", "timestamp(6) without time zone")
+            with { Variants = TimeZones },
+        ChangeType<DateTime, DateTime>("timestamptz-6", "created_at", "timestamp with time zone", "timestamp(6) with time zone"),
+        Reference("mc0005-time-zone-in-migration", "Set the time zone to UTC in the migration, then change `timestamp with time zone` to `timestamp without time zone`", b =>
+        {
+            b.Sql("SET LOCAL TIME ZONE 'UTC'");
+            b.AlterColumn<DateTime>("created_at", "orders", "timestamp without time zone", nullable: false,
+                oldClrType: typeof(DateTime), oldType: "timestamp with time zone");
+        }) with { Variants = TimeZones },
+        ChangeType<int, int>("integer-alias", "quantity", "int", "integer"),
         ChangeType<int, DayOfWeek>("clr-type-only", "quantity", "integer", "integer") with { Title = "Change only the CLR type (`int` to an enum)" },
         Operation("mc0005-new-table", "Change the type of a column of a table from the same migration", b =>
         {
@@ -175,14 +195,24 @@ public static class PostgreSqlCases
             CreateOrderNotes(b);
             b.AddColumn<DateTime>("extra", "order_notes", "timestamp with time zone", nullable: false, defaultValueSql: "clock_timestamp()");
         }),
-        new LabCase("mc0011-advice-nullable-first", "Add the column nullable, backfill it, then make it NOT NULL", CaseRole.Advice,
-            new LabMigration(b => b.AddColumn<int>("extra", "orders", "integer", nullable: true)),
+        new LabCase("mc0011-advice-nullable-first", "Add the column nullable, set the default, backfill, then make it NOT NULL with a validated check", CaseRole.Advice,
+        [
+            new(b =>
+            {
+                b.AddColumn<int>("extra", "orders", "integer", nullable: true);
+                b.Sql("ALTER TABLE orders ALTER COLUMN extra SET DEFAULT nextval('order_numbers')");
+            }),
             Backfill,
-            new LabMigration(b => SetNotNull(b, "orders", "extra", "integer")))
+            .. MakeNotNull("extra"),
+        ])
         {
             Advice = AdviceKind.Avoids,
-            AdviceQuote = "backfill in batches, then add the NOT NULL constraint separately",
+            AdviceQuote = "set the default, backfill in batches, then make it NOT NULL the way MC0004 describes",
         },
+        new LabCase("mc0011-plain-not-null", "Add the column nullable, backfill it, then a plain `SET NOT NULL`", CaseRole.Reference,
+            new LabMigration(b => b.AddColumn<int>("extra", "orders", "integer", nullable: true)),
+            Backfill,
+            new LabMigration(b => SetNotNull(b, "orders", "extra", "integer"))),
 
         // MC0012
         Operation("mc0012-add-check", "Add a check constraint",
@@ -235,25 +265,33 @@ public static class PostgreSqlCases
             id = t.Column<int>("integer", nullable: false)
                 .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
         })),
-        new LabCase("mc0014-advice-sequence", "Add a nullable column, backfill it, then attach a sequence", CaseRole.Advice,
-            new LabMigration(b => b.AddColumn<int>("extra", "orders", "integer", nullable: true)),
-            Backfill,
-            new LabMigration(b =>
+        Avoids("mc0014-advice-sequence", "Add a nullable column, attach a sequence, then backfill",
+            "attach a sequence with SET DEFAULT nextval('...') and backfill", b =>
             {
+                b.AddColumn<int>("extra", "orders", "integer", nullable: true);
                 b.Sql("CREATE SEQUENCE orders_extra_seq OWNED BY orders.extra");
                 b.Sql("ALTER TABLE orders ALTER COLUMN extra SET DEFAULT nextval('orders_extra_seq')");
-            }))
-        {
-            Advice = AdviceKind.Avoids,
-            AdviceQuote = "attach the identity/sequence in a separate migration",
-        },
-        new LabCase("mc0014-advice-identity", "Add a nullable column, backfill it, then attach an identity", CaseRole.Advice,
-            new LabMigration(b => b.AddColumn<int>("extra", "orders", "integer", nullable: true)),
+            }),
+        new LabCase("mc0014-advice-identity", "Add a nullable column with a sequence, backfill it, then make it NOT NULL and an identity", CaseRole.Advice,
+        [
+            new(b =>
+            {
+                b.AddColumn<int>("extra", "orders", "integer", nullable: true);
+                b.Sql("CREATE SEQUENCE orders_extra_seq");
+                b.Sql("ALTER TABLE orders ALTER COLUMN extra SET DEFAULT nextval('orders_extra_seq')");
+            }),
             Backfill,
-            new LabMigration(b => b.Sql("ALTER TABLE orders ALTER COLUMN extra ADD GENERATED BY DEFAULT AS IDENTITY")))
+            .. MakeNotNull("extra"),
+            new(b =>
+            {
+                b.Sql("ALTER TABLE orders ALTER COLUMN extra DROP DEFAULT, "
+                    + "ALTER COLUMN extra ADD GENERATED BY DEFAULT AS IDENTITY (START WITH 1000000)");
+                b.Sql("DROP SEQUENCE orders_extra_seq");
+            }),
+        ])
         {
             Advice = AdviceKind.Avoids,
-            AdviceQuote = "attach the identity/sequence in a separate migration",
+            AdviceQuote = "then replace the default with ADD GENERATED BY DEFAULT AS IDENTITY",
         },
 
         // MC0015

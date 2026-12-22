@@ -16,7 +16,7 @@ internal sealed class AddForeignKeyRule : IMigrationRule
         if (!ctx.Provider.AddForeignKeyValidatesUnderLock)
             yield break;
 
-        foreach (MigrationOperation op in migration.UpOperations)
+        foreach (MigrationOperation op in Ops.OnExistingTables(migration.UpOperations))
         {
             if (op is AddForeignKeyOperation fk)
             {

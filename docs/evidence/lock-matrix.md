@@ -62,7 +62,7 @@ while it waits. A rewrite shows as a new file of the table and as a `table_rewri
 | [MC0003](../rules/MC0003.md) | Create an index configured with `IsCreatedConcurrently()` | 15–19 | SHARE UPDATE EXCLUSIVE | run | run | reads every row | silent | correct silence |
 | [MC0003](../rules/MC0003.md) | Create an index on a table from the same migration | 15–19 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0004](../rules/MC0004.md) | Make a column NOT NULL | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | reads every row | Error | confirmed |
-| [MC0004](../rules/MC0004.md) | Make a column of a table from the same migration NOT NULL | 15–19 | none on an existing table | run | run | constant | Error | **false alarm** |
+| [MC0004](../rules/MC0004.md) | Make a column of a table from the same migration NOT NULL | 15–19 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0004](../rules/MC0004.md) | Make a column nullable | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
 | [MC0005](../rules/MC0005.md) | Change `integer` to `bigint` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | Error | confirmed |
 | [MC0005](../rules/MC0005.md) | Change `character varying(50)` to `character varying(100)` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
@@ -72,64 +72,72 @@ while it waits. A rewrite shows as a new file of the table and as a `table_rewri
 | [MC0005](../rules/MC0005.md) | Change `text` to `character varying(100)` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | Error | confirmed |
 | [MC0005](../rules/MC0005.md) | Change `numeric(10,2)` to `numeric(12,2)` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
 | [MC0005](../rules/MC0005.md) | Change `numeric(10,2)` to `numeric(12,4)` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | Error | confirmed |
-| [MC0005](../rules/MC0005.md) | Change `timestamp with time zone` to `timestamp without time zone`<br>*TimeZone=UTC* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Error | confirmed, **severity too high** |
+| [MC0005](../rules/MC0005.md) | Change `timestamp with time zone` to `timestamp without time zone`<br>*TimeZone=UTC* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | confirmed |
 | | *TimeZone=Europe/Warsaw* | | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | | |
-| [MC0005](../rules/MC0005.md) | Change `timestamp without time zone` to `timestamp with time zone`<br>*TimeZone=UTC* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Error | confirmed, **severity too high** |
+| [MC0005](../rules/MC0005.md) | Change `timestamp without time zone` to `timestamp with time zone`<br>*TimeZone=UTC* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | confirmed |
 | | *TimeZone=Europe/Warsaw* | | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | | |
-| [MC0005](../rules/MC0005.md) | Change only the CLR type (`int` to an enum) | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Error | **false alarm** |
-| [MC0005](../rules/MC0005.md) | Change the type of a column of a table from the same migration | 15–19 | none on an existing table | run | run | constant | Error | **false alarm** |
+| [MC0005](../rules/MC0005.md) | Change `timestamp with time zone` to `timestamp(3) without time zone`<br>*TimeZone=UTC* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | Error | confirmed |
+| | *TimeZone=Europe/Warsaw* | | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | | |
+| [MC0005](../rules/MC0005.md) | Change `timestamp with time zone` to `timestamp(6) without time zone`<br>*TimeZone=UTC* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | confirmed |
+| | *TimeZone=Europe/Warsaw* | | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | | |
+| [MC0005](../rules/MC0005.md) | Change `timestamp with time zone` to `timestamp(6) with time zone` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0005](../rules/MC0005.md) | Change `int` to `integer` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0005](../rules/MC0005.md) | Change only the CLR type (`int` to an enum) | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0005](../rules/MC0005.md) | Change the type of a column of a table from the same migration | 15–19 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0006](../rules/MC0006.md) | Add a foreign key | 15–19 | `orders`: SHARE ROW EXCLUSIVE<br>`customers`: SHARE ROW EXCLUSIVE | run | **wait** | reads every row | Warning | confirmed |
 | [MC0006](../rules/MC0006.md) | Add a foreign key from a new table to an existing one | 15–19 | `customers`: SHARE ROW EXCLUSIVE | run | **wait** | constant | Warning | confirmed |
-| [MC0006](../rules/MC0006.md) | Add a foreign key between two tables from the same migration | 15–19 | none on an existing table | run | run | constant | Warning | **false alarm** |
+| [MC0006](../rules/MC0006.md) | Add a foreign key between two tables from the same migration | 15–19 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0006](../rules/MC0006.md) | Create a table with a foreign key to an existing one | 15–19 | `customers`: SHARE ROW EXCLUSIVE | run | **wait** | constant | silent | **missed risk** |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with a constant | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `now()` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `CURRENT_TIMESTAMP` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `CURRENT_DATE` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `transaction_timestamp()` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `statement_timestamp()` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `now() AT TIME ZONE 'utc'` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `CURRENT_TIMESTAMP AT TIME ZONE 'utc'` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `0` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `-1.5` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `true` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `false` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'new'` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'new'::text` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'{}'::jsonb` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'00000000-0000-0000-0000-000000000000'::uuid` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'2026-01-01'::date` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'2026-01-01'::timestamp` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'2026-01-01'::timestamptz` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'1 day'::interval` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'1.5'::numeric` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'{}'::int[]` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'{}'::text[]` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'{}'::uuid[]` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `now()` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `CURRENT_TIMESTAMP` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `CURRENT_DATE` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `transaction_timestamp()` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `statement_timestamp()` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `now() AT TIME ZONE 'utc'` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `CURRENT_TIMESTAMP AT TIME ZONE 'utc'` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `0` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `-1.5` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `true` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `false` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'new'` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'new'::text` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'{}'::jsonb` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'00000000-0000-0000-0000-000000000000'::uuid` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'2026-01-01'::date` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'2026-01-01'::timestamp` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'2026-01-01'::timestamptz` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'1 day'::interval` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'1.5'::numeric` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'{}'::int[]` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'{}'::integer[]` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'{}'::text[]` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `'{}'::uuid[]` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `clock_timestamp()` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | Warning | confirmed |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `gen_random_uuid()` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | Warning | confirmed |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `uuidv7()` | 18, 19 | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | Warning | confirmed |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `random()` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | Warning | confirmed |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `nextval('order_numbers')` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | Warning | confirmed |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `nextval('order_numbers'::regclass)` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | Warning | confirmed |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `order_default()`<br>*the function is STABLE* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | confirmed |
 | | *the function is VOLATILE* | | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | | |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `clock_timestamp()` to a table from the same migration | 15–19 | none on an existing table | run | run | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `clock_timestamp()` to a table from the same migration | 15–19 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0012](../rules/MC0012.md) | Add a check constraint | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | reads every row | Error | confirmed |
-| [MC0012](../rules/MC0012.md) | Add a check constraint to a table from the same migration | 15–19 | none on an existing table | run | run | constant | Error | **false alarm** |
+| [MC0012](../rules/MC0012.md) | Add a check constraint to a table from the same migration | 15–19 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0012](../rules/MC0012.md) | Create a table with a check constraint | 15–19 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0013](../rules/MC0013.md) | Add a stored generated column | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | Error | confirmed |
-| [MC0013](../rules/MC0013.md) | Add a stored generated column to a table from the same migration | 15–19 | none on an existing table | run | run | constant | Error | **false alarm** |
+| [MC0013](../rules/MC0013.md) | Add a stored generated column to a table from the same migration | 15–19 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0013](../rules/MC0013.md) | Create a table with a stored generated column | 15–19 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0014](../rules/MC0014.md) | Add an identity column | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | Error | confirmed |
-| [MC0014](../rules/MC0014.md) | Add an identity column to a table from the same migration | 15–19 | none on an existing table | run | run | constant | Error | **false alarm** |
+| [MC0014](../rules/MC0014.md) | Add an identity column to a table from the same migration | 15–19 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0014](../rules/MC0014.md) | Create a table with an identity column | 15–19 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0015](../rules/MC0015.md) | Add a unique constraint | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | reads every row | Error | confirmed |
-| [MC0015](../rules/MC0015.md) | Add a unique constraint to a table from the same migration | 15–19 | none on an existing table | run | run | constant | Error | **false alarm** |
+| [MC0015](../rules/MC0015.md) | Add a unique constraint to a table from the same migration | 15–19 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0015](../rules/MC0015.md) | Create a table with a unique constraint | 15–19 | none on an existing table | run | run | constant | silent | correct silence |
-| [MC0018](../rules/MC0018.md) | Drop an index | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Error | confirmed, **severity too high** |
-| [MC0018](../rules/MC0018.md) | Drop an index configured with `IsCreatedConcurrently()` | 15–19, EF Core 8 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Error | confirmed, **severity too high** |
+| [MC0018](../rules/MC0018.md) | Drop an index | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | confirmed |
+| [MC0018](../rules/MC0018.md) | Drop an index configured with `IsCreatedConcurrently()` | 15–19, EF Core 8 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | Warning | confirmed |
 | [MC0018](../rules/MC0018.md) | Drop an index configured with `IsCreatedConcurrently()` | 15–19, EF Core 11 | SHARE UPDATE EXCLUSIVE | run | run | constant | silent | correct silence |
-| [MC0018](../rules/MC0018.md) | Drop an index of a table from the same migration | 15–19 | none on an existing table | run | run | constant | Error | **false alarm** |
+| [MC0018](../rules/MC0018.md) | Drop an index of a table from the same migration | 15–19 | none on an existing table | run | run | constant | silent | correct silence |
 
 ### Advices
 
@@ -145,15 +153,19 @@ step; a later one pays, when you choose to run it. *Organizational* is a way of 
 | [MC0005](../rules/MC0005.md) | Add a column of the new type, drop the old one later<br>*step 1* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | avoids | works |
 | | *step 2* | | ACCESS EXCLUSIVE | **wait** | **wait** | constant | | |
 | [MC0006](../rules/MC0006.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in one migration | 15–19 | `orders`: SHARE ROW EXCLUSIVE<br>`customers`: SHARE ROW EXCLUSIVE | run | **wait** | reads every row | avoids | **does not work** |
-| [MC0011](../rules/MC0011.md) | Add the column nullable, backfill it, then make it NOT NULL<br>*step 1* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | avoids | **does not work** |
-| | *step 2* | | ACCESS EXCLUSIVE | **wait** | **wait** | reads every row | | |
+| [MC0011](../rules/MC0011.md) | Add the column nullable, set the default, backfill, then make it NOT NULL with a validated check<br>*step 1* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | avoids | works |
+| | *step 2* | | ACCESS EXCLUSIVE | **wait** | **wait** | constant | | |
+| | *step 3* | | SHARE UPDATE EXCLUSIVE | run | run | reads every row | | |
+| | *step 4* | | ACCESS EXCLUSIVE | **wait** | **wait** | constant | | |
 | [MC0012](../rules/MC0012.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in one migration | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | reads every row | avoids | **does not work** |
 | [MC0013](../rules/MC0013.md) | Add a virtual generated column | 18, 19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | avoids | works |
 | [MC0013](../rules/MC0013.md) | Add a plain column and backfill it | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | avoids | works |
-| [MC0014](../rules/MC0014.md) | Add a nullable column, backfill it, then attach a sequence<br>*step 1* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | avoids | works |
+| [MC0014](../rules/MC0014.md) | Add a nullable column, attach a sequence, then backfill | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | avoids | works |
+| [MC0014](../rules/MC0014.md) | Add a nullable column with a sequence, backfill it, then make it NOT NULL and an identity<br>*step 1* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | avoids | works |
 | | *step 2* | | ACCESS EXCLUSIVE | **wait** | **wait** | constant | | |
-| [MC0014](../rules/MC0014.md) | Add a nullable column, backfill it, then attach an identity<br>*step 1* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | avoids | **does not work** |
-| | *step 2* | | – | – | – | error 55000: column "extra" of relation "orders" must be declared NOT NULL before identity can be added | | |
+| | *step 3* | | SHARE UPDATE EXCLUSIVE | run | run | reads every row | | |
+| | *step 4* | | ACCESS EXCLUSIVE | **wait** | **wait** | constant | | |
+| | *step 5* | | ACCESS EXCLUSIVE | **wait** | **wait** | constant | | |
 | [MC0015](../rules/MC0015.md) | Build the index concurrently, then attach it<br>*step 1* | 15–19 | SHARE UPDATE EXCLUSIVE | run | run | reads every row | avoids | works |
 | | *step 2* | | ACCESS EXCLUSIVE | **wait** | **wait** | constant | | |
 | [MC0018](../rules/MC0018.md) | `DROP INDEX CONCURRENTLY` as raw SQL | 15–19 | SHARE UPDATE EXCLUSIVE | run | run | constant | avoids | works |
@@ -167,9 +179,13 @@ Measured to explain a rule or an advice.
 | [MC0004](../rules/MC0004.md) | `NOT VALID`, `VALIDATE CONSTRAINT` and `SET NOT NULL` in three migrations<br>*step 1* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant |
 | | *step 2* | | SHARE UPDATE EXCLUSIVE | run | run | reads every row |
 | | *step 3* | | ACCESS EXCLUSIVE | **wait** | **wait** | constant |
+| [MC0005](../rules/MC0005.md) | Set the time zone to UTC in the migration, then change `timestamp with time zone` to `timestamp without time zone`<br>*TimeZone=UTC* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant |
+| | *TimeZone=Europe/Warsaw* | | ACCESS EXCLUSIVE | **wait** | **wait** | constant |
 | [MC0006](../rules/MC0006.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in two migrations<br>*step 1* | 15–19 | `orders`: SHARE ROW EXCLUSIVE<br>`customers`: SHARE ROW EXCLUSIVE | run | **wait** | constant |
 | | *step 2* | | `orders`: SHARE UPDATE EXCLUSIVE<br>`customers`: ROW SHARE | run | run | reads every row |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `now() + interval '1 day'` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant |
+| [MC0011](../rules/MC0011.md) | Add the column nullable, backfill it, then a plain `SET NOT NULL`<br>*step 1* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant |
+| | *step 2* | | ACCESS EXCLUSIVE | **wait** | **wait** | reads every row |
 | [MC0012](../rules/MC0012.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in two migrations<br>*step 1* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant |
 | | *step 2* | | SHARE UPDATE EXCLUSIVE | run | run | reads every row |
 
@@ -180,25 +196,10 @@ Where a rule or an advice above is wrong, and what happens next. The stages are 
 
 | Rule | Operations and advices | What is wrong | Stage |
 |---|---|---|---|
-| [MC0004](../rules/MC0004.md) | Make a column of a table from the same migration NOT NULL | The table was created in the same migration, so nobody else can use it yet. Only MC0003 knows that today. | e2 |
 | [MC0004](../rules/MC0004.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in one migration | Statements of one migration share a transaction, so the strong lock of `NOT VALID` is held through the validation. The steps work when they are in separate transactions. | e3 |
-| [MC0005](../rules/MC0005.md) | Change `timestamp with time zone` to `timestamp without time zone`<br>Change `timestamp without time zone` to `timestamp with time zone` | The table is rewritten unless the time zone of the session is UTC, so the claim is not true for everyone. | e2 |
-| [MC0005](../rules/MC0005.md) | Change only the CLR type (`int` to an enum) | The column type stays the same, so the database has nothing to convert. | e2 |
-| [MC0005](../rules/MC0005.md) | Change the type of a column of a table from the same migration | The table was created in the same migration, so nobody else can use it yet. Only MC0003 knows that today. | e2 |
-| [MC0006](../rules/MC0006.md) | Add a foreign key between two tables from the same migration | The table was created in the same migration, so nobody else can use it yet. Only MC0003 knows that today. | e2 |
 | [MC0006](../rules/MC0006.md) | Create a table with a foreign key to an existing one | The rule looks only at foreign keys added by an operation of their own. Whether to report this one is decided together with the numbers from real projects. | c4 |
 | [MC0006](../rules/MC0006.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in one migration | Statements of one migration share a transaction, so the strong lock of `NOT VALID` is held through the validation. The steps work when they are in separate transactions. | e3 |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `now()`<br>Add a NOT NULL column with `CURRENT_TIMESTAMP`<br>Add a NOT NULL column with `CURRENT_DATE`<br>Add a NOT NULL column with `transaction_timestamp()`<br>Add a NOT NULL column with `statement_timestamp()`<br>Add a NOT NULL column with `now() AT TIME ZONE 'utc'`<br>Add a NOT NULL column with `CURRENT_TIMESTAMP AT TIME ZONE 'utc'`<br>Add a NOT NULL column with `0`<br>Add a NOT NULL column with `-1.5`<br>Add a NOT NULL column with `true`<br>Add a NOT NULL column with `false`<br>Add a NOT NULL column with `'new'`<br>Add a NOT NULL column with `'new'::text`<br>Add a NOT NULL column with `'{}'::jsonb`<br>Add a NOT NULL column with `'00000000-0000-0000-0000-000000000000'::uuid`<br>Add a NOT NULL column with `'2026-01-01'::date`<br>Add a NOT NULL column with `'2026-01-01'::timestamp`<br>Add a NOT NULL column with `'2026-01-01'::timestamptz`<br>Add a NOT NULL column with `'1 day'::interval`<br>Add a NOT NULL column with `'1.5'::numeric`<br>Add a NOT NULL column with `'{}'::int[]`<br>Add a NOT NULL column with `'{}'::text[]`<br>Add a NOT NULL column with `'{}'::uuid[]` | PostgreSQL evaluates the expression once and does not rewrite the table. The rule trusts only constants. | e2 |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `clock_timestamp()` to a table from the same migration | The table was created in the same migration, so nobody else can use it yet. Only MC0003 knows that today. | e2 |
-| [MC0011](../rules/MC0011.md) | Add the column nullable, backfill it, then make it NOT NULL | The last step is what MC0004 warns about: it reads every row while others wait. The advice has to say how to avoid that. | e2 |
-| [MC0012](../rules/MC0012.md) | Add a check constraint to a table from the same migration | The table was created in the same migration, so nobody else can use it yet. Only MC0003 knows that today. | e2 |
 | [MC0012](../rules/MC0012.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in one migration | Statements of one migration share a transaction, so the strong lock of `NOT VALID` is held through the validation. The steps work when they are in separate transactions. | e3 |
-| [MC0013](../rules/MC0013.md) | Add a stored generated column to a table from the same migration | The table was created in the same migration, so nobody else can use it yet. Only MC0003 knows that today. | e2 |
-| [MC0014](../rules/MC0014.md) | Add an identity column to a table from the same migration | The table was created in the same migration, so nobody else can use it yet. Only MC0003 knows that today. | e2 |
-| [MC0014](../rules/MC0014.md) | Add a nullable column, backfill it, then attach an identity | PostgreSQL accepts an identity only on a column that is already NOT NULL. The advice does not say so. | e2 |
-| [MC0015](../rules/MC0015.md) | Add a unique constraint to a table from the same migration | The table was created in the same migration, so nobody else can use it yet. Only MC0003 knows that today. | e2 |
-| [MC0018](../rules/MC0018.md) | Drop an index<br>Drop an index configured with `IsCreatedConcurrently()` | The lock is strong, but it does not last longer on a larger table. | e2 |
-| [MC0018](../rules/MC0018.md) | Drop an index of a table from the same migration | The table was created in the same migration, so nobody else can use it yet. Only MC0003 knows that today. | e2 |
 
 ## MySQL
 
@@ -234,7 +235,7 @@ limit is different for other character sets.
 | [MC0003](../rules/MC0003.md) | Create an index on a table from the same migration<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | | *step 2* | | none on an existing table | run | run | constant | | |
 | [MC0004](../rules/MC0004.md) | Make a column NOT NULL | 8.4, 9.7 | ALGORITHM=INPLACE, LOCK=NONE | run | run | rewrites the table | Warning | confirmed |
-| [MC0004](../rules/MC0004.md) | Make a column of a table from the same migration NOT NULL<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | Warning | **false alarm** |
+| [MC0004](../rules/MC0004.md) | Make a column of a table from the same migration NOT NULL<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | | *step 2* | | none on an existing table | run | run | constant | | |
 | [MC0004](../rules/MC0004.md) | Create a table with a NOT NULL column | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0005](../rules/MC0005.md) | Change `int` to `bigint` | 8.4, 9.7 | ALGORITHM=COPY, LOCK=SHARED | run | **wait** | rewrites the table | Error | confirmed |
@@ -242,32 +243,34 @@ limit is different for other character sets.
 | [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `varchar(100)` | 8.4, 9.7 | ALGORITHM=COPY, LOCK=SHARED | run | **wait** | rewrites the table | Error | confirmed |
 | [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `varchar(40)` | 8.4, 9.7 | ALGORITHM=COPY, LOCK=SHARED | run | **wait** | rewrites the table | Error | confirmed |
 | [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,2)` | 8.4, 9.7 | ALGORITHM=COPY, LOCK=SHARED | run | **wait** | rewrites the table | Error | confirmed |
-| [MC0005](../rules/MC0005.md) | Change only the CLR type (`int` to an enum) | 8.4, 9.7 | ALGORITHM=INSTANT | run | run | constant | Error | **false alarm** |
-| [MC0005](../rules/MC0005.md) | Change the type of a column of a table from the same migration<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | Error | **false alarm** |
+| [MC0005](../rules/MC0005.md) | Change `int` to `integer` | 8.4, 9.7 | ALGORITHM=INSTANT | run | run | constant | silent | correct silence |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `numeric(10,2)` | 8.4, 9.7 | ALGORITHM=INSTANT | run | run | constant | silent | correct silence |
+| [MC0005](../rules/MC0005.md) | Change only the CLR type (`int` to an enum) | 8.4, 9.7 | ALGORITHM=INSTANT | run | run | constant | silent | correct silence |
+| [MC0005](../rules/MC0005.md) | Change the type of a column of a table from the same migration<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | | *step 2* | | none on an existing table | run | run | constant | | |
 | [MC0006](../rules/MC0006.md) | Add a foreign key | 8.4, 9.7 | `orders`: ALGORITHM=COPY, LOCK=SHARED<br>`customers`: SHARED_READ_ONLY metadata lock | run | **wait** | rewrites the table | Warning | confirmed |
 | [MC0006](../rules/MC0006.md) | Add a foreign key from a new table to an existing one<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | Warning | confirmed |
 | | *step 2* | | `customers`: SHARED_READ_ONLY metadata lock | run | **wait** | constant | | |
-| [MC0006](../rules/MC0006.md) | Add a foreign key between two tables from the same migration<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | Warning | **false alarm** |
+| [MC0006](../rules/MC0006.md) | Add a foreign key between two tables from the same migration<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | | *step 2* | | none on an existing table | run | run | constant | | |
 | | *step 3* | | none on an existing table | run | run | constant | | |
 | [MC0006](../rules/MC0006.md) | Create a table with a foreign key to an existing one | 8.4, 9.7 | `customers`: EXCLUSIVE metadata lock, momentary | run | run | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with a constant | 8.4, 9.7 | ALGORITHM=INSTANT | run | run | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `CURRENT_TIMESTAMP(6)` | 8.4, 9.7 | ALGORITHM=INSTANT | run | run | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `(uuid())` | 8.4, 9.7 | – | – | – | error 1674: Statement is unsafe because it uses a system function that may return a different value on the replica. | silent | does not run |
-| [MC0012](../rules/MC0012.md) | Add a check constraint | 8.4, 9.7 | ALGORITHM=COPY, LOCK=SHARED | run | **wait** | rewrites the table | silent | **missed risk** |
+| [MC0012](../rules/MC0012.md) | Add a check constraint | 8.4, 9.7 | ALGORITHM=COPY, LOCK=SHARED | run | **wait** | rewrites the table | Error | confirmed |
 | [MC0012](../rules/MC0012.md) | Add a check constraint to a table from the same migration<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | | *step 2* | | none on an existing table | run | run | constant | | |
 | [MC0012](../rules/MC0012.md) | Create a table with a check constraint | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0013](../rules/MC0013.md) | Add a stored generated column | 8.4, 9.7 | ALGORITHM=COPY, LOCK=SHARED | run | **wait** | rewrites the table | Error | confirmed |
 | [MC0013](../rules/MC0013.md) | Add a virtual generated column | 8.4, 9.7 | ALGORITHM=INSTANT | run | run | constant | silent | correct silence |
-| [MC0013](../rules/MC0013.md) | Add a stored generated column to a table from the same migration<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | Error | **false alarm** |
+| [MC0013](../rules/MC0013.md) | Add a stored generated column to a table from the same migration<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | | *step 2* | | none on an existing table | run | run | constant | | |
 | [MC0014](../rules/MC0014.md) | Add an AUTO_INCREMENT column as the primary key | 8.4, 9.7 | ALGORITHM=INPLACE, LOCK=SHARED | run | **wait** | rewrites the table | Error | confirmed |
 | [MC0014](../rules/MC0014.md) | The same with the `defaultValue: 0` that `migrations add` writes | 8.4, 9.7, EF Core 8 | – | – | – | error 1067: Invalid default value for 'extra' | Error | does not run |
 | [MC0014](../rules/MC0014.md) | The same with the `defaultValue: 0` that `migrations add` writes | 8.4, 9.7, EF Core 11 | ALGORITHM=INPLACE, LOCK=SHARED | run | **wait** | rewrites the table | Error | confirmed |
 | [MC0014](../rules/MC0014.md) | Add an AUTO_INCREMENT column that is not a key | 8.4, 9.7 | – | – | – | error 1075: Incorrect table definition; there can be only one auto column and it must be defined as a key | Error | does not run |
-| [MC0014](../rules/MC0014.md) | Add an AUTO_INCREMENT key to a table from the same migration<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | Error | **false alarm** |
+| [MC0014](../rules/MC0014.md) | Add an AUTO_INCREMENT key to a table from the same migration<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | | *step 2* | | none on an existing table | run | run | constant | | |
 | [MC0014](../rules/MC0014.md) | Create a table with an AUTO_INCREMENT column | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0015](../rules/MC0015.md) | Add a unique constraint | 8.4, 9.7 | ALGORITHM=INPLACE, LOCK=NONE | run | run | grows with the table | silent | correct silence |
@@ -286,9 +289,12 @@ step; a later one pays, when you choose to run it. *Organizational* is a way of 
 | [MC0005](../rules/MC0005.md) | Add a column of the new type, drop the old one later<br>*step 1* | 8.4, 9.7 | ALGORITHM=INSTANT | run | run | constant | avoids | works |
 | | *step 2* | | ALGORITHM=INPLACE, LOCK=NONE | run | run | rewrites the table | | |
 | [MC0006](../rules/MC0006.md) | A low-traffic window | 8.4, 9.7 | – | – | – | – | organizational | – |
+| [MC0012](../rules/MC0012.md) | A low-traffic window | 8.4, 9.7 | – | – | – | – | organizational | – |
+| [MC0012](../rules/MC0012.md) | Add the constraint `NOT ENFORCED`, then enforce it<br>*step 1* | 8.4, 9.7 | ALGORITHM=INSTANT | run | run | constant | moves the cost | works |
+| | *step 2* | | ALGORITHM=COPY, LOCK=SHARED | run | **wait** | rewrites the table | | |
 | [MC0013](../rules/MC0013.md) | Add a virtual generated column | 8.4, 9.7 | ALGORITHM=INSTANT | run | run | constant | avoids | works |
 | [MC0013](../rules/MC0013.md) | Add a plain column and backfill it | 8.4, 9.7 | ALGORITHM=INSTANT | run | run | constant | avoids | works |
-| [MC0014](../rules/MC0014.md) | Add a plain column, backfill it, then make it AUTO_INCREMENT<br>*step 1* | 8.4, 9.7 | ALGORITHM=INSTANT | run | run | constant | avoids | **does not work** |
+| [MC0014](../rules/MC0014.md) | Add a plain column, backfill it, then make it AUTO_INCREMENT<br>*step 1* | 8.4, 9.7 | ALGORITHM=INSTANT | run | run | constant | moves the cost | works |
 | | *step 2* | | ALGORITHM=COPY, LOCK=SHARED | run | **wait** | rewrites the table | | |
 
 ### For comparison
@@ -297,25 +303,7 @@ Measured to explain a rule or an advice.
 
 | Rule | Operation | Versions | Lock | Reads | Writes | Work |
 |---|---|---|---|---|---|---|
-| [MC0012](../rules/MC0012.md) | Add the constraint `NOT ENFORCED`, then enforce it<br>*step 1* | 8.4, 9.7 | ALGORITHM=INSTANT | run | run | constant |
-| | *step 2* | | ALGORITHM=COPY, LOCK=SHARED | run | **wait** | rewrites the table |
 | [MC0014](../rules/MC0014.md) | Add an AUTO_INCREMENT column and its key in one statement | 8.4, 9.7 | ALGORITHM=INPLACE, LOCK=SHARED | run | **wait** | rewrites the table |
-
-### Known disagreements
-
-Where a rule or an advice above is wrong, and what happens next. The stages are those of the
-[plan](../plans/evidence/PLAN.md). A test fails for a disagreement that is not on this list.
-
-| Rule | Operations and advices | What is wrong | Stage |
-|---|---|---|---|
-| [MC0004](../rules/MC0004.md) | Make a column of a table from the same migration NOT NULL | The table was created in the same migration, so nobody else can use it yet. Only MC0003 knows that today. | e2 |
-| [MC0005](../rules/MC0005.md) | Change only the CLR type (`int` to an enum) | The column type stays the same, so the database has nothing to convert. | e2 |
-| [MC0005](../rules/MC0005.md) | Change the type of a column of a table from the same migration | The table was created in the same migration, so nobody else can use it yet. Only MC0003 knows that today. | e2 |
-| [MC0006](../rules/MC0006.md) | Add a foreign key between two tables from the same migration | The table was created in the same migration, so nobody else can use it yet. Only MC0003 knows that today. | e2 |
-| [MC0012](../rules/MC0012.md) | Add a check constraint | MySQL copies the table to check the constraint, and writes wait for the copy. | e2 |
-| [MC0013](../rules/MC0013.md) | Add a stored generated column to a table from the same migration | The table was created in the same migration, so nobody else can use it yet. Only MC0003 knows that today. | e2 |
-| [MC0014](../rules/MC0014.md) | Add an AUTO_INCREMENT key to a table from the same migration | The table was created in the same migration, so nobody else can use it yet. Only MC0003 knows that today. | e2 |
-| [MC0014](../rules/MC0014.md) | Add a plain column, backfill it, then make it AUTO_INCREMENT | Making an existing column AUTO_INCREMENT copies the table and blocks writes, too. The advice only moves the cost. | e2 |
 
 ## Rules without a row
 

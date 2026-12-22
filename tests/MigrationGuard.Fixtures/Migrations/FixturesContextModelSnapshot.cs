@@ -79,6 +79,11 @@ namespace MigrationGuard.Fixtures.Migrations
                     b.Property<int>("CustomerId")
                         .HasColumnType("integer");
 
+                    b.Property<Guid>("PublicId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
                     b.Property<long>("Quantity")
                         .HasColumnType("bigint");
 

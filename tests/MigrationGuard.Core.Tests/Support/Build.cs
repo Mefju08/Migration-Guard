@@ -95,8 +95,8 @@ internal static class Build
             OldColumn = new AddColumnOperation { Table = table, Name = name, ClrType = oldClr, ColumnType = oldType, IsNullable = false },
         };
 
-    public static AddForeignKeyOperation AddForeignKey(string table, string name) =>
-        new() { Table = table, Name = name };
+    public static AddForeignKeyOperation AddForeignKey(string table, string name, string principalTable = "Customers") =>
+        new() { Table = table, Name = name, PrincipalTable = principalTable };
 
     public static UpdateDataOperation UpdateData(string table) => new() { Table = table };
 

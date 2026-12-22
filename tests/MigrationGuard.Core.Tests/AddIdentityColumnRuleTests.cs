@@ -24,6 +24,17 @@ public class AddIdentityColumnRuleTests
     }
 
     [Fact]
+    public void Analyze_IdentityColumn_AdviceSaysWhatAnIdentityNeeds()
+    {
+        MigrationInfo migration = Build.Migration("006_Identity", [Build.IdentityColumn("Orders", "Sequence")]);
+
+        string? advice = Assert.Single(_rule.Analyze(migration, Build.PostgreSql())).SafeAlternative;
+
+        Assert.Contains("SET DEFAULT nextval", advice);
+        Assert.Contains("MC0004", advice); // measured: error 55000 while the column still allows NULL
+    }
+
+    [Fact]
     public void Analyze_MySqlIdentityColumn_ReportsError()
     {
         // Pomelo marks an AUTO_INCREMENT column with MySql:ValueGenerationStrategy = IdentityColumn;

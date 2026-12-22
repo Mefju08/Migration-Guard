@@ -51,6 +51,8 @@ public class AlterColumnTypeRuleTests
     [InlineData("numeric(10,2)", "numeric")]
     [InlineData("timestamp(3) with time zone", "timestamp(6) with time zone")]
     [InlineData("timestamptz(3)", "timestamp with time zone")]
+    [InlineData("timestamptz", "timestamp(6) with time zone")] // 6 digits is all the type holds; measured
+    [InlineData("timestamp", "timestamp(6)")]
     [InlineData("interval(2)", "interval")]
     [InlineData("text", "character varying")]
     public void Analyze_DocumentedNoRewriteWidening_IsSilent(string oldType, string newType)
@@ -69,7 +71,7 @@ public class AlterColumnTypeRuleTests
     [InlineData("numeric(10,2)", "numeric(14,4)")]                    // scale change
     [InlineData("numeric(10,2)", "numeric(8,2)")]                     // precision decrease
     [InlineData("timestamp(6) with time zone", "timestamp(3) with time zone")]
-    [InlineData("timestamp with time zone", "timestamp without time zone")]
+    [InlineData("timestamp with time zone", "timestamp(3) without time zone")]
     [InlineData("integer", "bigint")]
     public void Analyze_ChangeOutsideTheCitation_ReportsError(string oldType, string newType)
     {
@@ -78,6 +80,70 @@ public class AlterColumnTypeRuleTests
             [Build.AlterColumnType("Users", "Col", typeof(string), typeof(string), oldType, newType)]);
 
         Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+    }
+
+    [Theory]
+    // Measured: PostgreSQL skips the rewrite when the time zone of the session is UTC, and only then.
+    [InlineData("timestamp with time zone", "timestamp without time zone")]
+    [InlineData("timestamp without time zone", "timestamptz")]
+    [InlineData("timestamptz(3)", "timestamp(6)")]
+    [InlineData("timestamptz", "timestamp(6)")]
+    public void Analyze_TimestampWithAndWithoutTimeZone_OnPostgreSql_ReportsWarning(string oldType, string newType)
+    {
+        MigrationInfo migration = Build.Migration(
+            "011_TimeZone",
+            [Build.AlterColumnType("Users", "At", typeof(DateTime), typeof(DateTime), oldType, newType)]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+
+        Assert.Equal(Severity.Warning, diagnostic.Severity);
+        Assert.Contains("unless the time zone of the session is UTC", diagnostic.Message);
+        Assert.Contains("SET LOCAL TIME ZONE", diagnostic.Message);
+    }
+
+    [Theory]
+    [InlineData("integer", "integer")]
+    [InlineData("integer", "INTEGER")]
+    [InlineData("int", "int")]
+    public void Analyze_OnlyTheClrTypeChanges_IsSilent(string oldType, string newType)
+    {
+        // An int property that becomes an enum: the column stays as it is.
+        MigrationInfo migration = Build.Migration(
+            "012_Enum",
+            [Build.AlterColumnType("Orders", "Status", typeof(int), typeof(DayOfWeek), oldType, newType)]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
+        Assert.Empty(_rule.Analyze(migration, Build.MySql()));
+    }
+
+    [Theory]
+    [InlineData("int", "integer")]
+    [InlineData("int4", "integer")]
+    [InlineData("bigint", "int8")]
+    [InlineData("int2", "smallint")]
+    [InlineData("bool", "boolean")]
+    [InlineData("float8", "double precision")]
+    [InlineData("float4", "real")]
+    [InlineData("varchar(50)", "character varying(50)")]
+    public void Analyze_AnotherNameOfTheSameType_OnPostgreSql_IsSilent(string oldType, string newType)
+    {
+        MigrationInfo migration = Build.Migration(
+            "014_Alias",
+            [Build.AlterColumnType("Orders", "Value", typeof(object), typeof(object), oldType, newType)]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.PostgreSql()));
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("integer", null)]
+    public void Analyze_ClrTypeChangesAndAColumnTypeIsMissing_ReportsError(string? oldType, string? newType)
+    {
+        MigrationInfo migration = Build.Migration(
+            "013_Unknown",
+            [Build.AlterColumnType("Orders", "Status", typeof(int), typeof(long), oldType, newType)]);
+
+        Assert.Equal(Severity.Error, Assert.Single(_rule.Analyze(migration, Build.PostgreSql())).Severity);
     }
 
     [Fact]

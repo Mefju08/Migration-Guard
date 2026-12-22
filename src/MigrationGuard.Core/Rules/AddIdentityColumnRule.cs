@@ -22,7 +22,7 @@ internal sealed class AddIdentityColumnRule : IMigrationRule
         if (annotationName is null)
             yield break;
 
-        foreach (MigrationOperation op in migration.UpOperations)
+        foreach (MigrationOperation op in Ops.OnExistingTables(migration.UpOperations))
         {
             if (op is AddColumnOperation add && IsIdentity(add, annotationName))
             {

@@ -5,7 +5,8 @@ namespace MigrationGuard.Core;
 /// <summary>
 /// MC0005 — changing a column's type. This rewrites the whole table (under ACCESS EXCLUSIVE on
 /// PostgreSQL) except for binary-coercible changes the provider profile recognizes as no-rewrite
-/// (e.g. widening a varchar). Provider-aware. Default severity: Error.
+/// (e.g. widening a varchar). Provider-aware. Default severity: Error, or Warning when the profile says that
+/// the rewrite depends on something the migration does not show.
 /// </summary>
 internal sealed class AlterColumnTypeRule : IMigrationRule
 {
@@ -16,7 +17,7 @@ internal sealed class AlterColumnTypeRule : IMigrationRule
         if (!ctx.Provider.AnalyzesColumnTypeChange)
             yield break;
 
-        foreach (MigrationOperation op in migration.UpOperations)
+        foreach (MigrationOperation op in Ops.OnExistingTables(migration.UpOperations))
         {
             if (op is not AlterColumnOperation alter || alter.OldColumn is null)
                 continue;
@@ -24,14 +25,15 @@ internal sealed class AlterColumnTypeRule : IMigrationRule
             if (!IsTypeChange(alter))
                 continue;
 
-            if (!ctx.Provider.ColumnTypeChangeRequiresRewrite(alter.OldColumn.ColumnType, alter.ColumnType))
+            RewriteRisk rewrites = ctx.Provider.ColumnTypeChangeRewrites(alter.OldColumn.ColumnType, alter.ColumnType);
+            if (rewrites == RewriteRisk.None)
                 continue;
 
             yield return new Diagnostic(
                 Id,
-                Severity.Error,
+                rewrites == RewriteRisk.Certain ? Severity.Error : Severity.Warning,
                 migration.Id,
-                $"Changes the type of column \"{alter.Name}\" on \"{alter.Table}\". This rewrites the whole table under a heavy lock.",
+                $"Changes the type of column \"{alter.Name}\" on \"{alter.Table}\". {ctx.Provider.ColumnTypeChangeRisk(rewrites)}",
                 ctx.Provider.ColumnTypeChangeSafeAlternative,
                 RuleDocs.Link(Id),
                 migration.LocationOf(op));
@@ -40,11 +42,10 @@ internal sealed class AlterColumnTypeRule : IMigrationRule
 
     private static bool IsTypeChange(AlterColumnOperation alter)
     {
-        bool clrChanged = alter.ClrType != alter.OldColumn!.ClrType;
         bool columnTypeChanged =
-            (alter.ColumnType is not null || alter.OldColumn.ColumnType is not null) &&
-            !string.Equals(alter.ColumnType, alter.OldColumn.ColumnType, StringComparison.OrdinalIgnoreCase);
+            !string.Equals(alter.ColumnType, alter.OldColumn!.ColumnType, StringComparison.OrdinalIgnoreCase);
 
-        return clrChanged || columnTypeChanged;
+        // The CLR type matters only without a column type: an int that becomes an enum stays an int column.
+        return columnTypeChanged || (alter.ColumnType is null && alter.ClrType != alter.OldColumn.ClrType);
     }
 }

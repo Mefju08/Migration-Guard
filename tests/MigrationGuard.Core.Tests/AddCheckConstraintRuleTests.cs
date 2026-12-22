@@ -42,13 +42,25 @@ public class AddCheckConstraintRuleTests
     }
 
     [Fact]
-    public void Analyze_OnMySql_IsSilent()
+    public void Analyze_OnMySql_ReportsErrorWithTheCostOfNotEnforced()
     {
-        // CHECK constraints are not on the MySQL online-DDL page — no verified fact, so the rule stays
-        // silent for MySQL rather than invent a lock claim.
+        // Measured on 8.4 and 9.7: ALGORITHM=COPY, LOCK=SHARED. The online-DDL page does not mention it.
         MigrationInfo migration = Build.Migration("005_Check", [Build.AddCheckConstraint("Orders", "CK_Orders_Qty")]);
 
-        Assert.Empty(_rule.Analyze(migration, Build.MySql()));
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.MySql()));
+
+        Assert.Equal(Severity.Error, diagnostic.Severity);
+        Assert.Contains("copies the table", diagnostic.Message);
+        Assert.Contains("NOT ENFORCED only moves the cost", diagnostic.SafeAlternative);
+    }
+
+    [Fact]
+    public void Analyze_OnMySql5_IsSilent()
+    {
+        // MySQL before 8.0.16 parses CHECK and ignores it.
+        MigrationInfo migration = Build.Migration("006_Check", [Build.AddCheckConstraint("Orders", "CK_Orders_Qty")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.MySql(5)));
     }
 
     [Fact]

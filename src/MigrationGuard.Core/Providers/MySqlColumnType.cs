@@ -17,11 +17,19 @@ internal sealed class MySqlColumnType
         Modifiers = modifiers;
     }
 
-    /// <summary>Lowercase base name with the modifier segment removed, e.g. "varchar" for "varchar(50)".</summary>
+    /// <summary>Normalized lowercase base name with the modifier segment removed, e.g. "varchar" for "varchar(50)".</summary>
     public string BaseName { get; }
 
     /// <summary>Numeric type modifiers, e.g. [50] for varchar(50). Empty when the type has none.</summary>
     public IReadOnlyList<int> Modifiers { get; }
+
+    /// <summary>Maps the other names of a type to the one EF Core writes.</summary>
+    private static string Normalize(string baseName) => baseName switch
+    {
+        "integer" => "int",
+        "numeric" => "decimal",
+        _ => baseName,
+    };
 
     public static MySqlColumnType? TryParse(string? columnType)
     {
@@ -56,6 +64,6 @@ internal sealed class MySqlColumnType
         if (text.Length == 0 || text.Contains(' '))
             return null;
 
-        return new MySqlColumnType(text, modifiers);
+        return new MySqlColumnType(Normalize(text), modifiers);
     }
 }

@@ -37,7 +37,7 @@ public class MySqlEndToEndTests
     [InlineData("MyAddWidgetCategory", RuleIds.MC0006)]                   // FK is COPY; the index stays silent
     [InlineData("MyAddWidgetTotalWithTax", RuleIds.MC0013)]              // stored generated rebuilds
     [InlineData("MyAddWidgetSequence", RuleIds.MC0014)]                  // AUTO_INCREMENT rebuilds
-    [InlineData("MyAddWidgetQuantityCheck")]                             // MC0012 unverified for MySQL -> silent
+    [InlineData("MyAddWidgetQuantityCheck", RuleIds.MC0012)]             // the check copies the table
     [InlineData("MyAddWidgetVersion")]                                   // MC0011 silent on MySQL 8 (instant)
     [InlineData("MyDropWidgetLegacy", RuleIds.MC0001)]                   // provider-agnostic rule still fires
     public void MySqlMigration_ProducesExactlyTheExpectedRules(string migrationSuffix, params string[] expectedRules)
@@ -109,9 +109,9 @@ public class MySqlEndToEndTests
         AnalysisResult result = AnalyzeMySql(largeTables: true);
 
         // Silent on MySQL, each for a verified reason (online DDL) or an unverified fact: index
-        // create/drop, CHECK constraint, unique constraint, jsonb guidance.
+        // create/drop, unique constraint, jsonb guidance.
         Assert.DoesNotContain(result.Diagnostics, d => d.RuleId is
-            RuleIds.MC0003 or RuleIds.MC0012 or RuleIds.MC0015 or RuleIds.MC0016 or RuleIds.MC0018);
+            RuleIds.MC0003 or RuleIds.MC0015 or RuleIds.MC0016 or RuleIds.MC0018);
     }
 
     [Fact]
