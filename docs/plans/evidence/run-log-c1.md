@@ -21,3 +21,46 @@
   - Akcje GitHuba są przypięte tagiem, jak w pozostałych workflow repozytorium.
 - 2026-12-22: zabezpieczenia bez własnej próby: opcja `-n` w `squid.conf` (wymaga adresu z podstawioną nazwą), poszczególne zakresy adresów poza `172.16.0.0/12`, porównanie SHA po pobraniu (git sam sprawdza skrót, więc nie umiemy wywołać różnicy) i odmowa przy programie obsługi awarii (na maszynie GitHuba jest wyłączony; odmowę sprawdzono lokalnie).
 - 2026-12-22: `simplify`: warunek o obsłudze awarii przeniesiony z testu do `sandbox.sh`, jedno wejście dla wszystkich poleceń z kontenerem, prostszy podział listy nazw. Pominięte: pamięć podręczna obrazów (zakazuje jej decyzja 3) i wspólny plik z limitami, bo próby mają własne progi, żeby zmiana limitu była widoczna.
+- 2026-12-22: wyniki na maszynie GitHuba (`ubuntu-24.04`, commit `bd5d68a`): 70 sprawdzeń przechodzi, a zadanie z próbami trwa około 1,5 minuty. Szkielet `corpus.yml` przeszedł cały raz na PR z tymczasowym wyzwalaczem, który został usunięty: izolacja, pobranie własnego repozytorium po SHA, restore, build bez sieci, raport. Ręcznego uruchomienia nie sprawdzono, bo wymaga pliku na `master`.
+- 2026-12-22: maszyna GitHuba miała ustawiony program obsługi awarii (`systemd-coredump` w `kernel.core_pattern`), więc warunek z `sandbox.sh` nie jest teoretyczny.
+- 2026-12-22: osłabianie. Każde zabezpieczenie usunięto osobno; wskazane próby padły, bo się udały, a nie dlatego, że się nie wykonały. Wykryto 34 z 34:
+
+| Usunięte zabezpieczenie | Próby, które muszą wtedy paść |
+|---|---|
+| sieć wewnętrzna | direct-internet, direct-listed-host, direct-metadata, direct-private-network, host-gateway, dns |
+| brak hosta w sieci | host-gateway |
+| lista nazw w proxy | proxy-unlisted-host |
+| zakaz adresów prywatnych w proxy | proxy-private-name |
+| tylko tunele HTTPS | proxy-other-port, proxy-plain-http |
+| wszystkie reguły proxy | wszystkie siedem prób proxy |
+| brak sieci w fazie offline | offline-internet, offline-metadata, offline-private-network, offline-interfaces |
+| runner tylko do odczytu | write-runner |
+| czyste środowisko | environment |
+| brak gniazda Dockera | docker-socket, host-files |
+| brak plików hosta | host-files |
+| system plików tylko do odczytu | write-outside |
+| zwykły użytkownik | root-user |
+| brak uprawnień (`cap-drop`) | capabilities |
+| `no-new-privileges` | new-privileges |
+| filtr seccomp | user-namespace |
+| limit procesów | limits: processes |
+| limit dysku | disk/work, disk/tmp |
+| limit pamięci | limits: memory |
+| limit czasu | time: limit |
+| limit logu | log size |
+| log nietrafiający na wyjście | workflow command |
+| limit wyniku | result size |
+| wynik czytany w kontenerze | link to a host file |
+| dokładnie jeden obiekt JSON | two results in one |
+| katalog zamknięty dla użytkowników hosta | files of the code |
+| dysk `nosuid`, `nodev` | files of the code |
+| brak drugiego logu w Dockerze | log driver |
+| proxy bez uprawnień | proxy |
+| prawdziwy powód końca fazy | outcome |
+| kontrola SHA | refuses a branch |
+| nowy katalog roboczy przy pobraniu | refuses a used workspace |
+| obraz przypięty skrótem | image by tag |
+| kontrola nazw hostów | host .nuget.org, host 169.254.169.254 |
+
+- 2026-12-22: osłabienie „zwykły użytkownik” za pierwszym razem nie otworzyło dziury: root bez uprawnień nie mógł pisać do katalogu innego użytkownika, więc próby się nie wykonały i `weaken.sh` słusznie dał czerwony wynik. Poprawiono osłabienie, nie kryterium.
+- 2026-12-22: ponowiony przebieg tego samego commita `d85aecb` był czerwony, choć pierwszy był zielony: build z próbami zakończył się kodem 137 i zabrał ze sobą wyniki wszystkich prób. Wniosek (na maszynie lokalnej nie udało się tego odtworzyć): przy limicie pamięci jądro zabijało czasem także `dotnet`, a nie tylko proces próby. Próby procesów i pamięci mają teraz osobne buildy. Limit pamięci ocenia host: Docker podaje, że jądro zabiło proces na limicie (`OOMKilled`), a `sandbox.sh` dopisuje to do `<workspace>/outcome`. Obie próby działają tylko w fazie offline, bo limity obu faz pochodzą z jednej listy opcji.
