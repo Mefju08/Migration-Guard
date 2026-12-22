@@ -14,14 +14,19 @@ internal static class ToolRunner
     /// <param name="analyzer">Overridable only so tests can exercise the failure path; defaults to the built-in rules.</param>
     public static int Run(RunOptions options, TextWriter output, TextWriter error, MigrationAnalyzer? analyzer = null)
     {
+        error = new LogWriter(error);
+        if (PrepareReports(options, error) is not { } reports)
+            return 2;
+
         if (string.IsNullOrWhiteSpace(options.AssemblyPath))
             return Fail(error, "--assembly is required.");
         if (string.IsNullOrWhiteSpace(options.ContextName))
             return Fail(error, "--context is required.");
 
-        string format = options.Format.ToLowerInvariant();
-        if (format is not ("text" or "sarif"))
-            return Fail(error, $"unknown --format '{options.Format}' (expected text|sarif).");
+        if (ReportFormat.Find(options.Format) is not { } format)
+            return Fail(error, $"unknown --format '{options.Format}' (expected {ReportFormat.Names}).");
+        if (reports.Count > 0 && options.WriteBaselinePath is { Length: > 0 })
+            return Fail(error, "--report cannot be combined with --write-baseline, which writes every migration id and exits.");
 
         if (options.BaselineRef is not null)
         {
@@ -108,7 +113,7 @@ internal static class ToolRunner
             {
                 IReadOnlyList<string> ids = MigrationLoader.DiscoverMigrationIds(targetAssembly, contextType);
                 File.WriteAllText(Path.GetFullPath(baselineOut), BaselineWriter.Render(ids));
-                output.WriteLine($"wrote {ids.Count} migration id(s) to {baselineOut}");
+                output.WriteLine(LogWriter.Escape($"wrote {ids.Count} migration id(s) to {baselineOut}"));
                 return 0;
             }
             catch (Exception ex)
@@ -176,15 +181,15 @@ internal static class ToolRunner
                     config.CreateOptions(baseline, notes, deployedTogether: options.BaselineRef is not null));
             result = new RepositoryPaths(options.WorkingDirectory).Map(result);
 
+            ReportFormat.Write(format, output, result, failures, options.UseColor);
             if (format == "sarif")
-            {
-                output.WriteLine(SarifReport.Render(result, failures));
                 SarifReport.WriteSideChannel(error, result, failures);
-            }
-            else
-            {
-                ConsoleReport.Write(output, result, failures, options.UseColor);
-            }
+            else if (reports.Has("sarif") && SarifReport.MissingFilesWarning(result) is { } warning)
+                error.WriteLine($"warning: {warning}");
+            // The output is a page for a file, so the log would not say why the run failed.
+            if (format == "markdown")
+                foreach (string failure in failures)
+                    error.WriteLine($"could not analyze: {failure}");
         }
         catch (Exception ex)
         {
@@ -197,10 +202,38 @@ internal static class ToolRunner
         {
             if (failureHint is not null)
                 error.WriteLine($"migration-check hint: {failureHint}");
+            if (reports.Count > 0)
+                error.WriteLine("migration-check: no --report file was written, because the analysis is incomplete.");
             return 2; // could not fully analyze — never report an unanalyzable migration as clean
         }
 
+        try
+        {
+            reports.Write(result);
+        }
+        catch (Exception ex)
+        {
+            return Fail(error, $"failed to write a report: {ex.Message}");
+        }
+
         return result.HasErrors ? 1 : 0;
+    }
+
+    /// <summary>Checks <see cref="RunOptions.Reports"/> and removes the files of an earlier run, which must not outlive a
+    /// failure of this one. Null when that is not possible; the reason is on the error output then.</summary>
+    public static ReportFiles? PrepareReports(RunOptions options, TextWriter error)
+    {
+        try
+        {
+            ReportFiles reports = ReportFiles.Parse(options);
+            reports.Delete();
+            return reports;
+        }
+        catch (Exception ex)
+        {
+            Fail(error, ex.Message);
+            return null;
+        }
     }
 
     /// <summary>

@@ -48,6 +48,10 @@ internal sealed class RepositoryPaths(string workingDirectory)
         return relative;
     }
 
+    /// <summary>True for a path that <see cref="Map(AnalysisResult)"/> found in the repository. Any other one is absolute
+    /// on the build machine, which can have been another operating system.</summary>
+    public static bool IsRelative(string path) => path.Length > 0 && path[0] is not ('/' or '\\') && !(path.Length > 1 && path[1] == ':');
+
     private Diagnostic Map(Diagnostic diagnostic) =>
         diagnostic.Location is { } location && Relative(location.FilePath) is { } relative
             ? diagnostic with { Location = location with { FilePath = relative } }

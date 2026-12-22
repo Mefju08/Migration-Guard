@@ -1,6 +1,13 @@
 using System.CommandLine;
 using MigrationGuard.Tool;
 
+// The code page of a Windows console can turn other characters into "#" and ":", and so a name into a command for the
+// agent (LogWriter). Not through Console.OutputEncoding, which would change the console of the caller, too.
+if (Console.IsOutputRedirected)
+    Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
+if (Console.IsErrorRedirected)
+    Console.SetError(new LogWriter(new StreamWriter(Console.OpenStandardError()) { AutoFlush = true }));
+
 var assemblyOption = new Option<string>("--assembly")
 {
     Description = "Path to the compiled assembly containing the migrations (e.g. bin/Debug/net10.0/MyApp.dll).",
@@ -15,8 +22,14 @@ var configOption = new Option<string?>("--config")
 };
 var formatOption = new Option<string>("--format")
 {
-    Description = "Output format: text (default) or sarif.",
+    Description = "Output format: text (default), sarif, github, azure or markdown. github and azure are the text " +
+                  "followed by the annotations of GitHub Actions or Azure Pipelines.",
     DefaultValueFactory = _ => "text",
+};
+var reportOption = new Option<string[]>("--report")
+{
+    Description = "Also write a report to a file, as <format>=<file>, e.g. sarif=migrationguard.sarif. Can be repeated. " +
+                  "An existing file is replaced, or deleted when the run fails with exit code 2.",
 };
 var writeBaselineOption = new Option<string?>("--write-baseline")
 {
@@ -33,6 +46,7 @@ var root = new RootCommand("MigrationGuard — analyze EF Core migrations for pr
     contextOption,
     configOption,
     formatOption,
+    reportOption,
     writeBaselineOption,
     baselineRefOption,
 };
@@ -45,10 +59,15 @@ root.SetAction(parseResult =>
         ContextName = parseResult.GetValue(contextOption),
         ConfigPath = parseResult.GetValue(configOption),
         Format = parseResult.GetValue(formatOption) ?? "text",
+        Reports = parseResult.GetValue(reportOption) ?? [],
         UseColor = !Console.IsOutputRedirected && Environment.GetEnvironmentVariable("NO_COLOR") is null,
         WriteBaselinePath = parseResult.GetValue(writeBaselineOption),
         BaselineRef = parseResult.GetValue(baselineRefOption),
     };
+
+    // Before the second run, because that one may not even start.
+    if (ToolRunner.PrepareReports(options, Console.Error) is null)
+        return 2;
 
     return AspNetCoreRuntime.Rerun(options.AssemblyPath, args)
         ?? ToolRunner.Run(options, Console.Out, Console.Error);
@@ -66,4 +85,6 @@ if (parseResult.Errors.Count > 0)
     return 2;
 }
 
-return parseResult.Invoke();
+int exitCode = parseResult.Invoke();
+Console.Error.Flush(); // what a migration wrote there without ending the line
+return exitCode;

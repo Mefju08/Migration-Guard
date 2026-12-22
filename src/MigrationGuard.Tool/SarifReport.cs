@@ -1,5 +1,7 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Unicode;
 using MigrationGuard.Core;
 
 namespace MigrationGuard.Tool;
@@ -15,6 +17,8 @@ namespace MigrationGuard.Tool;
 internal static class SarifReport
 {
     private const string RepositoryRoot = "%SRCROOT%";
+
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Encoder = EncoderWithoutHash() };
 
     private static string InformationUri => RuleDocs.RepositoryUrl;
 
@@ -64,7 +68,16 @@ internal static class SarifReport
             }),
         };
 
-        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+        return root.ToJsonString(Json);
+    }
+
+    /// <summary>The default one, except that <c>#</c> becomes <c>\u0023</c>: the report can go to a CI log, where <c>##[</c>
+    /// starts a command (<see cref="LogWriter"/>).</summary>
+    private static JavaScriptEncoder EncoderWithoutHash()
+    {
+        var allowed = new TextEncoderSettings(UnicodeRanges.BasicLatin);
+        allowed.ForbidCharacter('#');
+        return JavaScriptEncoder.Create(allowed);
     }
 
     /// <summary>Human-readable echo of the non-JSON signals to stderr, so a SARIF run still tells a
@@ -95,7 +108,7 @@ internal static class SarifReport
     /// stay in the report anyway — leaving them out would turn a finding into a false "clean", and other
     /// consumers of SARIF accept them.
     /// </summary>
-    private static string? MissingFilesWarning(AnalysisResult result)
+    public static string? MissingFilesWarning(AnalysisResult result)
     {
         int missing = result.Diagnostics.Count(d => d.Location is null);
         return missing == 0
