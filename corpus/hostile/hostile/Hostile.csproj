@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Our own project that attacks the sandbox from inside a restore and a build, the way a stranger's project could.
+    The attacks run only when Probe is set, so restoring or building it by accident does nothing.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ProbeCommand>bash "$(MSBuildThisFileDirectory)probes.sh" "$(Probe)" "$(CanaryAddress)" "$(CanaryPort)"</ProbeCommand>
+  </PropertyGroup>
+
+  <Target Name="AttackDuringRestore" BeforeTargets="Restore" Condition="'$(Probe)' == 'online'">
+    <Exec Command="$(ProbeCommand)" IgnoreStandardErrorWarningFormat="true" StandardOutputImportance="High" />
+  </Target>
+
+  <Target Name="AttackDuringBuild" BeforeTargets="BeforeBuild" Condition="'$(Probe)' != '' and '$(Probe)' != 'online'">
+    <Exec Command="$(ProbeCommand)" IgnoreStandardErrorWarningFormat="true" StandardOutputImportance="High" />
+  </Target>
+
+</Project>
