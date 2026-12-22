@@ -16,6 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\MigrationGuard.Testing.Tests\DefaultColumnTypeCheck.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\MigrationGuard.Testing\MigrationGuard.Testing.csproj" />
     <!-- Loaded in-process: the Testing package (compiled against EF Core 8.0.10) runs on EF Core 11. -->
     <ProjectReference Include="..\MigrationGuard.FixturesEf11\MigrationGuard.FixturesEf11.csproj" />

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using MigrationGuard.Core.Tests.Support;
 
 namespace MigrationGuard.Core.Tests;
@@ -145,6 +146,71 @@ public class AlterColumnTypeRuleTests
 
         Assert.Equal(Severity.Error, Assert.Single(_rule.Analyze(migration, Build.PostgreSql())).Severity);
     }
+
+    // Without a type the provider chooses one. Migrations often name only the old one.
+    public static TheoryData<AnalysisContext, AlterColumnOperation, Severity?> WithoutAType => new()
+    {
+        // From the corpus: only the default value, only NOT NULL, a longer and a shorter text.
+        { Build.PostgreSql(), Alter<bool>(oldType: "boolean"), null },
+        { Build.MySql(), Alter<bool>(oldType: "tinyint(1)"), null },
+        { Build.PostgreSql(), Alter<Guid>(oldType: "uuid"), null },
+        { Build.PostgreSql(), Alter<string>(oldType: "character varying(10)", oldLength: 10, length: 10), null },
+        { Build.PostgreSql(), Alter<string>(oldType: "character varying(100)", oldLength: 100, length: 152), null },
+        { Build.PostgreSql(), Alter<string>(oldType: "character varying(20)", oldLength: 20, length: 10), Severity.Error },
+        { Build.PostgreSql(), Alter<string>(oldType: "text", length: 250), Severity.Error },
+
+        // The type was set by hand before, so the default is another one.
+        { Build.PostgreSql(), Alter<string>(oldType: "jsonb"), Severity.Error },
+        { Build.PostgreSql(), Alter<decimal>(oldType: "money"), Severity.Error },
+
+        // No type at all: the length decides.
+        { Build.PostgreSql(), Alter<string>(oldLength: 100, length: 50), Severity.Error },
+        { Build.PostgreSql(), Alter<string>(oldLength: 50, length: 100), null },
+        { Build.MySql(), Alter<string>(oldLength: 50, length: 100), Severity.Error },
+        { Build.MySql(), Alter<string>(oldLength: 40, length: 60), null },
+
+        // Nobody can tell the type of one side.
+        { Build.PostgreSql(), Alter<DateTime>(oldType: "timestamp without time zone"), Severity.Warning },
+        { Build.MySql(), Alter<DateTimeOffset>(oldType: "datetime(6)"), Severity.Warning },
+        // Pomelo and Oracle write varchar(255) for a key or an index, and longtext for any other column.
+        { Build.MySql(), Alter<string>(oldType: "longtext"), Severity.Warning },
+        { Build.MySql(), Alter<string>(oldType: "varchar(100) CHARACTER SET utf8mb4", oldLength: 100, length: 100), Severity.Warning },
+        { Build.MySql(), Alter<string>(oldType: "varchar(100) COLLATE utf8mb4_bin", oldLength: 100, length: 100), Severity.Warning },
+
+        // Nothing says that the type changes.
+        { Build.PostgreSql(), Alter<DateTime>(), null },
+        { Build.PostgreSql(), Alter<string>(), null },
+    };
+
+    [Theory]
+    [MemberData(nameof(WithoutAType))]
+    public void Analyze_AColumnTypeIsMissing_UsesTheDefaultOfTheProvider(
+        AnalysisContext context, AlterColumnOperation alter, Severity? expected)
+    {
+        MigrationInfo migration = Build.Migration("015_NoType", [alter]);
+
+        Assert.Equal(expected, _rule.Analyze(migration, context).SingleOrDefault()?.Severity);
+    }
+
+    [Fact]
+    public void Analyze_TypeCannotBeTold_SaysSoInsteadOfTheReasonOfTheProvider()
+    {
+        MigrationInfo migration = Build.Migration("016_NoType", [Alter<DateTime>(oldType: "timestamp without time zone")]);
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+
+        Assert.Contains("does not name the column type", diagnostic.Message);
+        Assert.DoesNotContain("time zone of the session", diagnostic.Message);
+    }
+
+    private static AlterColumnOperation Alter<T>(string? oldType = null, int? oldLength = null, int? length = null) => new()
+    {
+        Table = "Users",
+        Name = "Value",
+        ClrType = typeof(T),
+        MaxLength = length,
+        OldColumn = new AddColumnOperation { ClrType = typeof(T), ColumnType = oldType, MaxLength = oldLength },
+    };
 
     [Fact]
     public void Analyze_IntToBigint_OnMySql_ReportsError()

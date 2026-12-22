@@ -29,6 +29,12 @@
                       ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
+  <!-- A web application (AspNetCoreTargetTests). -->
+  <ItemGroup>
+    <ProjectReference Include="..\MigrationGuard.FixturesWeb\MigrationGuard.FixturesWeb.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
   <!-- One assembly per EF Core provider for MySQL (MySqlProviderTests). -->
   <ItemGroup>
     <ProjectReference Include="..\MigrationGuard.FixturesPomelo\MigrationGuard.FixturesPomelo.csproj"

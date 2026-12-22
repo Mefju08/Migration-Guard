@@ -97,6 +97,38 @@ public sealed class PostgreSqlProfile : ProviderProfile
         "Add a new column of the target type, backfill in batches, switch reads/writes, then drop the old " +
         "column across separate releases — a type change rewrites the table under ACCESS EXCLUSIVE.";
 
+    // Measured with the SQL generators of Npgsql 8 and 11 (DefaultColumnTypeTests). DateTime is left out: it was
+    // "timestamp without time zone" before Npgsql 6, and a switch brings that back.
+    public override string? DefaultColumnType(ColumnOperation column)
+    {
+        if (HasUnmodeledSetting(column))
+            return null;
+
+        Type type = column.ClrType;
+        return type switch
+        {
+            _ when type == typeof(bool) => "boolean",
+            _ when type == typeof(short) => "smallint",
+            _ when type == typeof(int) => "integer",
+            _ when type == typeof(long) => "bigint",
+            _ when type == typeof(float) => "real",
+            _ when type == typeof(double) => "double precision",
+            _ when type == typeof(decimal) => (column.Precision, column.Scale) switch
+            {
+                (null, _) => "numeric",
+                ({ } precision, null) => $"numeric({precision})",
+                ({ } precision, { } scale) => $"numeric({precision},{scale})",
+            },
+            _ when type == typeof(Guid) => "uuid",
+            _ when type == typeof(string) => column.MaxLength is { } length ? $"character varying({length})" : "text",
+            _ when type == typeof(byte[]) => "bytea",
+            _ when type == typeof(DateOnly) => "date",
+            _ when type == typeof(TimeSpan) => "interval",
+            _ when type == typeof(DateTimeOffset) => "timestamp with time zone",
+            _ => null,
+        };
+    }
+
     // Verified no-rewrite cases only. Two sources:
     // - ALTER TABLE docs (binary-coercible): text <-> varchar.
     // - PostgreSQL 9.2 release notes: "Increasing the length limit for a varchar or varbit column, or

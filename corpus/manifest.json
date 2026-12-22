@@ -1,0 +1,314 @@
+{
+  "images": {
+    "10.0": "mcr.microsoft.com/dotnet/sdk@sha256:75e4e163eab3277548a21815b44d3ac4aef3ecfd86150ab7543ba9074555dc2e",
+    "11.0": "mcr.microsoft.com/dotnet/sdk@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831"
+  },
+  "projects": [
+    {
+      "name": "bitwarden/server",
+      "commit": "b256b8d46f7e28dc675b5e0ff8b650496cef5300",
+      "license": "AGPL-3.0",
+      "status": "included",
+      "note": "AGPL-3.0 applies to util/, where the migrations are; /bitwarden_license has another license and is not built.",
+      "sdk": "10.0",
+      "hosts": {},
+      "targets": [
+        {
+          "project": "util/PostgresMigrations/PostgresMigrations.csproj",
+          "framework": "net10.0",
+          "contexts": [{ "name": "DatabaseContext", "engine": "postgresql" }]
+        },
+        {
+          "project": "util/MySqlMigrations/MySqlMigrations.csproj",
+          "framework": "net10.0",
+          "contexts": [{ "name": "DatabaseContext", "engine": "mysql" }]
+        }
+      ]
+    },
+    {
+      "name": "btcpayserver/btcpayserver",
+      "commit": "afcbea155e772b75b4674f9ad6a75c1e73f697f4",
+      "license": "MIT",
+      "status": "included",
+      "note": "The first migration is a consolidated SQL script.",
+      "sdk": "10.0",
+      "hosts": {},
+      "targets": [
+        {
+          "project": "BTCPayServer.Data/BTCPayServer.Data.csproj",
+          "framework": "net10.0",
+          "contexts": [{ "name": "ApplicationDbContext", "engine": "postgresql" }]
+        }
+      ]
+    },
+    {
+      "name": "Valour-Software/Valour",
+      "commit": "fe3d137dc421d69f2f718712e92340b6c0f0cbf5",
+      "license": "AGPL-3.0",
+      "status": "included",
+      "note": null,
+      "sdk": "11.0",
+      "hosts": {},
+      "targets": [
+        {
+          "project": "Valour/Database/Valour.Database.csproj",
+          "framework": "net11.0",
+          "contexts": [{ "name": "ValourDb", "engine": "postgresql" }]
+        }
+      ]
+    },
+    {
+      "name": "OpenShock/API",
+      "commit": "22d508ac930cf9d61c0387db06d04c384ac7b465",
+      "license": "AGPL-3.0",
+      "status": "included",
+      "note": null,
+      "sdk": "11.0",
+      "hosts": {},
+      "targets": [
+        {
+          "project": "Common/Common.csproj",
+          "framework": "net11.0",
+          "contexts": [{ "name": "MigrationOpenShockContext", "engine": "postgresql" }]
+        }
+      ]
+    },
+    {
+      "name": "bcgov/healthgateway",
+      "commit": "6e9743507f8ff1a74a1f7c4a19cb6b48cc8f11d7",
+      "license": "Apache-2.0",
+      "status": "included",
+      "note": null,
+      "sdk": "11.0",
+      "hosts": {},
+      "targets": [
+        {
+          "project": "Apps/Database/src/Database.csproj",
+          "framework": "net11.0",
+          "contexts": [{ "name": "GatewayDbContext", "engine": "postgresql" }]
+        }
+      ]
+    },
+    {
+      "name": "digdir/dialogporten",
+      "commit": "a2b41ef88e4310c203624343a737af16f53c153d",
+      "license": "MIT",
+      "status": "included",
+      "note": null,
+      "sdk": "10.0",
+      "hosts": {},
+      "targets": [
+        {
+          "project": "src/Digdir.Domain.Dialogporten.Infrastructure/Digdir.Domain.Dialogporten.Infrastructure.csproj",
+          "framework": "net10.0",
+          "contexts": [{ "name": "DialogDbContext", "engine": "postgresql" }]
+        }
+      ]
+    },
+    {
+      "name": "eclipse-tractusx/portal-backend",
+      "commit": "07adb978fb749d01913e7ceea7d3ff15b5b9cdb7",
+      "license": "Apache-2.0",
+      "status": "included",
+      "note": null,
+      "sdk": "10.0",
+      "hosts": {},
+      "targets": [
+        {
+          "project": "src/portalbackend/PortalBackend.Migrations/PortalBackend.Migrations.csproj",
+          "framework": "net10.0",
+          "contexts": [{ "name": "PortalDbContext", "engine": "postgresql" }]
+        }
+      ]
+    },
+    {
+      "name": "dfe-analytical-services/explore-education-statistics",
+      "commit": "42f723b05d7b371857c1c29c56b7badec2bdfb68",
+      "license": "MIT",
+      "status": "included",
+      "note": null,
+      "sdk": "10.0",
+      "hosts": {},
+      "targets": [
+        {
+          "project": "src/GovUk.Education.ExploreEducationStatistics.Admin/GovUk.Education.ExploreEducationStatistics.Admin.csproj",
+          "framework": "net10.0",
+          "contexts": [
+            { "name": "ContentDbContext", "engine": "sqlserver" },
+            { "name": "UsersAndRolesDbContext", "engine": "sqlserver" }
+          ]
+        },
+        {
+          "project": "src/GovUk.Education.ExploreEducationStatistics.Data.Model/GovUk.Education.ExploreEducationStatistics.Data.Model.csproj",
+          "framework": "net10.0",
+          "contexts": [{ "name": "StatisticsDbContext", "engine": "sqlserver" }]
+        },
+        {
+          "project": "src/GovUk.Education.ExploreEducationStatistics.Public.Data.Model/GovUk.Education.ExploreEducationStatistics.Public.Data.Model.csproj",
+          "framework": "net10.0",
+          "contexts": [{ "name": "PublicDataDbContext", "engine": "postgresql" }]
+        }
+      ]
+    },
+    {
+      "name": "Informatievlaanderen/organisation-registry",
+      "commit": "5a8244018a54b59e4690bdb77ec5297e13361156",
+      "license": "EUPL-1.2",
+      "status": "included",
+      "note": null,
+      "sdk": "10.0",
+      "hosts": {},
+      "targets": [
+        {
+          "project": "src/OrganisationRegistry.SqlServer/OrganisationRegistry.SqlServer.csproj",
+          "framework": "net10.0",
+          "contexts": [{ "name": "OrganisationRegistryContext", "engine": "sqlserver" }]
+        }
+      ]
+    },
+    {
+      "name": "Blazam-App/BLAZAM",
+      "commit": "1486f847ff1460a1a2d6f0c7c344a80399f0bd27",
+      "license": "MIT with an additional paragraph",
+      "status": "included",
+      "note": "The additional paragraph limits the license to the versions that contain it.",
+      "sdk": "10.0",
+      "hosts": {},
+      "targets": [
+        {
+          "project": "BLAZAMDatabase/BLAZAMDatabase.csproj",
+          "framework": "net10.0",
+          "contexts": [
+            { "name": "SqlDatabaseContext", "engine": "sqlserver" },
+            { "name": "MySqlDatabaseContext", "engine": "mysql" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sitecore/Mvp.Selections.Api",
+      "commit": "366a4189bc0c721b4474416d785f1f90dfa8788c",
+      "license": "MIT",
+      "status": "included",
+      "note": null,
+      "sdk": "10.0",
+      "hosts": {},
+      "targets": [
+        {
+          "project": "src/Mvp.Selections.Data/Mvp.Selections.Data.csproj",
+          "framework": "net10.0",
+          "contexts": [{ "name": "Context", "engine": "sqlserver" }]
+        }
+      ]
+    },
+    {
+      "name": "ErsatzTV/legacy",
+      "commit": "ab48118aec1e07e0a8d0b74373f45d3b7a8f76b2",
+      "license": "Zlib",
+      "status": "included",
+      "note": null,
+      "sdk": "10.0",
+      "hosts": {},
+      "targets": [
+        {
+          "project": "ErsatzTV.Infrastructure.MySql/ErsatzTV.Infrastructure.MySql.csproj",
+          "framework": "net10.0",
+          "contexts": [{ "name": "TvContext", "engine": "mysql" }]
+        }
+      ]
+    },
+    {
+      "name": "PiranhaCMS/piranha.core",
+      "commit": "90f9636b10f9e80b2bfaf7c45daa61d01d012f5a",
+      "license": "MIT",
+      "status": "included",
+      "note": "The only project with EF Core 9. Its last migration is from 2021.",
+      "sdk": "10.0",
+      "hosts": {},
+      "targets": [
+        {
+          "project": "data/Piranha.Data.EF.SQLServer/Piranha.Data.EF.SQLServer.csproj",
+          "framework": "net9.0",
+          "contexts": [{ "name": "SQLServerDb", "engine": "sqlserver" }]
+        },
+        {
+          "project": "data/Piranha.Data.EF.PostgreSql/Piranha.Data.EF.PostgreSql.csproj",
+          "framework": "net9.0",
+          "contexts": [{ "name": "PostgreSqlDb", "engine": "postgresql" }]
+        },
+        {
+          "project": "data/Piranha.Data.EF.MySql/Piranha.Data.EF.MySql.csproj",
+          "framework": "net9.0",
+          "contexts": [{ "name": "MySqlDb", "engine": "mysql" }]
+        }
+      ]
+    },
+    {
+      "name": "TASVideos/tasvideos",
+      "commit": "b5218d2bd971986787dd24836b9da2cdd6fcb84b",
+      "license": "GPL-3.0",
+      "status": "reserve",
+      "note": null,
+      "sdk": "10.0",
+      "hosts": {},
+      "targets": [
+        {
+          "project": "TASVideos.Data/TASVideos.Data.csproj",
+          "framework": "net10.0",
+          "contexts": [{ "name": "ApplicationDbContext", "engine": "postgresql" }]
+        }
+      ]
+    },
+    {
+      "name": "LBPUnion/ProjectLighthouse",
+      "commit": "ac9dc7bcbf87bf5478d3f53cd7e4d2567cb7414e",
+      "license": "AGPL-3.0",
+      "status": "reserve",
+      "note": null,
+      "sdk": "10.0",
+      "hosts": {},
+      "targets": [
+        {
+          "project": "ProjectLighthouse/ProjectLighthouse.csproj",
+          "framework": "net8.0",
+          "contexts": [{ "name": "DatabaseContext", "engine": "mysql" }]
+        }
+      ]
+    },
+    {
+      "name": "elsa-workflows/elsa-core",
+      "commit": "7340c785f683b96a7e64b401e7ee66fc6d691ff4",
+      "license": "MIT",
+      "status": "reserve",
+      "note": "Restores from more package feeds, whose names have to be added to the hosts before the first run.",
+      "sdk": "10.0",
+      "hosts": {},
+      "targets": [
+        {
+          "project": "core/src/modules/Elsa.Persistence.EFCore.PostgreSql/Elsa.Persistence.EFCore.PostgreSql.csproj",
+          "framework": "net10.0",
+          "contexts": [
+            { "name": "ManagementElsaDbContext", "engine": "postgresql" },
+            { "name": "RuntimeElsaDbContext", "engine": "postgresql" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "space-wizards/space-station-14",
+      "commit": "97ab05f6581262765288579527b4defd615cf13b",
+      "license": "MIT",
+      "status": "reserve",
+      "note": "Imports build files from a submodule, which corpus/run/sandbox.sh does not fetch.",
+      "sdk": "10.0",
+      "hosts": {},
+      "targets": [
+        {
+          "project": "Content.Server.Database/Content.Server.Database.csproj",
+          "framework": "net10.0",
+          "contexts": [{ "name": "PostgresServerDbContext", "engine": "postgresql" }]
+        }
+      ]
+    }
+  ]
+}

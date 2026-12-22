@@ -1,0 +1,8 @@
+{
+  "runtimeOptions": {
+    "frameworks": [
+      { "name": "Microsoft.NETCore.App", "version": "8.0.0" },
+      { "name": "Microsoft.AspNetCore.App", "version": "3.0.0" }
+    ]
+  }
+}

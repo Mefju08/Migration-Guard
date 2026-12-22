@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- One build per runtime of the SDK images in corpus/manifest.json; each uses the build of the tool that
+         users of that runtime get. -->
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MigrationGuard.Tool\MigrationGuard.Tool.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MigrationGuard.Corpus.Tests" />
+  </ItemGroup>
+
+</Project>
