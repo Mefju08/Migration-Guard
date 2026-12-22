@@ -203,7 +203,7 @@ not apply to the configured provider stays silent.
 
 ### Reversibility & analyzability
 - **MC0009** (Warning) `Down()` destroys data relative to `Up()` (e.g. Up adds a column,
-  Down drops it — acceptable but flag when Up ran a data backfill).
+  Down drops it — acceptable but flag when Up ran a data backfill of that column or table).
 - **MC0010** (Info) Raw `SqlOperation` the tool cannot analyze — emit a notice so the
   human knows this migration was not fully checked. Do NOT attempt SQL parsing;
   a case-insensitive scan for `CREATE INDEX` without `CONCURRENTLY` inside SqlOperation
@@ -293,7 +293,8 @@ is identical in both modes. Do not proceed to Phase 1 until this decision is wri
 - Keep the engine synchronous — there is no I/O in analysis.
 - Do not implement SQL parsing anywhere. Raw-SQL checks look at the start of a statement, using the one
   shared scan that splits on `;` outside literals and comments (MC0007, MC0009, and MC0010 for the
-  statements the tool itself recommends); MC0010's `CREATE INDEX` hint is a `Contains` check, max.
+  statements the tool itself recommends); MC0010's `CREATE INDEX` hint is a `Contains` check, max. MC0009 also looks
+  for a known table or column name as a whole word, only to rule a finding out.
 - README last (Phase 4), but keep a running `docs/NOTES.md` with decisions as you go.
 - If NuGet.org is reachable, check that the `MigrationGuard` package ID is free
   (`dotnet package search MigrationGuard --exact-match`); if taken or unreachable,
