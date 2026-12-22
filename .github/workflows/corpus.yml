@@ -73,8 +73,8 @@ jobs:
             ]
           }]' corpus/manifest.json > "$RUNNER_TEMP/own.json"
           bash corpus/run/project.sh "$RUNNER_TEMP/own.json" "$GITHUB_REPOSITORY" "$RUNNER_TEMP/runner" results
-          dotnet "$RUNNER_TEMP/runner/net11.0/MigrationGuard.Corpus.dll" summary "$RUNNER_TEMP/own.json" results
-          jq --exit-status '[.contexts[].migrations | length > 0] | length == 3 and all' results/*/result.json
+          dotnet "$RUNNER_TEMP/runner/net11.0/MigrationGuard.Corpus.dll" summary "$RUNNER_TEMP/own.json" results "$GITHUB_REPOSITORY"
+          dotnet "$RUNNER_TEMP/runner/net11.0/MigrationGuard.Corpus.dll" analyzed "$RUNNER_TEMP/own.json" results "$GITHUB_REPOSITORY"
 
   analyze:
     needs: prepare
@@ -120,18 +120,18 @@ jobs:
       - name: Upload the result
         uses: actions/upload-artifact@v4
         with:
-          name: result-${{ env.directory }}
-          path: results/
+          name: ${{ env.directory }}
+          path: results/${{ env.directory }}/
 
       # Last, so that the artifact says why.
       - name: The project was analyzed
-        run: |
-          jq --exit-status '.stage == "done"' results/*/run.json
-          jq --exit-status 'all(.contexts[]; .migrations != [])' results/*/result.json
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: dotnet "$RUNNER_TEMP/runner/net11.0/MigrationGuard.Corpus.dll" analyzed corpus/manifest.json results "$PROJECT"
 
   # The results come from code we do not trust. This job runs none of it and treats the files as data.
   report:
-    needs: analyze
+    needs: [prepare, analyze]
     if: ${{ !cancelled() && needs.analyze.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -153,17 +153,18 @@ jobs:
       - name: Publish the runner
         run: bash corpus/run/publish-runner.sh "$RUNNER_TEMP/runner"
 
+      # Every artifact goes to a directory with its own name, so the files of one project cannot replace those of another.
       - name: Download the results
         uses: actions/download-artifact@v4
         with:
-          pattern: result-*
+          pattern: '*'
           path: results
-          merge-multiple: true
 
       - name: Check the results and write the summary
+        env:
+          PROJECTS: ${{ needs.prepare.outputs.projects }}
         run: |
           set -euo pipefail
-          # The size was checked too, but on the machines that ran the code.
-          test -z "$(find results -size +20000000c)" || { echo "::error::a result is too large"; exit 1; }
-          dotnet "$RUNNER_TEMP/runner/net11.0/MigrationGuard.Corpus.dll" summary corpus/manifest.json results > summary.md
+          mapfile -t projects < <(jq --raw-output '.[]' <<< "$PROJECTS")
+          dotnet "$RUNNER_TEMP/runner/net11.0/MigrationGuard.Corpus.dll" summary corpus/manifest.json results "${projects[@]}" > summary.md
           cat summary.md >> "$GITHUB_STEP_SUMMARY"

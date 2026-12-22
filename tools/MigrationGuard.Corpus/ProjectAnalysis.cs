@@ -23,9 +23,10 @@ internal static class ProjectAnalysis
             return released;
 
         ContextResult withAspNetCore = Start(repository, assembly, context, engine, withAspNetCore: true);
-        return withAspNetCore.Migrations.Count > released.Migrations.Count
+        ContextResult better = withAspNetCore.Migrations.Count > released.Migrations.Count
             ? withAspNetCore with { NeedsAspNetCore = true }
-            : released;
+            : released with { Errors = [.. released.Errors.Union(withAspNetCore.Errors)] };
+        return better with { Errors = [.. better.Errors.Take(ResultCheck.MaxErrors)] };
     }
 
     private static ContextResult Start(string repository, string assembly, string context, string engine, bool withAspNetCore)
@@ -43,7 +44,8 @@ internal static class ProjectAnalysis
                 Environment.ProcessPath!,
                 ["exec", "--runtimeconfig", runtimeConfig, runner, ContextCommand, repository, output, assembly, context, engine]);
             process.WaitForExit();
-            return process.ExitCode == 0
+            // A migration can also end the process with the exit code of a success.
+            return process.ExitCode == 0 && File.Exists(output)
                 ? JsonSerializer.Deserialize<ContextResult>(File.ReadAllText(output), CorpusJson.Options)!
                 : new ContextResult(
                     context, engine, null, null, false,

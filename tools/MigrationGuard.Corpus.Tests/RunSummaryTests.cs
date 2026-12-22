@@ -6,7 +6,7 @@ public sealed class RunSummaryTests : IDisposable
 {
     private static readonly Manifest Manifest = new(
         new Dictionary<string, string>(),
-        [Project("owner/first", "AppDb"), Project("owner/second", "AppDb"), Project("owner/not-run", "AppDb")]);
+        [.. new[] { "owner/first", "owner/second", "owner/not-run" }.Select(ResultCheckTests.NewProject)]);
 
     private readonly string _results = Directory.CreateTempSubdirectory("corpus-").FullName;
 
@@ -20,7 +20,7 @@ public sealed class RunSummaryTests : IDisposable
             """{ "id": "20260104000000_Fourth", "file": null, "operations": ["AddColumnOperation"], "unanalyzedSql": 0 }"""));
         Write("owner_first", Run("owner/first", "done", "exited 0"), result);
 
-        string summary = RunSummary.Render(Manifest, _results);
+        string summary = Render();
 
         // 3 migrations and 1 unreadable; 5 operations; 2 migrations and 2 operations are raw SQL, 1 of them analyzed.
         Assert.Contains("| `owner/first` | `AppDb` | postgresql | 10.0.16.0 | 3 | 1 | 5 | 66.7% | 40.0% | 20.0% | 1 | 0 |", summary);
@@ -35,7 +35,7 @@ public sealed class RunSummaryTests : IDisposable
         run["refusedHosts"] = new JsonArray("feed.example.com");
         Write("owner_second", run, result: null);
 
-        string summary = RunSummary.Render(Manifest, _results);
+        string summary = Render();
 
         Assert.Contains("| `owner/second` | restore | exited 1 | `NU1301` | `feed.example.com` |", summary);
     }
@@ -51,7 +51,7 @@ public sealed class RunSummaryTests : IDisposable
         run[property] = value;
         Write("owner_second", run, result: null);
 
-        Assert.Throws<FormatException>(() => RunSummary.Render(Manifest, _results));
+        Assert.Throws<FormatException>(() => Render());
     }
 
     [Theory]
@@ -63,7 +63,7 @@ public sealed class RunSummaryTests : IDisposable
         run[property] = new JsonArray("a|b");
         Write("owner_second", run, result: null);
 
-        Assert.Throws<FormatException>(() => RunSummary.Render(Manifest, _results));
+        Assert.Throws<FormatException>(() => Render());
     }
 
     /// <summary>A finished run without a result would look like a project without findings.</summary>
@@ -72,14 +72,47 @@ public sealed class RunSummaryTests : IDisposable
     {
         Write("owner_first", Run("owner/first", "done", "exited 0"), result: null);
 
-        Assert.Throws<FormatException>(() => RunSummary.Render(Manifest, _results));
+        Assert.Throws<FormatException>(() => Render());
     }
 
-    public void Dispose() => Directory.Delete(_results, recursive: true);
+    /// <summary>The machine can disappear before it uploads anything.</summary>
+    [Fact]
+    public void ASelectedProjectWithoutAnyResult_IsShown()
+    {
+        Write("owner_first", Run("owner/first", "restore", "exited 1"), result: null);
 
-    private static CorpusProject Project(string name, string context) => new(
-        name, new string('a', 40), "MIT", "included", null, "10.0", new Dictionary<string, string>(),
-        [new CorpusTarget("src/Data.csproj", "net10.0", [new CorpusContext(context, "postgresql")])]);
+        Assert.Contains("| `owner/second` | - | no result | - | - | - | - |", Render());
+    }
+
+    [Theory]
+    [InlineData("done", "could not analyze: Exception", true)]
+    [InlineData("analyze", null, false)]
+    [InlineData("done", "analysis failed: ArgumentException", false)]
+    public void AProjectIsAnalyzed_WhenEveryStageAndEveryRuleWorked(string stage, string? error, bool analyzed)
+    {
+        JsonNode result = ResultCheckTests.Valid();
+        result["contexts"]![0]!["errors"] = new JsonArray(error);
+        Write("owner_first", Run("owner/first", stage, "exited 0"), error is null ? null : result);
+
+        Assert.Equal(analyzed, RunSummary.IsAnalyzed(Manifest, _results, "owner/first"));
+    }
+
+    /// <summary>It would look like a project without findings.</summary>
+    [Fact]
+    public void AContextWithoutMigrations_IsNotAnalyzed()
+    {
+        JsonNode result = ResultCheckTests.Valid();
+        result["contexts"]![0]!["migrations"]!.AsArray().Clear();
+        result["contexts"]![0]!["findings"]!.AsArray().Clear();
+        Write("owner_first", Run("owner/first", "done", "exited 0"), result);
+
+        Assert.False(RunSummary.IsAnalyzed(Manifest, _results, "owner/first"));
+        Assert.False(RunSummary.IsAnalyzed(Manifest, _results, "owner/second"));
+    }
+
+    private string Render() => RunSummary.Render(Manifest, _results, ["owner/first", "owner/second"]);
+
+    public void Dispose() => Directory.Delete(_results, recursive: true);
 
     private static JsonNode Run(string project, string stage, string outcome) => new JsonObject
     {

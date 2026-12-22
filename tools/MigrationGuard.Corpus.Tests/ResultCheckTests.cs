@@ -5,9 +5,7 @@ namespace MigrationGuard.Corpus.Tests;
 /// <summary>A result is data from code we do not trust, and it ends up in a public page.</summary>
 public class ResultCheckTests
 {
-    private static readonly CorpusProject Project = new(
-        "owner/name", new string('a', 40), "MIT", "included", null, "10.0", new Dictionary<string, string>(),
-        [new CorpusTarget("src/Data/Data.csproj", "net10.0", [new CorpusContext("AppDb", "postgresql")])]);
+    private static readonly CorpusProject Project = NewProject("owner/name");
 
     [Fact]
     public void AResultOfTheRunner_IsAccepted()
@@ -67,6 +65,20 @@ public class ResultCheckTests
     public void ANumber_ThatTheRunnerWouldNotWrite_IsRefused(string path, int value) =>
         AssertRefused(path, value);
 
+    /// <summary>They are printed, and GitHub drops a summary of more than 1 MiB, also the parts of other projects.</summary>
+    [Theory]
+    [InlineData(50, true)]
+    [InlineData(51, false)]
+    public void TheNumberOfErrors_IsLimited(int count, bool accepted)
+    {
+        JsonNode result = Valid();
+        result["contexts"]![0]!["errors"] = new JsonArray([.. Enumerable.Range(0, count).Select(i => (JsonNode)$"missing assembly A{i}")]);
+
+        Exception? refused = Record.Exception(() => ResultCheck.Read(result.ToJsonString(), Project));
+
+        Assert.Equal(accepted, refused is null);
+    }
+
     [Fact]
     public void AMissingOrRepeatedContext_IsRefused()
     {
@@ -103,6 +115,28 @@ public class ResultCheckTests
         refused = Assert.Throws<FormatException>(() => ResultCheck.Read(result.ToJsonString(), Project));
         Assert.DoesNotContain("canary", refused.Message);
     }
+
+    [Fact]
+    public void AFileThatIsTooLarge_IsNotRead()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            using (FileStream file = File.OpenWrite(path))
+                file.SetLength(20_000_001);
+
+            Assert.Throws<FormatException>(() => ResultCheck.ReadFile(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>One DbContext, <c>AppDb</c> on PostgreSQL, like in <see cref="Valid"/>.</summary>
+    internal static CorpusProject NewProject(string name) => new(
+        name, new string('a', 40), "MIT", "included", null, "10.0", new Dictionary<string, string>(),
+        [new CorpusTarget("src/Data/Data.csproj", "net10.0", [new CorpusContext("AppDb", "postgresql")])]);
 
     private static void AssertRefused(string path, JsonNode? value)
     {

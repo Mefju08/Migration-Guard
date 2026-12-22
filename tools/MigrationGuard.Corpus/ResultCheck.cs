@@ -11,6 +11,9 @@ namespace MigrationGuard.Corpus;
 /// </summary>
 internal static partial class ResultCheck
 {
+    /// <summary>Errors are printed, and GitHub drops a summary of more than 1 MiB with the numbers of every project.</summary>
+    public const int MaxErrors = 50;
+
     public static ProjectResult Read(string json, CorpusProject project)
     {
         ProjectResult result = Parse<ProjectResult>(json);
@@ -26,6 +29,13 @@ internal static partial class ResultCheck
         }
 
         return result;
+    }
+
+    /// <summary>corpus/run/sandbox.sh has the same limit, but it runs on the machine that ran the code.</summary>
+    public static string ReadFile(string path)
+    {
+        Require(new FileInfo(path).Length <= 20_000_000, "size of a file");
+        return File.ReadAllText(path);
     }
 
     /// <summary>Any reason not to accept the text becomes one exception without its content.</summary>
@@ -52,6 +62,7 @@ internal static partial class ResultCheck
     {
         Require(context.EfCore is null || VersionNumber().IsMatch(context.EfCore), "version of EF Core");
         Require(context.Provider is null || VersionNumber().IsMatch(context.Provider), "version of the provider");
+        Require(context.Errors.Count <= MaxErrors, "number of errors");
         Require(context.Errors.All(error => error is not null && ErrorText().IsMatch(error)), "error");
         Require(context.Unreadable.All(id => id is not null && MigrationId().IsMatch(id)), "unreadable migration");
 

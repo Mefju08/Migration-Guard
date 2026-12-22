@@ -90,7 +90,6 @@ fi
 
 # Only codes and names with a fixed form leave the logs.
 error_codes=
-refused_hosts=
 if [ "$stage" != "done" ]; then
   error_codes=$(cat "$workspace"/{online,offline}.log 2> /dev/null \
     | grep --text --only-matching --extended-regexp 'error [A-Z]{2,10}[0-9]{2,5}\b' | cut --delimiter ' ' --fields 2 | sort --unique | head --lines 10 || true)

@@ -11,7 +11,8 @@ internal static class Program
 
         Outside of it, on results of code we do not trust:
           check <manifest.json> <project> <result.json> <checked.json>     writes the result again when it is valid
-          summary <manifest.json> <directory with results>                prints Markdown
+          summary <manifest.json> <directory with results> <project>...  prints Markdown
+          analyzed <manifest.json> <directory with results> <project>    exit code 0 when every DbContext was analyzed
         """;
 
     private static int Main(string[] args)
@@ -29,12 +30,15 @@ internal static class Program
                     return 0;
 
                 case ["check", var manifest, var project, var result, var output]:
-                    Write(output, ResultCheck.Read(File.ReadAllText(result), Manifest.Load(manifest).Find(project)));
+                    Write(output, ResultCheck.Read(ResultCheck.ReadFile(result), Manifest.Load(manifest).Find(project)));
                     return 0;
 
-                case ["summary", var manifest, var directory]:
-                    Console.Write(RunSummary.Render(Manifest.Load(manifest), directory));
+                case ["summary", var manifest, var directory, .. { Length: > 0 } projects]:
+                    Console.Write(RunSummary.Render(Manifest.Load(manifest), directory, projects));
                     return 0;
+
+                case ["analyzed", var manifest, var directory, var project]:
+                    return RunSummary.IsAnalyzed(Manifest.Load(manifest), directory, project) ? 0 : 1;
 
                 default:
                     Console.Error.WriteLine(Usage);

@@ -25,6 +25,15 @@ public sealed class Scope : IServiceScope
 
 public class WebContext(DbContextOptions<WebContext> options) : DbContext(options);
 
+public class ExitContext(DbContextOptions<ExitContext> options) : DbContext(options);
+
+[DbContext(typeof(ExitContext))]
+[Migration("20261222120000_Exits")]
+public class Exits : Migration
+{
+    protected override void Up(MigrationBuilder migrationBuilder) => Environment.Exit(0);
+}
+
 [DbContext(typeof(WebContext))]
 [Migration("20261222120000_DropLegacy")]
 public class DropLegacy : Migration
@@ -39,6 +48,15 @@ public class Fails : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder) => throw new InvalidOperationException("secret text");
 }
+
+[DbContext(typeof(WebContext))]
+[Migration("20261222120150_FailsOddly")]
+public class FailsOddly : Migration
+{
+    protected override void Up(MigrationBuilder migrationBuilder) => throw new Błąd<int>();
+}
+
+public class Błąd<T> : Exception;
 
 [DbContext(typeof(WebContext))]
 [Migration("20261222120200_Prints")]

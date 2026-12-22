@@ -11,6 +11,9 @@ namespace MigrationGuard.Corpus;
 /// </summary>
 internal static partial class ContextAnalysis
 {
+    /// <summary>How the error starts when a rule failed: the context then has no findings, but it is not clean.</summary>
+    public const string AnalysisFailed = "analysis failed";
+
     public static ContextResult Run(string assemblyPath, string context, string engine, string repository)
     {
         var recorder = new Recorder();
@@ -67,7 +70,7 @@ internal static partial class ContextAnalysis
             catch (Exception ex)
             {
                 // The tool ends here too. The project stays in the corpus as one it cannot analyze.
-                errors.Add($"analysis failed: {ex.GetType().Name}");
+                errors.Insert(0, $"{AnalysisFailed}: {ex.GetType().Name}");
             }
         }
 
@@ -128,7 +131,7 @@ internal static partial class ContextAnalysis
     private static IEnumerable<string> Describe(string error)
     {
         IEnumerable<string> failures = Failure().Matches(error).Select(match =>
-            match.Groups["exception"] is { Success: true } exception ? $"could not analyze: {exception.Value}"
+            match.Groups["exception"] is { Success: true } exception ? $"could not analyze: {NotInAName().Replace(exception.Value, "_")}"
             : match.Groups["context"].Success ? "DbContext not found"
             : match.Groups["message"].Value.Trim());
         IEnumerable<string> missing = MissingAssembly().Matches(error).Select(match => $"missing assembly {match.Groups["name"].Value}");
@@ -136,9 +139,13 @@ internal static partial class ContextAnalysis
     }
 
     [GeneratedRegex(
-        @"^(could not analyze: [^:\r\n]+: (?<exception>\w+):|migration-check error: ((?<context>DbContext '.*' not found)|(?<message>[A-Za-z ]+)))",
+        @"^(could not analyze: [^:\r\n]+: (?<exception>[^:\r\n]{1,100}):|migration-check error: ((?<context>DbContext '.*' not found)|(?<message>[A-Za-z ]+)))",
         RegexOptions.Multiline | RegexOptions.CultureInvariant)]
     private static partial Regex Failure();
+
+    /// <summary>The name of a type can have any letters, and a generic one has a backtick.</summary>
+    [GeneratedRegex("[^A-Za-z0-9_]", RegexOptions.CultureInvariant)]
+    private static partial Regex NotInAName();
 
     [GeneratedRegex(@"Could not load file or assembly '(?<name>[A-Za-z0-9_.-]{1,100})", RegexOptions.CultureInvariant)]
     private static partial Regex MissingAssembly();

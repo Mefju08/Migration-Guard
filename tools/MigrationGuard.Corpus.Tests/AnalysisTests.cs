@@ -68,9 +68,20 @@ public class AnalysisTests
     {
         ContextResult result = Assert.Single(WebApplication.Value.Contexts);
 
-        Assert.Equal(["20261222120100_Fails"], result.Unreadable);
-        Assert.Equal(["could not analyze: InvalidOperationException"], result.Errors);
+        Assert.Equal(["20261222120100_Fails", "20261222120150_FailsOddly"], result.Unreadable);
+        // The second one is a generic type with letters that ResultCheck does not accept.
+        Assert.Equal(["could not analyze: InvalidOperationException", "could not analyze: B__d_1"], result.Errors);
         Assert.DoesNotContain("secret", JsonSerializer.Serialize(result, CorpusJson.Options));
+    }
+
+    [Fact]
+    public void AMigrationThatEndsTheProcess_IsAnError_AndTheOthersAreAnalyzed()
+    {
+        ProjectResult project = Analyze(Built.WebFixture, ("ExitContext", "postgresql"), ("WebContext", "postgresql"));
+
+        Assert.Empty(project.Contexts[0].Migrations);
+        Assert.Contains("the analysis ended with exit code 0", project.Contexts[0].Errors);
+        Assert.NotEmpty(project.Contexts[1].Migrations);
     }
 
     [Fact]
