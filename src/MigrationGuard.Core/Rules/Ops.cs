@@ -100,6 +100,12 @@ internal static partial class Ops
     /// the statements the tool itself recommends. Shared by MC0010 and the coverage counts.</summary>
     public static bool IsUnanalyzedSql(MigrationOperation op) => op is SqlOperation sql && !IsOwnAdvice(sql);
 
+    /// <summary>True when the provider's value generation strategy makes the column an identity or serial one.</summary>
+    public static bool HasIdentityStrategy(MigrationOperation operation, string annotationName) =>
+        operation.FindAnnotation(annotationName)?.Value?.ToString() is { } strategy
+        && (strategy.Contains("Identity", StringComparison.OrdinalIgnoreCase)
+            || strategy.Contains("Serial", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>True when the operation carries the boolean annotation set to <c>true</c> — the condition
     /// the providers' SQL generators test.</summary>
     public static bool HasTrueAnnotation(MigrationOperation op, string? annotationName) =>

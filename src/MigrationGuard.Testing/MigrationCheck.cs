@@ -13,7 +13,7 @@ public static class MigrationCheck
 {
     /// <summary>
     /// Assert with default options. The provider is auto-detected from the migrations assembly's
-    /// references (Npgsql / SQL Server / Pomelo) unless you configure one via the overload; if it cannot
+    /// references (Npgsql, SQL Server, or Pomelo, Microting or Oracle for MySQL) unless you configure one via the overload; if it cannot
     /// be detected (ambiguous or absent), only provider-agnostic rules run.
     /// </summary>
     public static void Assert<TContext>() where TContext : DbContext =>
@@ -48,11 +48,10 @@ public static class MigrationCheck
         configure?.Invoke(options);
         Assembly migrationsAssembly = options.MigrationsAssembly ?? typeof(TContext).Assembly;
 
-        // Auto-detect the provider only when the caller left it unset — before Build/Load, so the
-        // detected ActiveProvider still drives which provider-specific annotations materialize
-        // (MC0014). An explicit DbProvider.Unknown() is non-null and correctly suppresses detection.
+        // Before Build/Load, so that ActiveProvider in a migration is the one of the deployment. An explicit
+        // DbProvider.Unknown() is non-null and correctly suppresses detection.
         string? detectionNote = null;
-        if (options.Provider is null && ProviderDetector.TryDetect(migrationsAssembly) is { } detection)
+        if (ProviderDetector.Resolve(options.Provider, migrationsAssembly) is { } detection)
         {
             options.Provider = detection.Provider;
             detectionNote = detection.Note;

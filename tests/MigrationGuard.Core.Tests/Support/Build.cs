@@ -131,6 +131,11 @@ internal static class Build
     public static AddColumnOperation MySqlIdentityColumn(string table, string name, string strategy = "IdentityColumn") =>
         Annotated(new AddColumnOperation { Table = table, Name = name, ClrType = typeof(int) }, "MySql:ValueGenerationStrategy", strategy);
 
+    /// <summary>The same column from a migration made with Oracle's provider.</summary>
+    public static AddColumnOperation OracleMySqlIdentityColumn(string table, string name) =>
+        Annotated(
+            new AddColumnOperation { Table = table, Name = name, ClrType = typeof(int) }, "MySQL:ValueGenerationStrategy", "IdentityColumn");
+
     public static AddColumnOperation ColumnOfType(string table, string name, string columnType) =>
         new() { Table = table, Name = name, ClrType = typeof(string), ColumnType = columnType, IsNullable = true };
 

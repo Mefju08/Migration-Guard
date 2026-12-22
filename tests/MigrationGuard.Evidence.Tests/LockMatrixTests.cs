@@ -5,7 +5,7 @@ namespace MigrationGuard.Evidence.Tests;
 public sealed class LockMatrixTests
 {
     private static readonly IReadOnlyList<LockLab.Evidence> Recorded =
-        [.. EvidenceFiles.ReadAll().Where(e => e.EfCoreMajor == LockLab.Evidence.ReferenceEfCoreMajor)];
+        [.. EvidenceFiles.ReadAll().Where(e => e.Build is null)];
 
     [Fact]
     public void Versions_with_the_same_result_share_a_row() =>
@@ -28,6 +28,16 @@ public sealed class LockMatrixTests
         Assert.Contains(
             "| Create an index | 19 | – | – | – | – | Error | **not measured** |",
             Render(WithCreateIndex("19", _ => null)));
+
+    [Fact]
+    public void Another_provider_has_a_row_only_where_its_result_differs()
+    {
+        string page = Render(EvidenceFiles.ReadAll());
+
+        Assert.Contains("| Add a stored generated column | 8.4, 9.7, EF Core 8 with Pomelo | ALGORITHM=COPY, LOCK=SHARED |", page);
+        Assert.Contains("| Add a stored generated column | 8.4, 9.7, EF Core 8 with Oracle's provider | ALGORITHM=INSTANT |", page);
+        Assert.Contains("| Rename a table | 8.4, 9.7 | ALGORITHM=INSTANT |", page);
+    }
 
     private static string Render(IReadOnlyList<LockLab.Evidence> evidence) => LockMatrix.Render(evidence, EvidenceFiles.ReadTransactions());
 

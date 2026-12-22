@@ -16,6 +16,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\MigrationGuard.Testing\MigrationGuard.Testing.csproj" />
     <ProjectReference Include="..\MigrationGuard.Fixtures\MigrationGuard.Fixtures.csproj" />
+    <!-- The same context for two providers, so the types need an alias. -->
+    <ProjectReference Include="..\MigrationGuard.FixturesPomelo\MigrationGuard.FixturesPomelo.csproj" Aliases="Pomelo" />
+    <ProjectReference Include="..\MigrationGuard.FixturesOracle\MigrationGuard.FixturesOracle.csproj" Aliases="Oracle" />
     <!-- Real references (loaded in-process) so the split-layout tests can name SplitContext and the
          migrations assembly directly. -->
     <ProjectReference Include="..\MigrationGuard.SplitFixtures.Domain\MigrationGuard.SplitFixtures.Domain.csproj" />

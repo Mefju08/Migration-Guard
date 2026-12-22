@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
+
 namespace MigrationGuard.Core;
 
 /// <summary>
@@ -6,10 +8,17 @@ namespace MigrationGuard.Core;
 /// whether it permits concurrent DML. MySQL is unusually online: creating or dropping an index and
 /// adding a column are metadata-only, so several rules that fire on PostgreSQL stay silent here.
 /// MariaDB is intentionally NOT covered by this profile — its online-DDL history differs and is not
-/// verified. <paramref name="version"/> is the major version (8 = MySQL 8.0+).
+/// verified. The version is the major one (8 = MySQL 8.0+).
 /// </summary>
 public sealed class MySqlProfile : ProviderProfile
 {
+    private const string PomeloProvider = "Pomelo.EntityFrameworkCore.MySql";
+    private const string OracleProvider = "MySql.EntityFrameworkCore";
+
+    /// <summary>The EF Core providers for MySQL. Microting continues Pomelo; before 10.0.6 it also has Pomelo's name.</summary>
+    internal static IReadOnlyList<string> KnownProviders { get; } =
+        [PomeloProvider, "Microting.EntityFrameworkCore.MySql", OracleProvider];
+
     /// <summary>MySQL 8.0 made ADD COLUMN an INSTANT, metadata-only operation (INSTANT from 8.0.12).</summary>
     private const int InstantAddColumnVersion = 8;
 
@@ -17,13 +26,17 @@ public sealed class MySqlProfile : ProviderProfile
     /// only the major version.</summary>
     private const int EnforcedCheckVersion = 8;
 
-    public MySqlProfile(int version) => Version = version;
+    /// <param name="version">Major version of the server.</param>
+    /// <param name="activeProvider">Name of the EF Core provider the migrations run with. It counts only when the
+    /// migrations assembly does not reference exactly one provider for MySQL; otherwise that one's name is used.</param>
+    public MySqlProfile(int version, string activeProvider = PomeloProvider) =>
+        (Version, ActiveProvider) = (version, activeProvider);
 
     public int Version { get; }
 
     public override string DisplayName => "MySQL";
 
-    public override string ActiveProvider => "Pomelo.EntityFrameworkCore.MySql";
+    public override string ActiveProvider { get; }
 
     // Intentionally silent (conservative defaults kept), each for a verified reason:
     //   MC0003 — "The table remains available for read and write operations while the index is being
@@ -132,19 +145,25 @@ public sealed class MySqlProfile : ProviderProfile
 
     // MC0013 — "ADD COLUMN is not an in-place operation for stored columns ... the table is rebuilt"
     // and concurrent DML is not permitted. Error. A VIRTUAL generated column is instant and is not
-    // flagged (the rule only fires on IsStored).
-    public override bool AddStoredGeneratedColumnRewrites => true;
+    // flagged (the rule only fires on IsStored). Oracle's provider leaves the word STORED out of the statement, so with
+    // it every generated column is virtual (measured, docs/evidence/lock-matrix.md).
+    public override bool AddStoredGeneratedColumnRewrites => ActiveProvider != OracleProvider;
 
     public override string? AddStoredGeneratedColumnSafeAlternative =>
         "Adding a STORED generated column rebuilds the table and blocks concurrent writes. Use a VIRTUAL " +
         "generated column (computed on read, no rewrite) or add a plain column and backfill it in batches.";
 
     // MC0014 — "Concurrent DML is not permitted when adding an auto-increment column. Data is
-    // reorganized substantially, making it an expensive operation." Error. Pomelo marks the column with
-    // MySql:ValueGenerationStrategy (its value contains "IdentityColumn", matched by the rule).
+    // reorganized substantially, making it an expensive operation." Error.
     public override bool AddIdentityColumnRewrites => true;
 
-    public override string? IdentityValueGenerationAnnotation => "MySql:ValueGenerationStrategy";
+    // Annotation names are case-sensitive: the first is from Pomelo and Microting, the second from Oracle's provider.
+    // The latter leaves AUTO_INCREMENT out when the column also has a default, and `migrations add` writes one for
+    // every column of an existing table (measured). What is left is a plain column.
+    public override bool IsIdentityColumn(AddColumnOperation operation) =>
+        Ops.HasIdentityStrategy(operation, "MySql:ValueGenerationStrategy")
+        || (operation is { DefaultValue: null, DefaultValueSql: null }
+            && Ops.HasIdentityStrategy(operation, "MySQL:ValueGenerationStrategy"));
 
     public override string? AddIdentityColumnSafeAlternative =>
         "Adding an AUTO_INCREMENT column blocks concurrent writes and rebuilds the table. A plain column that is " +

@@ -230,7 +230,8 @@ public sealed class PostgreSqlProfile : ProviderProfile
 
     public override bool AddIdentityColumnRewrites => true;
 
-    public override string? IdentityValueGenerationAnnotation => "Npgsql:ValueGenerationStrategy";
+    public override bool IsIdentityColumn(AddColumnOperation operation) =>
+        Ops.HasIdentityStrategy(operation, "Npgsql:ValueGenerationStrategy");
 
     public override string? AddIdentityColumnSafeAlternative =>
         "Adding an identity column rewrites the table. Add a plain nullable column, attach a sequence with " +

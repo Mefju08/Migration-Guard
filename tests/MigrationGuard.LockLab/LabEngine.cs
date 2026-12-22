@@ -10,13 +10,14 @@ namespace MigrationGuard.LockLab;
 
 /// <summary>A database engine the lab knows: its supported versions, its cases, how EF Core talks to it and how it
 /// is measured.</summary>
+/// <param name="Profile">What the rules know about a major version of the server and the EF Core provider with this name.</param>
 /// <param name="CommitsEachStatement">DDL ends the transaction, so every statement is a step of its own.</param>
 public sealed record LabEngine(
     string Name,
     string DisplayName,
     IReadOnlyList<string> Versions,
     IReadOnlyList<LabCase> Cases,
-    Func<int, ProviderProfile> Profile,
+    Func<int, string, ProviderProfile> Profile,
     Func<string, DbContextOptions> Options,
     Func<string, Task<Lab>> StartLab,
     string Method,
@@ -24,21 +25,35 @@ public sealed record LabEngine(
 {
     /// <summary>Versions their vendor supports when the tool is released; for MySQL, the LTS ones.</summary>
     public static LabEngine PostgreSql { get; } = new(
-        "postgresql", "PostgreSQL", ["15", "16", "17", "18", "19"], PostgreSqlCases.All, DbProvider.PostgreSql,
+        "postgresql", "PostgreSQL", ["15", "16", "17", "18", "19"], PostgreSqlCases.All,
+        (version, _) => DbProvider.PostgreSql(version),
         _ => new DbContextOptionsBuilder().UseNpgsql("Host=unused").Options,
         async version => await PostgreSqlLab.StartAsync(version), PostgreSqlLab.Method, CommitsEachStatement: false);
 
     public static LabEngine MySql { get; } = new(
-        "mysql", "MySQL", ["8.4", "9.7"], MySqlCases.All, DbProvider.MySql,
+        "mysql", "MySQL", ["8.4", "9.7"], MySqlCases.All,
+        (version, provider) => new MySqlProfile(version, provider),
         version => new DbContextOptionsBuilder()
             .UseMySql("Server=unused", new MySqlServerVersion(System.Version.Parse(version))).Options,
         async version => await MySqlLab.StartAsync(version), MySqlLab.Method, CommitsEachStatement: true);
 
     public static IReadOnlyList<LabEngine> All { get; } = [PostgreSql, MySql];
 
+    /// <summary>With an entry for every EF Core provider this build has; the one in <see cref="All"/> comes first.</summary>
+    public static IReadOnlyList<LabEngine> WithEveryProvider { get; } =
+    [
+        .. All,
+#if !NET11_0_OR_GREATER
+        MySql with { Options = _ => new DbContextOptionsBuilder().UseMySQL("Server=unused").Options },
+#endif
+    ];
+
     public static LabEngine Find(string name) =>
         All.FirstOrDefault(engine => engine.Name == name)
         ?? throw new ArgumentException($"Unknown engine '{name}'; known: {string.Join(", ", All.Select(e => e.Name))}.");
+
+    public static IReadOnlyList<LabEngine> WithEveryProviderOf(string name) =>
+        [.. WithEveryProvider.Where(engine => engine.Name == Find(name).Name)];
 
     public static int MajorOf(string version) => int.Parse(version.Split('.')[0]);
 

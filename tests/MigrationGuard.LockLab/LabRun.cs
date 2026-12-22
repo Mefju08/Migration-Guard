@@ -9,7 +9,11 @@ public static class LabRun
 {
     public static int EfCoreMajor => Version.Parse(PackageVersion.Of(typeof(Migration).Assembly)).Major;
 
-    /// <summary>Null when this EF Core generates the same SQL as the reference for every case.</summary>
+    /// <summary>The <see cref="Evidence.Build"/> of what this program measures.</summary>
+    public static string? BuildFor(LabEngine engine, string version) =>
+        Evidence.BuildOf(EfCoreMajor, engine.ProviderAssembly(version).GetName().Name!);
+
+    /// <summary>Null when this build generates the same SQL as the reference for every case.</summary>
     public static async Task<Evidence?> MeasureAsync(LabEngine engine, string version)
     {
         IReadOnlyList<LabCase> cases = CasesToMeasure(engine, version);
@@ -34,15 +38,15 @@ public static class LabRun
         };
     }
 
-    /// <summary>Every case with the reference EF Core; with another one, the cases that get other SQL.</summary>
+    /// <summary>Every case with the reference build; with another one, the cases that get other SQL.</summary>
     public static IReadOnlyList<LabCase> CasesToMeasure(LabEngine engine, string version)
     {
         IEnumerable<LabCase> cases = engine.MeasuredCasesFor(version);
-        if (EfCoreMajor == Evidence.ReferenceEfCoreMajor)
+        if (BuildFor(engine, version) is null)
             return [.. cases];
 
         Evidence reference = EvidenceFiles.Read(Path.Combine(
-            EvidenceFiles.DataDirectory, Evidence.FileNameOf(engine.Name, version, Evidence.ReferenceEfCoreMajor)));
+            EvidenceFiles.DataDirectory, Evidence.FileNameOf(engine.Name, version, build: null)));
         return [.. cases.Where(c => !HasSameSql(reference, engine, c))];
     }
 

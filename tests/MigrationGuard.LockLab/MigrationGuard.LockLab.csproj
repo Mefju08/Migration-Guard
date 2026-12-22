@@ -12,6 +12,8 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="8.0.34" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.11" />
     <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="8.0.3" />
+    <!-- Oracle's provider. It has no release for EF Core 11. -->
+    <PackageReference Include="MySql.EntityFrameworkCore" Version="8.0.31" />
     <!-- Lifts the version Pomelo floors, which carries GHSA-473q-m89c-ghf8 (as in MigrationGuard.Fixtures). -->
     <PackageReference Include="MySqlConnector" Version="2.6.1" />
   </ItemGroup>

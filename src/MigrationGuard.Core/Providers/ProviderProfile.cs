@@ -108,10 +108,10 @@ public abstract class ProviderProfile
     public virtual bool AddIdentityColumnRewrites => false;
 
     /// <summary>
-    /// Provider annotation that marks a column as identity/auto-increment (e.g. Npgsql's
-    /// <c>Npgsql:ValueGenerationStrategy</c>), or null when the provider is not modeled.
+    /// True when the new column is an identity or auto-increment one. EF Core has no property for that, only an
+    /// annotation of the provider (e.g. Npgsql's <c>Npgsql:ValueGenerationStrategy</c>).
     /// </summary>
-    public virtual string? IdentityValueGenerationAnnotation => null;
+    public virtual bool IsIdentityColumn(AddColumnOperation operation) => false;
     public virtual string? AddIdentityColumnSafeAlternative => null;
 
     // MC0015 — ADD UNIQUE CONSTRAINT ---------------------------------------

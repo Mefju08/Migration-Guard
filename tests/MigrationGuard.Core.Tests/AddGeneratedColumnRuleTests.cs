@@ -47,6 +47,17 @@ public class AddGeneratedColumnRuleTests
     }
 
     [Fact]
+    public void Analyze_StoredGeneratedColumn_WithOraclesProvider_IsSilent()
+    {
+        // Measured: this provider leaves STORED out, so MySQL adds a virtual column, at once.
+        MigrationInfo migration = Build.Migration(
+            "007_Generated",
+            [Build.GeneratedColumn("Orders", "TotalWithTax", stored: true)]);
+
+        Assert.Empty(_rule.Analyze(migration, new AnalysisContext(new MySqlProfile(8, "MySql.EntityFrameworkCore"))));
+    }
+
+    [Fact]
     public void Analyze_VirtualGeneratedColumn_OnMySql_IsSilent()
     {
         // A VIRTUAL generated column is instant/in-place on MySQL — the rule only fires on IsStored.

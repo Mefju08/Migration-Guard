@@ -18,8 +18,9 @@ public static class LockMatrix
         ## How to read it
 
         - **Operation** is what a migration contains. The EF Core provider turns it into SQL, as in a deployment.
-        - **Versions**: one row stands for every listed version with the same result. EF Core 8 is the reference. When EF Core 11
-          generates other SQL for an operation, both have a row.
+        - **Versions**: one row stands for every listed version with the same result. The reference is EF Core 8, on MySQL with
+          Pomelo. An operation was also measured with EF Core 11 and with Oracle's provider for MySQL when they generate other
+          SQL for it. They have a row of their own only where the result differs.
         - **Lock** is the strongest one on each table that existed before the migration. `orders` is the table that is changed,
           unless the row says otherwise; `customers` is its parent.
         - **Reads** and **Writes** say whether another connection could read or change a row in the meantime. The connection
@@ -59,7 +60,7 @@ public static class LockMatrix
         foreach (LabEngine engine in LabEngine.All)
         {
             Evidence[] measured = [.. evidence.Where(e => e.Engine == engine.Name)
-                .OrderBy(e => engine.Versions.ToList().IndexOf(e.Version)).ThenBy(e => e.EfCoreMajor)];
+                .OrderBy(e => engine.Versions.ToList().IndexOf(e.Version)).ThenBy(e => e.Build, StringComparer.Ordinal)];
             Section(page, engine, measured);
         }
 
@@ -134,20 +135,33 @@ public static class LockMatrix
             [
                 .. evidence
                     .Where(e => labCase.AppliesTo(LabEngine.MajorOf(e.Version)))
-                    .Where(e => e.EfCoreMajor == Evidence.ReferenceEfCoreMajor || e.Cases.Any(c => c.Id == labCase.Id))
+                    .Where(e => e.Build is null || e.Cases.Any(c => c.Id == labCase.Id))
                     .Select(e => (e, Cells(labCase, e))),
             ];
 
+            // Other SQL with the same result is no news.
+            var reference = results.Where(r => r.Evidence.Build is null).ToDictionary(r => r.Evidence.Version, r => r.Cells);
+            results = [.. results.Where(r => r.Evidence.Build is null || reference[r.Evidence.Version] != r.Cells)];
+
             // The lines of a case differ only in what follows the versions, so equal ones become one row.
-            bool several = results.Select(r => r.Evidence.EfCoreMajor).Distinct().Count() > 1;
-            foreach (var group in results.GroupBy(r => (r.Evidence.EfCoreMajor, r.Cells)))
+            bool several = results.Select(r => r.Evidence.Build).Distinct().Count() > 1;
+            foreach (var group in results.GroupBy(r => (r.Evidence.Build, r.Cells)))
             {
                 string versions = VersionRange(engine, [.. group.Select(r => r.Evidence.Version)])
-                    + (several ? $", EF Core {group.Key.EfCoreMajor}" : "");
+                    + (several ? $", {BuildName(group.First().Evidence)}" : "");
                 page.Append(group.Key.Cells.Replace(VersionsPlaceholder, versions, StringComparison.Ordinal));
             }
         }
     }
+
+    /// <summary>Names the provider only on MySQL, which has several.</summary>
+    private static string BuildName(Evidence evidence) => $"EF Core {evidence.EfCoreMajor}" + evidence.Provider switch
+    {
+        "Pomelo.EntityFrameworkCore.MySql" => " with Pomelo",
+        "Microting.EntityFrameworkCore.MySql" => " with Microting",
+        Evidence.OracleProvider => " with Oracle's provider",
+        _ => "",
+    };
 
     private const string VersionsPlaceholder = "{versions}";
 

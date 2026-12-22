@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace MigrationGuard.LockLab;
 
-/// <summary>What one run of the lab found: one engine version, one EF Core generation. This is the file in
+/// <summary>What one run of the lab found: one engine version, one build of the lab. This is the file in
 /// <c>docs/evidence/data/</c>; it holds conclusions only, so that two runs on different machines are equal.</summary>
 public sealed record Evidence
 {
@@ -28,13 +28,23 @@ public sealed record Evidence
     [JsonIgnore]
     public int EfCoreMajor => System.Version.Parse(EfCore).Major;
 
+    /// <summary>Null for the reference, which has a result for every case: EF Core 8, on MySQL with Pomelo. Another
+    /// EF Core or provider has a file of its own, with only the cases it translates into other SQL.</summary>
     [JsonIgnore]
-    public string FileName => FileNameOf(Engine, Version, EfCoreMajor);
+    public string? Build => BuildOf(EfCoreMajor, Provider);
 
-    /// <summary>EF Core 8 is the reference and has a row for every case; a newer generation has its own file,
-    /// with only the cases it translates into other SQL.</summary>
-    public static string FileNameOf(string engine, string version, int efCoreMajor) =>
-        efCoreMajor == ReferenceEfCoreMajor ? $"{engine}-{version}.json" : $"{engine}-{version}-efcore-{efCoreMajor}.json";
+    [JsonIgnore]
+    public string FileName => FileNameOf(Engine, Version, Build);
+
+    public static string? BuildOf(int efCoreMajor, string provider) =>
+        provider == OracleProvider ? "oracle"
+        : efCoreMajor == ReferenceEfCoreMajor ? null
+        : $"efcore-{efCoreMajor}";
+
+    public static string FileNameOf(string engine, string version, string? build) =>
+        build is null ? $"{engine}-{version}.json" : $"{engine}-{version}-{build}.json";
+
+    public const string OracleProvider = "MySql.EntityFrameworkCore";
 
     public const int ReferenceEfCoreMajor = 8;
 

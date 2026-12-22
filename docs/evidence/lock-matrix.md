@@ -9,8 +9,9 @@ exact versions; why they decide about a rule is in [ADR-006](../adr/ADR-006-evid
 ## How to read it
 
 - **Operation** is what a migration contains. The EF Core provider turns it into SQL, as in a deployment.
-- **Versions**: one row stands for every listed version with the same result. EF Core 8 is the reference. When EF Core 11
-  generates other SQL for an operation, both have a row.
+- **Versions**: one row stands for every listed version with the same result. The reference is EF Core 8, on MySQL with
+  Pomelo. An operation was also measured with EF Core 11 and with Oracle's provider for MySQL when they generate other
+  SQL for it. They have a row of their own only where the result differs.
 - **Lock** is the strongest one on each table that existed before the migration. `orders` is the table that is changed,
   unless the row says otherwise; `customers` is its parent.
 - **Reads** and **Writes** say whether another connection could read or change a row in the meantime. The connection
@@ -217,8 +218,10 @@ limit is different for other character sets.
 |---|---|---|---|---|
 | 8.4 | 8.4.13 | 8.0.34 | Pomelo.EntityFrameworkCore.MySql 8.0.3 | [mysql-8.4.json](data/mysql-8.4.json) |
 | 8.4 | 8.4.13 | 11.0.1 | Microting.EntityFrameworkCore.MySql 11.0.1 | [mysql-8.4-efcore-11.json](data/mysql-8.4-efcore-11.json) |
+| 8.4 | 8.4.13 | 8.0.34 | MySql.EntityFrameworkCore 8.0.31.0 | [mysql-8.4-oracle.json](data/mysql-8.4-oracle.json) |
 | 9.7 | 9.7.4 | 8.0.34 | Pomelo.EntityFrameworkCore.MySql 8.0.3 | [mysql-9.7.json](data/mysql-9.7.json) |
 | 9.7 | 9.7.4 | 11.0.1 | Microting.EntityFrameworkCore.MySql 11.0.1 | [mysql-9.7-efcore-11.json](data/mysql-9.7-efcore-11.json) |
+| 9.7 | 9.7.4 | 8.0.34 | MySql.EntityFrameworkCore 8.0.31.0 | [mysql-9.7-oracle.json](data/mysql-9.7-oracle.json) |
 
 ### Operations
 
@@ -259,16 +262,21 @@ limit is different for other character sets.
 | [MC0012](../rules/MC0012.md) | Add a check constraint to a table from the same migration<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | | *step 2* | | none on an existing table | run | run | constant | | |
 | [MC0012](../rules/MC0012.md) | Create a table with a check constraint | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
-| [MC0013](../rules/MC0013.md) | Add a stored generated column | 8.4, 9.7 | ALGORITHM=COPY, LOCK=SHARED | run | **wait** | rewrites the table | Error | confirmed |
+| [MC0013](../rules/MC0013.md) | Add a stored generated column | 8.4, 9.7, EF Core 8 with Pomelo | ALGORITHM=COPY, LOCK=SHARED | run | **wait** | rewrites the table | Error | confirmed |
+| [MC0013](../rules/MC0013.md) | Add a stored generated column | 8.4, 9.7, EF Core 8 with Oracle's provider | ALGORITHM=INSTANT | run | run | constant | silent | correct silence |
 | [MC0013](../rules/MC0013.md) | Add a virtual generated column | 8.4, 9.7 | ALGORITHM=INSTANT | run | run | constant | silent | correct silence |
 | [MC0013](../rules/MC0013.md) | Add a stored generated column to a table from the same migration<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | | *step 2* | | none on an existing table | run | run | constant | | |
-| [MC0014](../rules/MC0014.md) | Add an AUTO_INCREMENT column as the primary key | 8.4, 9.7 | ALGORITHM=INPLACE, LOCK=SHARED | run | **wait** | rewrites the table | Error | confirmed |
-| [MC0014](../rules/MC0014.md) | The same with the `defaultValue: 0` that `migrations add` writes | 8.4, 9.7, EF Core 8 | – | – | – | error 1067: Invalid default value for 'extra' | Error | does not run |
-| [MC0014](../rules/MC0014.md) | The same with the `defaultValue: 0` that `migrations add` writes | 8.4, 9.7, EF Core 11 | ALGORITHM=INPLACE, LOCK=SHARED | run | **wait** | rewrites the table | Error | confirmed |
+| [MC0014](../rules/MC0014.md) | Add an AUTO_INCREMENT column as the primary key | 8.4, 9.7, EF Core 8 with Pomelo | ALGORITHM=INPLACE, LOCK=SHARED | run | **wait** | rewrites the table | Error | confirmed |
+| [MC0014](../rules/MC0014.md) | Add an AUTO_INCREMENT column as the primary key | 8.4, 9.7, EF Core 8 with Oracle's provider | – | – | – | error 1075: Incorrect table definition; there can be only one auto column and it must be defined as a key | Error | does not run |
+| [MC0014](../rules/MC0014.md) | The same with the `defaultValue: 0` that `migrations add` writes | 8.4, 9.7, EF Core 8 with Pomelo | – | – | – | error 1067: Invalid default value for 'extra' | Error | does not run |
+| [MC0014](../rules/MC0014.md) | The same with the `defaultValue: 0` that `migrations add` writes | 8.4, 9.7, EF Core 11 with Microting | ALGORITHM=INPLACE, LOCK=SHARED | run | **wait** | rewrites the table | Error | confirmed |
+| [MC0014](../rules/MC0014.md) | The same with the `defaultValue: 0` that `migrations add` writes | 8.4, 9.7, EF Core 8 with Oracle's provider | ALGORITHM=INSTANT | run | run | constant | silent | correct silence |
 | [MC0014](../rules/MC0014.md) | Add an AUTO_INCREMENT column that is not a key | 8.4, 9.7 | – | – | – | error 1075: Incorrect table definition; there can be only one auto column and it must be defined as a key | Error | does not run |
-| [MC0014](../rules/MC0014.md) | Add an AUTO_INCREMENT key to a table from the same migration<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
+| [MC0014](../rules/MC0014.md) | Add an AUTO_INCREMENT key to a table from the same migration<br>*step 1* | 8.4, 9.7, EF Core 8 with Pomelo | none on an existing table | run | run | constant | silent | correct silence |
 | | *step 2* | | none on an existing table | run | run | constant | | |
+| [MC0014](../rules/MC0014.md) | Add an AUTO_INCREMENT key to a table from the same migration<br>*step 1* | 8.4, 9.7, EF Core 8 with Oracle's provider | none on an existing table | run | run | constant | silent | does not run |
+| | *step 2* | | – | – | – | error 1075: Incorrect table definition; there can be only one auto column and it must be defined as a key | | |
 | [MC0014](../rules/MC0014.md) | Create a table with an AUTO_INCREMENT column | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0015](../rules/MC0015.md) | Add a unique constraint | 8.4, 9.7 | ALGORITHM=INPLACE, LOCK=NONE | run | run | grows with the table | silent | correct silence |
 | [MC0018](../rules/MC0018.md) | Drop an index | 8.4, 9.7 | ALGORITHM=INPLACE, LOCK=NONE | run | run | constant | silent | correct silence |

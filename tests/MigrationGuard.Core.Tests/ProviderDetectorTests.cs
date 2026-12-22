@@ -32,6 +32,68 @@ public class ProviderDetectorTests
         Assert.Equal(ConfigLoader.DefaultMySqlVersion, provider.Version);
     }
 
+    [Theory]
+    [InlineData("Pomelo.EntityFrameworkCore.MySql")]
+    [InlineData("Microting.EntityFrameworkCore.MySql")]
+    [InlineData("MySql.EntityFrameworkCore")]
+    public void TryDetect_MySqlPackage_DetectsMySqlUnderTheNameOfThePackage(string package)
+    {
+        ProviderDetector.Detection? detection = ProviderDetector.TryDetect(["System.Runtime", package]);
+
+        Assert.Equal(package, Assert.IsType<MySqlProfile>(detection?.Provider).ActiveProvider);
+        Assert.Contains("DbProvider.MySql(8)", detection!.Note);
+    }
+
+    [Fact]
+    public void TryDetect_MySql_SaysThatMariaDbIsNotCovered()
+    {
+        Assert.Contains("MariaDB", ProviderDetector.TryDetect(["Pomelo.EntityFrameworkCore.MySql"])!.Note);
+        Assert.DoesNotContain("MariaDB", ProviderDetector.TryDetect(["Npgsql.EntityFrameworkCore.PostgreSQL"])!.Note);
+    }
+
+    [Fact]
+    public void TryDetect_TwoMySqlPackages_ReturnsNull() =>
+        Assert.Null(ProviderDetector.TryDetect(["Pomelo.EntityFrameworkCore.MySql", "MySql.EntityFrameworkCore"]));
+
+    [Theory]
+    [InlineData("Pomelo.EntityFrameworkCore.MySql")]
+    [InlineData("Microting.EntityFrameworkCore.MySql")]
+    [InlineData("MySql.EntityFrameworkCore")]
+    public void Resolve_ConfiguredMySql_KeepsTheVersionAndTakesTheNameOfThePackage(string package)
+    {
+        ProviderDetector.Detection? resolved = ProviderDetector.Resolve(
+            DbProvider.MySql(9), [package, "Npgsql.EntityFrameworkCore.PostgreSQL"]);
+
+        MySqlProfile provider = Assert.IsType<MySqlProfile>(resolved?.Provider);
+        Assert.Equal((9, package), (provider.Version, provider.ActiveProvider));
+        Assert.Null(resolved!.Note);
+    }
+
+    [Fact]
+    public void Resolve_ConfiguredMySqlWithTwoPackages_KeepsPomeloAndSaysSo()
+    {
+        ProviderDetector.Detection? resolved = ProviderDetector.Resolve(
+            DbProvider.MySql(8), ["Microting.EntityFrameworkCore.MySql", "MySql.EntityFrameworkCore"]);
+
+        Assert.Equal("Pomelo.EntityFrameworkCore.MySql", resolved?.Provider.ActiveProvider);
+        Assert.Contains("Microting.EntityFrameworkCore.MySql", resolved!.Note);
+        Assert.Contains("MySql.EntityFrameworkCore", resolved.Note);
+        Assert.Contains("ActiveProvider", resolved.Note);
+    }
+
+    [Fact]
+    public void Resolve_ConfiguredProviderWithoutAnythingToAdd_ReturnsNull()
+    {
+        Assert.Null(ProviderDetector.Resolve(DbProvider.MySql(8), ["System.Runtime"]));
+        Assert.Null(ProviderDetector.Resolve(DbProvider.PostgreSql(17), ["Pomelo.EntityFrameworkCore.MySql"]));
+        Assert.Null(ProviderDetector.Resolve(DbProvider.Unknown(), ["Pomelo.EntityFrameworkCore.MySql"]));
+    }
+
+    [Fact]
+    public void Resolve_NothingConfigured_Detects() =>
+        Assert.IsType<PostgreSqlProfile>(
+            ProviderDetector.Resolve(configured: null, ["Npgsql.EntityFrameworkCore.PostgreSQL"])?.Provider);
+
     [Fact]
     public void TryDetect_NoProviderReference_ReturnsNull()
     {

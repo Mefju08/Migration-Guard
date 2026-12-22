@@ -22,7 +22,7 @@ public sealed class RulesAgainstEvidenceTests
     /// <summary>File names of the measurements with every case.</summary>
     public static TheoryData<string> References =>
         new(LabEngine.All.SelectMany(engine => engine.Versions.Select(version =>
-            LockLab.Evidence.FileNameOf(engine.Name, version, LockLab.Evidence.ReferenceEfCoreMajor))));
+            LockLab.Evidence.FileNameOf(engine.Name, version, build: null))));
 
     public static TheoryData<string> Files => new(All.Select(e => e.FileName));
 
@@ -42,7 +42,7 @@ public sealed class RulesAgainstEvidenceTests
 
     [Theory]
     [MemberData(nameof(Files))]
-    public void Another_ef_core_adds_no_unknown_disagreement(string file) =>
+    public void Another_ef_core_or_provider_adds_no_unknown_disagreement(string file) =>
         Assert.Empty(Discrepancy.In(Find(file)).Except(KnownDiscrepancies.All.Keys));
 
     [Fact]
@@ -71,24 +71,25 @@ public sealed class RulesAgainstEvidenceTests
             Assert.True(File.Exists(Path.Combine(EvidenceFiles.DataDirectory, evidence.FileName)), evidence.FileName);
         });
 
-    /// <summary>Runs once per EF Core: the EF Core 8 build checks the reference, the EF Core 11 build that exactly
-    /// the cases with other SQL have a measurement of their own.</summary>
+    /// <summary>For every EF Core and provider of this build: the reference has the SQL of every case, another one a
+    /// measurement of its own for exactly the cases with other SQL.</summary>
     [Theory]
     [MemberData(nameof(References))]
     public void The_measured_sql_is_the_sql_ef_core_generates(string file)
     {
         LockLab.Evidence reference = Find(file);
-        LabEngine engine = LabEngine.Find(reference.Engine);
-        LabCase[] cases = [.. engine.MeasuredCasesFor(reference.Version)];
-        bool isReference = LabRun.EfCoreMajor == LockLab.Evidence.ReferenceEfCoreMajor;
-        LockLab.Evidence? own = isReference
-            ? reference
-            : All.SingleOrDefault(e => e.FileName == LockLab.Evidence.FileNameOf(engine.Name, reference.Version, LabRun.EfCoreMajor));
+        foreach (LabEngine engine in LabEngine.WithEveryProviderOf(reference.Engine))
+        {
+            LabCase[] cases = [.. engine.MeasuredCasesFor(reference.Version)];
+            string? build = LabRun.BuildFor(engine, reference.Version);
+            LockLab.Evidence? own = All.SingleOrDefault(
+                e => e.FileName == LockLab.Evidence.FileNameOf(engine.Name, reference.Version, build));
 
-        string[] different = [.. cases.Where(c => !LabRun.HasSameSql(reference, engine, c)).Select(c => c.Id)];
-        Assert.Equal(isReference ? [] : own?.Cases.Select(c => c.Id).Distinct() ?? [], different);
-        if (own is not null)
-            Assert.All(cases.Where(c => own.Cases.Any(r => r.Id == c.Id)), c => Assert.True(LabRun.HasSameSql(own, engine, c), c.Id));
+            string[] different = [.. cases.Where(c => !LabRun.HasSameSql(reference, engine, c)).Select(c => c.Id)];
+            Assert.Equal(build is null ? [] : own?.Cases.Select(c => c.Id).Distinct() ?? [], different);
+            if (own is not null)
+                Assert.All(cases.Where(c => own.Cases.Any(r => r.Id == c.Id)), c => Assert.True(LabRun.HasSameSql(own, engine, c), c.Id));
+        }
     }
 
     [Theory]

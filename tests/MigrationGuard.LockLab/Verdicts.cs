@@ -121,7 +121,7 @@ public static class Verdicts
     public static IReadOnlyList<Diagnostic> Analyze(LabCase labCase, Evidence evidence)
     {
         LabEngine engine = LabEngine.Find(evidence.Engine);
-        ProviderProfile profile = engine.Profile(LabEngine.MajorOf(evidence.Version));
+        ProviderProfile profile = engine.Profile(LabEngine.MajorOf(evidence.Version), evidence.Provider);
         MigrationInfo[] migrations =
         [
             .. labCase.Migrations.Where(migration => migration.Measured).Select((migration, i) => new MigrationInfo(

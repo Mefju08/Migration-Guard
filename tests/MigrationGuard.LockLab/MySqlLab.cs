@@ -157,7 +157,7 @@ internal sealed partial class MySqlLab : Lab
 
     private async Task<(string Algorithm, string? Lock)> LightestVariantAsync(StepRun run, string sql)
     {
-        // ALTER TABLE takes the clauses after a comma, CREATE INDEX without one.
+        // ALTER TABLE takes the clauses after a comma, CREATE INDEX and DROP INDEX without one.
         string separator = sql.StartsWith("ALTER", StringComparison.Ordinal) ? ", " : " ";
         await PrepareAsync(run, SmallTable); // once: a refused variant leaves the table as it was
         foreach ((string algorithm, string? tableLock) in Variants)
@@ -307,7 +307,7 @@ internal sealed partial class MySqlLab : Lab
             await ExecuteAsync(_observer, statement.Text);
     }
 
-    [GeneratedRegex(@"\A(ALTER TABLE `?orders`? |CREATE (UNIQUE )?INDEX .* ON `?orders`? )")]
+    [GeneratedRegex(@"\A(ALTER TABLE `?orders`? |CREATE (UNIQUE )?INDEX .* ON `?orders`? |DROP INDEX .* ON `?orders`?\z)")]
     private static partial Regex ChangesOrders();
 
     /// <summary>"ALGORITHM or LOCK is not supported", without and with a reason.</summary>

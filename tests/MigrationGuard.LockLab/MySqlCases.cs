@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations.Builders;
 using static MigrationGuard.LockLab.LabCase;
 
@@ -20,8 +21,16 @@ public static class MySqlCases
         Operation("mc0001-drop-table", "Drop a table", b => b.DropTable("orders"))
             with { PreviousVersionQuery = "SELECT id FROM orders LIMIT 1" },
         Organizational("mc0001-advice", "Two releases", "stop using the"),
-        Operation("mc0002-rename-column", "Rename a column", b => b.RenameColumn("note", "orders", "remark"))
-            with { PreviousVersionQuery = "SELECT note FROM orders LIMIT 1" },
+        // Oracle's provider reads the type of the column from the model.
+        new LabCase("mc0002-rename-column", "Rename a column", CaseRole.Operation,
+            new LabMigration(b => b.RenameColumn("note", "orders", "remark"), TargetModel: m => m.Entity("Row", row =>
+            {
+                row.ToTable("orders").HasNoKey();
+                row.Property<string>("Remark").HasColumnName("remark").HasColumnType("varchar(100)");
+            })))
+        {
+            PreviousVersionQuery = "SELECT note FROM orders LIMIT 1",
+        },
         Operation("mc0002-rename-table", "Rename a table", b => b.RenameTable("orders", newName: "purchases"))
             with { PreviousVersionQuery = "SELECT id FROM orders LIMIT 1" },
         Organizational("mc0002-advice", "Two releases", "dual-write"),
@@ -135,8 +144,7 @@ public static class MySqlCases
                 TargetModel: m => HasIdentityKey(m, "order_notes"))),
         Operation("mc0014-inline", "Create a table with an AUTO_INCREMENT column", b => b.CreateTable("order_notes", t => new
         {
-            id = t.Column<int>("int", nullable: false)
-                .Annotation("MySql:ValueGenerationStrategy", MySqlValueGenerationStrategy.IdentityColumn),
+            id = AutoIncrement(b, t.Column<int>("int", nullable: false)),
         }, constraints: t => t.PrimaryKey("pk_order_notes", x => x.id))),
         Reference("mc0014-raw", "Add an AUTO_INCREMENT column and its key in one statement",
             b => b.Sql("ALTER TABLE orders ADD extra int NOT NULL AUTO_INCREMENT, ADD UNIQUE KEY uq_orders_extra (extra)")),
@@ -176,8 +184,20 @@ public static class MySqlCases
         b.AddColumn<int>("extra", table, "int", nullable: false, computedColumnSql: sql, stored: stored);
 
     private static void AddIdentity(MigrationBuilder b, string table, object? defaultValue = null) =>
-        b.AddColumn<int>("extra", table, "int", nullable: false, defaultValue: defaultValue)
-            .Annotation("MySql:ValueGenerationStrategy", MySqlValueGenerationStrategy.IdentityColumn);
+        AutoIncrement(b, b.AddColumn<int>("extra", table, "int", nullable: false, defaultValue: defaultValue));
+
+    private static OperationBuilder<AddColumnOperation> AutoIncrement(MigrationBuilder b, OperationBuilder<AddColumnOperation> column) =>
+        b.ActiveProvider == Evidence.OracleProvider
+            ? column.Annotation("MySQL:ValueGenerationStrategy", OracleIdentityColumn)
+            : column.Annotation("MySql:ValueGenerationStrategy", MySqlValueGenerationStrategy.IdentityColumn);
+
+    /// <summary>A build without Oracle's provider only compares the rules with its results, and they read the name.</summary>
+    private static object OracleIdentityColumn =>
+#if NET11_0_OR_GREATER
+        "IdentityColumn";
+#else
+        MySql.EntityFrameworkCore.Metadata.MySQLValueGenerationStrategy.IdentityColumn;
+#endif
 
     private static void AddIdentityKey(MigrationBuilder b, string table, object? defaultValue = null)
     {
@@ -188,6 +208,13 @@ public static class MySqlCases
     private static void HasIdentityKey(ModelBuilder model, string table) => model.Entity("Row", row =>
     {
         row.ToTable(table);
+        if (table == "order_notes")
+        {
+            row.Property<int>("Id").HasColumnName("id").HasColumnType("int");
+            row.Property<int>("OrderId").HasColumnName("order_id").HasColumnType("int");
+            row.Property<string>("Body").HasColumnName("body").HasColumnType("varchar(100)");
+        }
+
         row.Property<int>("Extra").HasColumnName("extra").HasColumnType("int");
         row.HasKey("Extra").HasName($"pk_{table}");
     });

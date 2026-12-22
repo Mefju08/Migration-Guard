@@ -13,20 +13,21 @@ const string Usage = """
       matrix                              write docs/evidence/lock-matrix.md from docs/evidence/data
 
     The net8.0 build measures every case with EF Core 8, the net11.0 build only those EF Core 11 translates
-    into other SQL, so run net8.0 first.
+    into other SQL, so run net8.0 first. On MySQL it is followed by Oracle's provider,
+    also only for the cases with other SQL.
     """;
 
 switch (args)
 {
     case ["sql", var engine, var version]:
-        PrintSql(LabEngine.Find(engine), version);
+        PrintSql(engine, version);
         return 0;
 
     case ["measure", var engine, var version]:
-        return await MeasureAsync(LabEngine.Find(engine), version, check: false, EvidenceFiles.DataDirectory);
+        return await MeasureAllAsync(engine, version, check: false, EvidenceFiles.DataDirectory);
 
     case ["measure", var engine, var version, "--check", "--output", var directory]:
-        return await MeasureAsync(LabEngine.Find(engine), version, check: true, directory);
+        return await MeasureAllAsync(engine, version, check: true, directory);
 
     case ["transactions", .. var options] when LabRun.EfCoreMajor == Evidence.ReferenceEfCoreMajor
         && options is [] or ["--check", "--output", _]:
@@ -46,12 +47,16 @@ switch (args)
         return 2;
 }
 
-static void PrintSql(LabEngine engine, string version)
+static void PrintSql(string name, string version)
 {
-    foreach (LabCase labCase in engine.CasesFor(version))
+    foreach (LabEngine engine in LabEngine.WithEveryProviderOf(name))
     {
-        foreach (SqlStep step in engine.GenerateSql(labCase, version).SelectMany(steps => steps))
-            Console.WriteLine($"{labCase.Id}: {string.Join("; ", step.Statements.Select(s => s.Text))}");
+        Console.WriteLine($"-- {engine.ProviderAssembly(version).GetName().Name}");
+        foreach (LabCase labCase in engine.CasesFor(version))
+        {
+            foreach (SqlStep step in engine.GenerateSql(labCase, version).SelectMany(steps => steps))
+                Console.WriteLine($"{labCase.Id}: {string.Join("; ", step.Statements.Select(s => s.Text))}");
+        }
     }
 }
 
@@ -76,10 +81,18 @@ static async Task<int> MeasureTransactionsAsync(string? checkOutput)
     return 1;
 }
 
+static async Task<int> MeasureAllAsync(string name, string version, bool check, string output)
+{
+    int exitCode = 0;
+    foreach (LabEngine engine in LabEngine.WithEveryProviderOf(name))
+        exitCode = Math.Max(exitCode, await MeasureAsync(engine, version, check, output));
+    return exitCode;
+}
+
 static async Task<int> MeasureAsync(LabEngine engine, string version, bool check, string output)
 {
     Evidence? measured = await LabRun.MeasureAsync(engine, version);
-    string name = Evidence.FileNameOf(engine.Name, version, LabRun.EfCoreMajor);
+    string name = Evidence.FileNameOf(engine.Name, version, LabRun.BuildFor(engine, version));
     string recordedPath = Path.Combine(EvidenceFiles.DataDirectory, name);
 
     if (check)
@@ -102,7 +115,7 @@ static async Task<int> MeasureAsync(LabEngine engine, string version, bool check
     }
     else if (!check)
     {
-        File.Delete(recordedPath); // this EF Core no longer differs from the reference
+        File.Delete(recordedPath); // this build no longer differs from the reference
     }
 
     return check ? 1 : 0;
