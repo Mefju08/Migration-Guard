@@ -1,0 +1,38 @@
+# Run log — e1 (laboratorium PostgreSQL i MySQL, macierz, test zgodności, workflow, ADR-006)
+
+- 2026-12-22: branch `feat/evidence-e1` od `origin/master` (`4cbda60`). Plan był już scalony.
+- 2026-12-22: laboratorium zmierzyło PostgreSQL 15.20, 16.16, 17.12, 18.7 i 19.0 oraz MySQL 8.4.13 i 9.7.4. Tabela „Stan obecny” powtórzyła się w całości. Wersje jednego silnika nie różnią się między sobą; na PostgreSQL 18 i 19 dochodzą tylko `uuidv7()` i kolumna VIRTUAL, których starsze nie mają.
+- 2026-12-22: SQL z EF Core 8 i 11 porównany dla wszystkich przypadków. Inny jest tylko w dwóch, więc tylko one mają własny pomiar dla EF Core 11:
+  - PostgreSQL, usunięcie indeksu z `IsCreatedConcurrently()`: EF 8 daje zwykłe `DROP INDEX` pod ACCESS EXCLUSIVE, EF 11 `DROP INDEX CONCURRENTLY` pod SHARE UPDATE EXCLUSIVE;
+  - MySQL, kolumna AUTO_INCREMENT z `defaultValue: 0` (tak zapisuje ją `migrations add`): Pomelo 8 pisze `DEFAULT 0 AUTO_INCREMENT` i MySQL odrzuca to błędem 1067, Microting 11 pomija wartość domyślną i polecenie działa.
+- 2026-12-22: czego plan nie miał, a pomiar pokazał:
+  - rada MC0011 „dodaj kolumnę nullable, wypełnij, potem NOT NULL” na PostgreSQL nie działa: ostatni krok czyta wszystkie wiersze pod ACCESS EXCLUSIVE, czyli robi to, przed czym ostrzega MC0004;
+  - rada MC0014 na PostgreSQL działa dla sekwencji, a dla identity kończy się błędem 55000, bo kolumna musi być już NOT NULL;
+  - rada MC0014 na MySQL tylko przenosi koszt: zmiana istniejącej kolumny na AUTO_INCREMENT kopiuje tabelę i blokuje zapis;
+  - klucz obcy na MySQL blokuje zapis także w tabeli nadrzędnej przez cały czas kopiowania podrzędnej (SHARED_READ_ONLY);
+  - klucz obcy wewnątrz `CREATE TABLE` bierze na MySQL tylko chwilową blokadę metadanych, więc milczenie MC0006 jest tam poprawne, inaczej niż na PostgreSQL;
+  - wszystkie reguły blokad poza MC0003 zgłaszają też dla nowej tabeli na MySQL, nie tylko na PostgreSQL;
+  - prosta funkcja SQL użyta jako wartość domyślna jest wstawiana w miejsce wywołania i nie przepisuje tabeli nawet wtedy, gdy ma w deklaracji VOLATILE. Przypadek z własną funkcją używa więc PL/pgSQL.
+- 2026-12-22: decyzje w ramach planu, bez źródła wprost:
+  - wynik zapisuje się na krok: na PostgreSQL krokiem jest transakcja, na MySQL każde polecenie, bo tam każde zatwierdza się samo. Każdy krok mierzy się na świeżych tabelach;
+  - „praca rośnie z tabelą” na MySQL to bajty zapisane przez InnoDB dla 1000 i 40 000 wierszy: poniżej 3 razy więcej znaczy „nie rośnie”, powyżej 5 „rośnie”, a wynik pomiędzy przerywa pomiar. W próbach metadane dawały mniej niż 2 razy, budowa indeksu i kopia co najmniej 10;
+  - przypadek mierzy się w wariantach, gdy wynik zależy od czegoś spoza migracji (strefa czasowa sesji, zmienność własnej funkcji). Jeden szkodliwy wariant uzasadnia Warning, Error wymaga wszystkich;
+  - poza pięcioma wynikami z planu jest osobne oznaczenie „poziom za wysoki”, bo MC0018 mówi prawdę o blokadzie, a tylko jej poziom nie ma uzasadnienia;
+  - przypadek może podać model po migracji. Bez niego Pomelo nie dopisuje klucza do kolumny AUTO_INCREMENT i wynik byłby błędem 1075, którego przy wdrożeniu nie ma;
+  - przypadek rady cytuje jej słowa, a test szuka ich w tym, co reguła wypisuje. Zmieniona rada wymaga więc nowego przypadku;
+  - `now() + interval '1 day'` jest wierszem porównawczym, bez oceny reguły: plan przyjmuje, że reguła powie o nim „może przepisać”.
+- 2026-12-22: ręczna zmiana jednego wyniku w `postgresql-18.json` dała trzy czerwone testy, a `measure postgresql 18 --check` zakończył się kodem 1, wskazał zmieniony przypadek i zapisał plik identyczny z tym w repo.
+- 2026-12-22, przegląd (`code-review`, poziom high): 9 uwag, wszystkie poprawione. Najważniejsze:
+  - wynikiem jest teraz tylko odmowa serwera dla mierzonego polecenia. Każda inna awaria (przygotowanie tabel, połączenie, obserwator) zatrzymuje laboratorium, zamiast zapisać się jako „polecenie nie działa”;
+  - bajty zapisane przez InnoDB dla dużej tabeli to najmniejsza z maksymalnie trzech prób, bo praca serwera w tle może je tylko zwiększyć;
+  - plik wyniku zapisuje też polecenia wykonane przed mierzonym krokiem (`preparation`), a test zgodności porównuje je z przypadkiem;
+  - `measure` nie przyjmuje nieznanych opcji i usuwa plik EF Core 11, gdy nie ma już różnic.
+  Po poprawkach laboratorium przeszło ponownie na wszystkich siedmiu wersjach w obu budowach. W plikach doszły tylko pola `preparation`, żaden wynik się nie zmienił.
+- 2026-12-22, porządki (`simplify`, cztery przeglądy):
+  - przyjęte: to, czym różnią się silniki (start laboratorium, opis metody, zatwierdzanie każdego polecenia), jest polem `LabEngine`, więc e5a dodaje SQL Server w jednym miejscu; jedna lista mierzonych przypadków; prostsze porównanie plików; jedno przygotowanie tabel na wszystkie próby `ALGORITHM`/`LOCK`;
+  - odrzucone: moduły Testcontainers dla baz (własne czekanie na logowanie i tak zostaje), wspólna klasa pól obu laboratoriów i wspólne metody obu katalogów przypadków (mniej linii, ale przypadek przestaje być czytelny sam), pamięć podręczna NuGet w workflow.
+- 2026-12-22, niestabilny wynik znaleziony przy powtórzeniu: dla `DROP INDEX CONCURRENTLY` na PostgreSQL czasem wychodziło „praca rośnie z tabelą”. Przy sześciu laboratoriach naraz inny wynik dało 12 z 36 przebiegów. Przyczyna: sesja, która przygotowuje tabele, czyta przy budowie indeksów wszystkie wiersze, a zgłasza to serwerowi nawet sekundę później, czasem już w trakcie pomiaru. Teraz każda sesja zgłasza statystyki (`pg_stat_force_next_flush()`) przed pomiarem i po tej zmianie zgodne było 60 z 60 przebiegów. Dotyczyło to tylko poleceń poza transakcją, bo w transakcji laboratorium czyta liczniki własnej sesji.
+- 2026-12-22, druga poprawka z tego samego miejsca: laboratorium samo czyta pojedyncze wiersze tabeli, a serwer dolicza je po zakończeniu tamtej sesji (sprawdzone osobną próbą na `postgres:18`). Wzrost to więc co najmniej tyle wierszy, o ile większa jest duża tabela (39 000), mniej niż 100 to brak wzrostu, a wynik pomiędzy zatrzymuje pomiar.
+- 2026-12-22, `security-review`: pominięty. Zmiana nie dotyka uwierzytelniania, sekretów ani danych z zewnątrz: SQL powstaje ze stałych przypadków, a workflow ma tylko `contents: read`, nie zostawia tokenu w checkoutcie i bierze wejście wyłącznie ze stałej macierzy.
+- Zgodność wstecz: `SAFE`. Żadna reguła, komunikat ani publiczne API się nie zmienia; w `src/` jest tylko `InternalsVisibleTo` dla przyszłego runnera korpusu. Oba nowe projekty mają `IsPackable=false`.
+- 2026-12-22, `verify`: build Release bez ostrzeżeń, 870 testów zielonych w 8 przebiegach (0 pominiętych) z niedostępnym Dockerem, format 21 plików bez zmian, `dotnet pack` daje cztery paczki. Laboratorium z `--check` zgodne z repo na wszystkich siedmiu wersjach w obu budowach.

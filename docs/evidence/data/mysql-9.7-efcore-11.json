@@ -1,0 +1,38 @@
+{
+  "engine": "mysql",
+  "version": "9.7",
+  "serverVersion": "9.7.4",
+  "efCore": "11.0.1",
+  "provider": "Microting.EntityFrameworkCore.MySql",
+  "providerVersion": "11.0.1",
+  "cases": [
+    {
+      "id": "mc0014-identity-as-scaffolded",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` ADD `extra` int NOT NULL AUTO_INCREMENT, ADD CONSTRAINT `pk_orders` PRIMARY KEY (`extra`)"
+            }
+          ],
+          "preparation": [
+            {
+              "text": "ALTER TABLE orders DROP PRIMARY KEY",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=INPLACE, LOCK=SHARED",
+              "blocksReads": false,
+              "blocksWrites": true
+            }
+          ],
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2298 @@
+{
+  "engine": "postgresql",
+  "version": "19",
+  "serverVersion": "19.0",
+  "efCore": "8.0.34",
+  "provider": "Npgsql.EntityFrameworkCore.PostgreSQL",
+  "providerVersion": "8.0.11",
+  "cases": [
+    {
+      "id": "mc0001-drop-column",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders DROP COLUMN note"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false,
+          "breaksPreviousVersion": true
+        }
+      ]
+    },
+    {
+      "id": "mc0001-drop-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DROP TABLE orders"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false,
+          "breaksPreviousVersion": true
+        }
+      ]
+    },
+    {
+      "id": "mc0002-rename-column",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders RENAME COLUMN note TO remark"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false,
+          "breaksPreviousVersion": true
+        }
+      ]
+    },
+    {
+      "id": "mc0002-rename-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders RENAME TO purchases"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false,
+          "breaksPreviousVersion": true
+        }
+      ]
+    },
+    {
+      "id": "mc0003-create-index",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE INDEX ix_orders_note ON orders (note)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "SHARE",
+              "blocksReads": false,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0003-create-index-concurrently",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE INDEX CONCURRENTLY ix_orders_note ON orders (note)",
+              "outsideTransaction": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "SHARE UPDATE EXCLUSIVE",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0003-new-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE order_notes ( id integer NOT NULL, order_id integer NOT NULL, body text )"
+            },
+            {
+              "text": "CREATE INDEX ix_order_notes_body ON order_notes (body)"
+            }
+          ],
+          "locks": [],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0003-advice-concurrently",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE INDEX CONCURRENTLY ix_orders_note ON orders (note)",
+              "handWritten": true,
+              "outsideTransaction": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "SHARE UPDATE EXCLUSIVE",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0004-set-not-null",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN note TYPE text; ALTER TABLE orders ALTER COLUMN note SET NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0004-new-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE order_notes ( id integer NOT NULL, order_id integer NOT NULL, body text )"
+            },
+            {
+              "text": "ALTER TABLE order_notes ALTER COLUMN body TYPE text; ALTER TABLE order_notes ALTER COLUMN body SET NOT NULL"
+            }
+          ],
+          "locks": [],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0004-drop-not-null",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN quantity TYPE integer; ALTER TABLE orders ALTER COLUMN quantity DROP NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0004-advice-one-migration",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD CONSTRAINT ck_orders_note CHECK (note IS NOT NULL) NOT VALID",
+              "handWritten": true
+            },
+            {
+              "text": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_note",
+              "handWritten": true
+            },
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN note SET NOT NULL",
+              "handWritten": true
+            },
+            {
+              "text": "ALTER TABLE orders DROP CONSTRAINT ck_orders_note",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0004-separate-migrations",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD CONSTRAINT ck_orders_note CHECK (note IS NOT NULL) NOT VALID",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        },
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_note",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "SHARE UPDATE EXCLUSIVE",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        },
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN note SET NOT NULL",
+              "handWritten": true
+            },
+            {
+              "text": "ALTER TABLE orders DROP CONSTRAINT ck_orders_note",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-int-to-bigint",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN quantity TYPE bigint"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-longer",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN status TYPE character varying(100)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-shorter",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN status TYPE character varying(40)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-to-text",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN status TYPE text"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-text-to-unlimited-varchar",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN description TYPE character varying"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-text-to-varchar",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN description TYPE character varying(100)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-numeric-precision",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN total TYPE numeric(12,2)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-numeric-scale",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN total TYPE numeric(12,4)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-timestamptz-to-timestamp",
+      "variant": "TimeZone=UTC",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN created_at TYPE timestamp without time zone"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-timestamptz-to-timestamp",
+      "variant": "TimeZone=Europe/Warsaw",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN created_at TYPE timestamp without time zone"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-timestamp-to-timestamptz",
+      "variant": "TimeZone=UTC",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN local_at TYPE timestamp with time zone"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-timestamp-to-timestamptz",
+      "variant": "TimeZone=Europe/Warsaw",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN local_at TYPE timestamp with time zone"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-clr-type-only",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN quantity TYPE integer"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-new-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE order_notes ( id integer NOT NULL, order_id integer NOT NULL, body text )"
+            },
+            {
+              "text": "ALTER TABLE order_notes ALTER COLUMN order_id TYPE bigint"
+            }
+          ],
+          "locks": [],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-advice-new-column",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra bigint"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        },
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders DROP COLUMN quantity"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0006-add-foreign-key",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD CONSTRAINT fk_orders_customers FOREIGN KEY (customer_id) REFERENCES customers (id)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "SHARE ROW EXCLUSIVE",
+              "blocksReads": false,
+              "blocksWrites": true
+            },
+            {
+              "table": "customers",
+              "mode": "SHARE ROW EXCLUSIVE",
+              "blocksReads": false,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0006-new-child",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE order_notes ( id integer NOT NULL, order_id integer NOT NULL, body text )"
+            },
+            {
+              "text": "ALTER TABLE order_notes ADD CONSTRAINT fk_order_notes_customers FOREIGN KEY (order_id) REFERENCES customers (id)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "customers",
+              "mode": "SHARE ROW EXCLUSIVE",
+              "blocksReads": false,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0006-new-tables",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE order_notes ( id integer NOT NULL, order_id integer NOT NULL, body text )"
+            },
+            {
+              "text": "CREATE TABLE note_kinds ( id integer NOT NULL, CONSTRAINT pk_note_kinds PRIMARY KEY (id) )"
+            },
+            {
+              "text": "ALTER TABLE order_notes ADD CONSTRAINT fk_order_notes_note_kinds FOREIGN KEY (order_id) REFERENCES note_kinds (id)"
+            }
+          ],
+          "locks": [],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0006-inline",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE order_notes ( id integer NOT NULL, order_id integer NOT NULL, body text, CONSTRAINT fk_order_notes_customers FOREIGN KEY (order_id) REFERENCES customers (id) )"
+            }
+          ],
+          "locks": [
+            {
+              "table": "customers",
+              "mode": "SHARE ROW EXCLUSIVE",
+              "blocksReads": false,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0006-advice-one-migration",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD CONSTRAINT fk_orders_customers FOREIGN KEY (customer_id) REFERENCES customers (id) NOT VALID",
+              "handWritten": true
+            },
+            {
+              "text": "ALTER TABLE orders VALIDATE CONSTRAINT fk_orders_customers",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "SHARE ROW EXCLUSIVE",
+              "blocksReads": false,
+              "blocksWrites": true
+            },
+            {
+              "table": "customers",
+              "mode": "SHARE ROW EXCLUSIVE",
+              "blocksReads": false,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0006-separate-migrations",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD CONSTRAINT fk_orders_customers FOREIGN KEY (customer_id) REFERENCES customers (id) NOT VALID",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "SHARE ROW EXCLUSIVE",
+              "blocksReads": false,
+              "blocksWrites": true
+            },
+            {
+              "table": "customers",
+              "mode": "SHARE ROW EXCLUSIVE",
+              "blocksReads": false,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        },
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders VALIDATE CONSTRAINT fk_orders_customers",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "SHARE UPDATE EXCLUSIVE",
+              "blocksReads": false,
+              "blocksWrites": false
+            },
+            {
+              "table": "customers",
+              "mode": "ROW SHARE",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0011-constant",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra integer NOT NULL DEFAULT 5"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-now",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra timestamp with time zone NOT NULL DEFAULT (now())"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-current-timestamp",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra timestamp with time zone NOT NULL DEFAULT (CURRENT_TIMESTAMP)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-current-date",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra date NOT NULL DEFAULT (CURRENT_DATE)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-transaction-timestamp",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra timestamp with time zone NOT NULL DEFAULT (transaction_timestamp())"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-statement-timestamp",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra timestamp with time zone NOT NULL DEFAULT (statement_timestamp())"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-now-at-utc",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra timestamp without time zone NOT NULL DEFAULT (now() AT TIME ZONE 'utc')"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-current-timestamp-at-utc",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra timestamp without time zone NOT NULL DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'utc')"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-number",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra integer NOT NULL DEFAULT (0)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-negative-decimal",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra numeric NOT NULL DEFAULT (-1.5)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-true",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra boolean NOT NULL DEFAULT (true)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-false",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra boolean NOT NULL DEFAULT (false)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-text",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra text NOT NULL DEFAULT ('new')"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-cast-text",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra text NOT NULL DEFAULT ('new'::text)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-cast-jsonb",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra jsonb NOT NULL DEFAULT ('{}'::jsonb)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-cast-uuid",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra uuid NOT NULL DEFAULT ('00000000-0000-0000-0000-000000000000'::uuid)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-cast-date",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra date NOT NULL DEFAULT ('2026-01-01'::date)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-cast-timestamp",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra timestamp without time zone NOT NULL DEFAULT ('2026-01-01'::timestamp)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-cast-timestamptz",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra timestamp with time zone NOT NULL DEFAULT ('2026-01-01'::timestamptz)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-cast-interval",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra interval NOT NULL DEFAULT ('1 day'::interval)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-cast-numeric",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra numeric NOT NULL DEFAULT ('1.5'::numeric)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-cast-int-array",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra integer[] NOT NULL DEFAULT ('{}'::int[])"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-cast-text-array",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra text[] NOT NULL DEFAULT ('{}'::text[])"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-cast-uuid-array",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra uuid[] NOT NULL DEFAULT ('{}'::uuid[])"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-clock-timestamp",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra timestamp with time zone NOT NULL DEFAULT (clock_timestamp())"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0011-gen-random-uuid",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra uuid NOT NULL DEFAULT (gen_random_uuid())"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0011-uuidv7",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra uuid NOT NULL DEFAULT (uuidv7())"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0011-random",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra double precision NOT NULL DEFAULT (random())"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0011-nextval",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra bigint NOT NULL DEFAULT (nextval('order_numbers'))"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0011-own-function",
+      "variant": "the function is STABLE",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra integer NOT NULL DEFAULT (order_default())"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-own-function",
+      "variant": "the function is VOLATILE",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra integer NOT NULL DEFAULT (order_default())"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0011-now-plus-interval",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra timestamp with time zone NOT NULL DEFAULT (now() + interval '1 day')"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-new-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE order_notes ( id integer NOT NULL, order_id integer NOT NULL, body text )"
+            },
+            {
+              "text": "ALTER TABLE order_notes ADD extra timestamp with time zone NOT NULL DEFAULT (clock_timestamp())"
+            }
+          ],
+          "locks": [],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-advice-nullable-first",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra integer"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        },
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN extra TYPE integer; ALTER TABLE orders ALTER COLUMN extra SET NOT NULL"
+            }
+          ],
+          "preparation": [
+            {
+              "text": "UPDATE orders SET extra = id",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0012-add-check",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD CONSTRAINT ck_orders_quantity CHECK (quantity >= 0)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0012-new-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE order_notes ( id integer NOT NULL, order_id integer NOT NULL, body text )"
+            },
+            {
+              "text": "ALTER TABLE order_notes ADD CONSTRAINT ck_order_notes_order_id CHECK (order_id > 0)"
+            }
+          ],
+          "locks": [],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0012-inline",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE order_notes ( id integer NOT NULL, order_id integer NOT NULL, body text, CONSTRAINT ck_order_notes_order_id CHECK (order_id > 0) )"
+            }
+          ],
+          "locks": [],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0012-advice-one-migration",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD CONSTRAINT ck_orders_quantity CHECK (quantity >= 0) NOT VALID",
+              "handWritten": true
+            },
+            {
+              "text": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_quantity",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0012-separate-migrations",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD CONSTRAINT ck_orders_quantity CHECK (quantity >= 0) NOT VALID",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        },
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_quantity",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "SHARE UPDATE EXCLUSIVE",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0013-stored",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra integer GENERATED ALWAYS AS (quantity * 2) STORED NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0013-new-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE order_notes ( id integer NOT NULL, order_id integer NOT NULL, body text )"
+            },
+            {
+              "text": "ALTER TABLE order_notes ADD extra integer GENERATED ALWAYS AS (order_id * 2) STORED NOT NULL"
+            }
+          ],
+          "locks": [],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0013-inline",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE order_notes ( id integer NOT NULL, extra integer GENERATED ALWAYS AS (id * 2) STORED NOT NULL )"
+            }
+          ],
+          "locks": [],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0013-advice-virtual",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD COLUMN extra integer GENERATED ALWAYS AS (quantity * 2) VIRTUAL",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0013-advice-plain",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra integer"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0014-identity",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra integer GENERATED BY DEFAULT AS IDENTITY"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0014-new-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE order_notes ( id integer NOT NULL, order_id integer NOT NULL, body text )"
+            },
+            {
+              "text": "ALTER TABLE order_notes ADD extra integer GENERATED BY DEFAULT AS IDENTITY"
+            }
+          ],
+          "locks": [],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0014-inline",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE order_notes ( id integer GENERATED BY DEFAULT AS IDENTITY )"
+            }
+          ],
+          "locks": [],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0014-advice-sequence",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra integer"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        },
+        {
+          "sql": [
+            {
+              "text": "CREATE SEQUENCE orders_extra_seq OWNED BY orders.extra",
+              "handWritten": true
+            },
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN extra SET DEFAULT nextval('orders_extra_seq')",
+              "handWritten": true
+            }
+          ],
+          "preparation": [
+            {
+              "text": "UPDATE orders SET extra = id",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0014-advice-identity",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD extra integer"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        },
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN extra ADD GENERATED BY DEFAULT AS IDENTITY",
+              "handWritten": true
+            }
+          ],
+          "preparation": [
+            {
+              "text": "UPDATE orders SET extra = id",
+              "handWritten": true
+            }
+          ],
+          "error": "55000: column \"extra\" of relation \"orders\" must be declared NOT NULL before identity can be added",
+          "locks": []
+        }
+      ]
+    },
+    {
+      "id": "mc0015-unique-constraint",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD CONSTRAINT uq_orders_code UNIQUE (code)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0015-new-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE order_notes ( id integer NOT NULL, order_id integer NOT NULL, body text )"
+            },
+            {
+              "text": "ALTER TABLE order_notes ADD CONSTRAINT uq_order_notes_order_id UNIQUE (order_id)"
+            }
+          ],
+          "locks": [],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0015-inline",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE order_notes ( id integer NOT NULL, order_id integer NOT NULL, body text, CONSTRAINT uq_order_notes_order_id UNIQUE (order_id) )"
+            }
+          ],
+          "locks": [],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0015-advice-using-index",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE UNIQUE INDEX CONCURRENTLY uq_orders_code ON orders (code)",
+              "handWritten": true,
+              "outsideTransaction": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "SHARE UPDATE EXCLUSIVE",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        },
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ADD CONSTRAINT uq_orders_code UNIQUE USING INDEX uq_orders_code",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0018-drop-index",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DROP INDEX ix_orders_quantity"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0018-drop-index-concurrently",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DROP INDEX ix_orders_quantity"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0018-new-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE order_notes ( id integer NOT NULL, order_id integer NOT NULL, body text )"
+            },
+            {
+              "text": "CREATE INDEX ix_order_notes_body ON order_notes (body)"
+            },
+            {
+              "text": "DROP INDEX ix_order_notes_body"
+            }
+          ],
+          "locks": [],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0018-advice-concurrently",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DROP INDEX CONCURRENTLY ix_orders_quantity",
+              "handWritten": true,
+              "outsideTransaction": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "SHARE UPDATE EXCLUSIVE",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    }
+  ]
+}

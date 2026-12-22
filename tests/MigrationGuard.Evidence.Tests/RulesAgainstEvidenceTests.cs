@@ -1,0 +1,134 @@
+using MigrationGuard.Core;
+using MigrationGuard.LockLab;
+
+namespace MigrationGuard.Evidence.Tests;
+
+/// <summary>Compares the rules with the recorded measurements. Needs no database.</summary>
+public sealed class RulesAgainstEvidenceTests
+{
+    /// <summary>The rules about locks. The rest is listed in the matrix with the reason why it has no row.</summary>
+    private static readonly string[] LockRules =
+    [
+        RuleIds.MC0003, RuleIds.MC0004, RuleIds.MC0005, RuleIds.MC0006, RuleIds.MC0011,
+        RuleIds.MC0012, RuleIds.MC0013, RuleIds.MC0014, RuleIds.MC0015, RuleIds.MC0018,
+    ];
+
+    /// <summary>Rules that never report anything on MySQL.</summary>
+    private static readonly string[] SilentOnMySql =
+        [RuleIds.MC0003, RuleIds.MC0011, RuleIds.MC0012, RuleIds.MC0015, RuleIds.MC0018];
+
+    private static readonly IReadOnlyList<LockLab.Evidence> All = EvidenceFiles.ReadAll();
+
+    /// <summary>File names of the measurements with every case.</summary>
+    public static TheoryData<string> References =>
+        new(LabEngine.All.SelectMany(engine => engine.Versions.Select(version =>
+            LockLab.Evidence.FileNameOf(engine.Name, version, LockLab.Evidence.ReferenceEfCoreMajor))));
+
+    public static TheoryData<string> Files => new(All.Select(e => e.FileName));
+
+    [Theory]
+    [MemberData(nameof(References))]
+    public void Rules_disagree_with_the_measurement_only_where_we_know_it(string file)
+    {
+        LockLab.Evidence evidence = Find(file);
+        var measured = evidence.Cases.Select(c => c.Id).ToHashSet();
+
+        Assert.Equal(
+            KnownDiscrepancies.All.Keys
+                .Where(d => d.Engine == evidence.Engine && measured.Contains(d.CaseId))
+                .OrderBy(d => d.CaseId, StringComparer.Ordinal),
+            Discrepancy.In(evidence).OrderBy(d => d.CaseId, StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [MemberData(nameof(Files))]
+    public void Another_ef_core_adds_no_unknown_disagreement(string file) =>
+        Assert.Empty(Discrepancy.In(Find(file)).Except(KnownDiscrepancies.All.Keys));
+
+    [Fact]
+    public void Every_known_disagreement_is_about_a_defined_case() =>
+        Assert.All(KnownDiscrepancies.All.Keys, d => Assert.Contains(LabEngine.Find(d.Engine).Cases, c => c.Id == d.CaseId));
+
+    [Theory]
+    [MemberData(nameof(References))]
+    public void Every_case_is_measured_and_every_measurement_has_a_case(string file)
+    {
+        LockLab.Evidence evidence = Find(file);
+        IEnumerable<(string, string?)> defined = LabEngine.Find(evidence.Engine).MeasuredCasesFor(evidence.Version)
+            .SelectMany(c => c.Variants.Count == 0 ? [(c.Id, null)] : c.Variants.Select(v => (c.Id, (string?)v.Name)));
+
+        Assert.Equal(defined, evidence.Cases.Select(result => (result.Id, result.Variant)));
+        Assert.All(
+            LabEngine.Find(evidence.Engine).CasesFor(evidence.Version),
+            c => Assert.NotEqual(Outcome.NotMeasured, Verdicts.Of(c, evidence).Outcome));
+    }
+
+    [Fact]
+    public void Every_file_is_an_engine_version_the_lab_measures() =>
+        Assert.All(All, evidence =>
+        {
+            Assert.Contains(evidence.Version, LabEngine.Find(evidence.Engine).Versions);
+            Assert.True(File.Exists(Path.Combine(EvidenceFiles.DataDirectory, evidence.FileName)), evidence.FileName);
+        });
+
+    /// <summary>Runs once per EF Core: the EF Core 8 build checks the reference, the EF Core 11 build that exactly
+    /// the cases with other SQL have a measurement of their own.</summary>
+    [Theory]
+    [MemberData(nameof(References))]
+    public void The_measured_sql_is_the_sql_ef_core_generates(string file)
+    {
+        LockLab.Evidence reference = Find(file);
+        LabEngine engine = LabEngine.Find(reference.Engine);
+        LabCase[] cases = [.. engine.MeasuredCasesFor(reference.Version)];
+        bool isReference = LabRun.EfCoreMajor == LockLab.Evidence.ReferenceEfCoreMajor;
+        LockLab.Evidence? own = isReference
+            ? reference
+            : All.SingleOrDefault(e => e.FileName == LockLab.Evidence.FileNameOf(engine.Name, reference.Version, LabRun.EfCoreMajor));
+
+        string[] different = [.. cases.Where(c => !LabRun.HasSameSql(reference, engine, c)).Select(c => c.Id)];
+        Assert.Equal(isReference ? [] : own?.Cases.Select(c => c.Id).Distinct() ?? [], different);
+        if (own is not null)
+            Assert.All(cases.Where(c => own.Cases.Any(r => r.Id == c.Id)), c => Assert.True(LabRun.HasSameSql(own, engine, c), c.Id));
+    }
+
+    [Theory]
+    [MemberData(nameof(References))]
+    public void Every_advice_a_rule_prints_has_a_case_that_quotes_it(string file)
+    {
+        LockLab.Evidence evidence = Find(file);
+        LabCase[] cases = [.. LabEngine.Find(evidence.Engine).CasesFor(evidence.Version)];
+        ILookup<string, string> printed = cases
+            .Where(c => c.Role == CaseRole.Operation)
+            .SelectMany(c => Verdicts.Analyze(c, evidence))
+            .ToLookup(d => d.RuleId, d => d.SafeAlternative ?? "");
+        ILookup<string, LabCase> advices = cases.Where(c => c.Role == CaseRole.Advice).ToLookup(c => c.RuleId);
+
+        Assert.All(printed, rule => Assert.True(advices.Contains(rule.Key), $"{rule.Key} has no advice case"));
+        Assert.All(advices.SelectMany(rule => rule), advice =>
+            Assert.Contains(printed[advice.RuleId], text => text.Contains(advice.AdviceQuote!, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Theory]
+    [MemberData(nameof(References))]
+    public void Every_lock_rule_has_a_case_it_reports_and_one_it_does_not(string file)
+    {
+        // MC0018 is silent only with the provider for EF Core 11, so its file counts, too.
+        LockLab.Evidence evidence = Find(file);
+        ILookup<bool, string> rulesByReported = All
+            .Where(e => e.Engine == evidence.Engine && e.Version == evidence.Version)
+            .SelectMany(e => LabEngine.Find(e.Engine).CasesFor(e.Version)
+                .Where(c => c.Role == CaseRole.Operation && LockRules.Contains(c.RuleId))
+                .Select(c => (c.RuleId, Reported: Verdicts.Analyze(c, e).Count > 0)))
+            .ToLookup(c => c.Reported, c => c.RuleId);
+        string[] neverReported = evidence.Engine == LabEngine.MySql.Name ? SilentOnMySql : [];
+
+        Assert.Equal(LockRules.Except(neverReported), rulesByReported[true].Distinct().Order(StringComparer.Ordinal));
+        Assert.Equal(LockRules, rulesByReported[false].Distinct().Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void The_page_shows_what_the_files_say() =>
+        Assert.Equal(LockMatrix.Render(All), File.ReadAllText(EvidenceFiles.MatrixPage));
+
+    private static LockLab.Evidence Find(string file) => EvidenceFiles.Read(Path.Combine(EvidenceFiles.DataDirectory, file));
+}

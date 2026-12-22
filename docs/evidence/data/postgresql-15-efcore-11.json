@@ -1,0 +1,34 @@
+{
+  "engine": "postgresql",
+  "version": "15",
+  "serverVersion": "15.20",
+  "efCore": "11.0.1",
+  "provider": "Npgsql.EntityFrameworkCore.PostgreSQL",
+  "providerVersion": "11.0.0",
+  "cases": [
+    {
+      "id": "mc0018-drop-index-concurrently",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DROP INDEX CONCURRENTLY ix_orders_quantity",
+              "outsideTransaction": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "SHARE UPDATE EXCLUSIVE",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    }
+  ]
+}
