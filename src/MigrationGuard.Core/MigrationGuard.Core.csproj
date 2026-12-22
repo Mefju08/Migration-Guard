@@ -18,6 +18,8 @@
          copy of this assembly, so the two always match. -->
     <InternalsVisibleTo Include="MigrationGuard.Tool" />
     <InternalsVisibleTo Include="MigrationGuard.Tool.Tests" />
+    <!-- Compares the list of measured type changes with the measurements. -->
+    <InternalsVisibleTo Include="MigrationGuard.Evidence.Tests" />
   </ItemGroup>
 
   <ItemGroup>

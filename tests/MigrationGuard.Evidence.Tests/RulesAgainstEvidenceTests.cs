@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using MigrationGuard.Core;
 using MigrationGuard.LockLab;
 
@@ -18,8 +19,7 @@ public sealed class RulesAgainstEvidenceTests
         [RuleIds.MC0003, RuleIds.MC0011, RuleIds.MC0015, RuleIds.MC0018];
 
     /// <summary>The same on SQL Server.</summary>
-    private static readonly string[] SilentOnSqlServer =
-        [RuleIds.MC0005, RuleIds.MC0013, RuleIds.MC0014, RuleIds.MC0015, RuleIds.MC0018];
+    private static readonly string[] SilentOnSqlServer = [RuleIds.MC0018];
 
     private static readonly IReadOnlyList<LockLab.Evidence> All = EvidenceFiles.ReadAll();
 
@@ -104,15 +104,104 @@ public sealed class RulesAgainstEvidenceTests
     {
         LockLab.Evidence evidence = Find(file);
         LabCase[] cases = [.. LabEngine.Find(evidence.Engine).CasesFor(evidence.Server)];
-        ILookup<string, string> printed = cases
-            .Where(c => c.Role == CaseRole.Operation)
-            .SelectMany(c => Verdicts.Analyze(c, evidence))
-            .ToLookup(d => d.RuleId, d => d.SafeAlternative ?? "");
+        ILookup<string, string> printed = Printed(c => Verdicts.Analyze(c, evidence));
         ILookup<string, LabCase> advices = cases.Where(c => c.Role == CaseRole.Advice).ToLookup(c => c.RuleId);
 
         Assert.All(printed, rule => Assert.True(advices.Contains(rule.Key), $"{rule.Key} has no advice case"));
         Assert.All(advices.SelectMany(rule => rule), advice =>
-            Assert.Contains(printed[advice.RuleId], text => text.Contains(advice.AdviceQuote!, StringComparison.OrdinalIgnoreCase)));
+        {
+            // A rule that knows the edition does not advise what only the other kind needs.
+            bool isForThisEdition = evidence.Edition switch
+            {
+                SqlServerLab.Standard => advice.AnnouncedError is null,
+                SqlServerLab.Enterprise => advice.AdviceQuote != SqlServerCases.Window,
+                _ => true,
+            };
+            Assert.Equal(isForThisEdition, printed[advice.RuleId].Any(text => text.Contains(advice.AdviceQuote!, StringComparison.OrdinalIgnoreCase)));
+        });
+
+        if (evidence.Engine != LabEngine.SqlServer.Name)
+            return;
+
+        // Without an edition it advises for both kinds, and names the error of the other one.
+        ProviderProfile noEdition = DbProvider.SqlServer(evidence.Server.Major);
+        ILookup<string, string> printedWithoutEdition = Printed(c => Verdicts.Analyze(c, evidence, noEdition, c.RuleId));
+        Assert.All(advices.SelectMany(rule => rule), advice =>
+            Assert.Contains(printedWithoutEdition[advice.RuleId], text =>
+                text.Contains(advice.AdviceQuote!, StringComparison.OrdinalIgnoreCase)
+                && (advice.AnnouncedError is null || text.Contains($"error {advice.AnnouncedError}", StringComparison.Ordinal))));
+
+        ILookup<string, string> Printed(Func<LabCase, IReadOnlyList<Diagnostic>> analyze) => cases
+            .Where(c => c.Role == CaseRole.Operation)
+            .SelectMany(analyze)
+            .ToLookup(d => d.RuleId, d => d.SafeAlternative ?? "");
+    }
+
+    public static TheoryData<string> SqlServerReferences =>
+        new(LabEngine.SqlServer.Servers.Select(server => LockLab.Evidence.FileNameOf(LabEngine.SqlServer.Name, server, build: null)));
+
+    /// <summary>Without an edition the tool cannot be right for both kinds. It errs only in these two ways.</summary>
+    [Theory]
+    [MemberData(nameof(SqlServerReferences))]
+    public void Without_an_edition_only_the_default_and_the_online_index_disagree(string file)
+    {
+        LockLab.Evidence evidence = Find(file);
+        ProviderProfile noEdition = DbProvider.SqlServer(evidence.Server.Major);
+
+        Assert.All(LabEngine.SqlServer.CasesFor(evidence.Server), c =>
+        {
+            Outcome outcome = Verdicts.Of(c, evidence, noEdition).Outcome;
+            if (outcome == Verdicts.Of(c, evidence).Outcome)
+                return;
+
+            string[] errors = [.. evidence.Cases.Where(r => r.Id == c.Id).SelectMany(r => r.Steps).Select(s => s.Error).OfType<string>()];
+            Assert.Equal(
+                evidence.Edition == SqlServerLab.Enterprise
+                    ? (RuleIds.MC0011, Outcome.FalseAlarm, false)
+                    : (RuleIds.MC0003, Outcome.MissedRisk, true),
+                (c.RuleId, outcome, errors.Any(Verdicts.IsNotInThisEdition)));
+        });
+    }
+
+    /// <summary>The rule may leave out only raw SQL the lab measured, and only where it works.</summary>
+    [Theory]
+    [MemberData(nameof(SqlServerReferences))]
+    public void Raw_sql_the_rules_advise_is_not_reported_where_it_works_online(string file)
+    {
+        LockLab.Evidence evidence = Find(file);
+        LabCase[] raw =
+        [
+            .. LabEngine.SqlServer.CasesFor(evidence.Server).Where(c =>
+                c.AnnouncedError is not null
+                && c.Migrations.SelectMany(m => m.Operations(LabEngine.SqlServer.ProviderAssembly(evidence.Server).GetName().Name!)).All(o => o is SqlOperation)),
+        ];
+
+        Assert.Equal([RuleIds.MC0003, RuleIds.MC0004, RuleIds.MC0005, RuleIds.MC0015], raw.Select(c => c.RuleId).Distinct());
+        Assert.All(raw, c =>
+        {
+            bool works = evidence.Cases.Where(r => r.Id == c.Id).All(r => r.Steps.All(s => s.Error is null));
+            Assert.Equal(evidence.Edition == SqlServerLab.Enterprise, works);
+            Assert.Equal(works ? 0 : 1, Verdicts.Analyze(c, evidence, Verdicts.ProfileOf(evidence), RuleIds.MC0010).Count);
+        });
+    }
+
+    /// <summary>Microsoft does not document these costs, so the rule may claim only what was measured.</summary>
+    [Fact]
+    public void Type_changes_on_sql_server_are_rated_by_their_measured_class()
+    {
+        ProviderProfile profile = DbProvider.SqlServer(2022);
+
+        Assert.All(SqlServerCases.HeavyTypeChanges, c => Assert.Equal(RewriteRisk.Certain, profile.ColumnTypeChangeRewrites(c.From, c.To)));
+        Assert.All(SqlServerCases.LightTypeChanges, c => Assert.Equal(RewriteRisk.None, profile.ColumnTypeChangeRewrites(c.From, c.To)));
+        AssertMeasured(SqlServerTypeChange.MeasuredAsHeavy, SqlServerCases.HeavyTypeChanges);
+        AssertMeasured(SqlServerTypeChange.MeasuredAsLight, SqlServerCases.LightTypeChanges);
+
+        static void AssertMeasured((string From, string To)[] claimed, (string From, string To)[] measured)
+        {
+            var classes = measured.Select(c => SqlServerTypeChange.Of(c.From, c.To)).ToHashSet();
+            Assert.All(claimed, c => Assert.Contains(SqlServerTypeChange.Of(c.From, c.To), classes));
+            Assert.Distinct(claimed.Select(c => SqlServerTypeChange.Of(c.From, c.To)));
+        }
     }
 
     [Theory]

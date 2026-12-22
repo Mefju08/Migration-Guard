@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -19,6 +20,9 @@ internal static class DefaultColumnTypeCheck
         _ => { },
         column => column.MaxLength = 50,
         column => column.MaxLength = 4000,
+        column => column.MaxLength = 8000,
+        column => { column.MaxLength = 8000; column.IsUnicode = false; },
+        column => column.MaxLength = -1,
         column => column.MaxLength = 20_000,
         column => column.IsUnicode = false,
         column => { column.MaxLength = 16; column.IsFixedLength = true; },
@@ -67,8 +71,9 @@ internal static class DefaultColumnTypeCheck
 
         return known;
 
-        string Sql(MigrationOperation operation, IModel? model) =>
-            string.Concat(generator.Generate([operation], model).Select(command => command.CommandText));
+        // The generator for SQL Server numbers its variables, and goes on counting between two calls.
+        string Sql(MigrationOperation operation, IModel? model) => Regex.Replace(
+            string.Concat(generator.Generate([operation], model).Select(command => command.CommandText)), @"@var\d*", "@var");
 
         IModel ModelWithIndex(Type type)
         {

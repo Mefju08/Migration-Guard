@@ -7,8 +7,8 @@ migrations and fails the build when one contains an operation that is risky on a
 20260716160227_DropCustomerBio
   MC0001 error: Drops column "Bio" from "Customers". During a rolling deploy, old app instances still read/write this column.
       at: tests/MigrationGuard.Fixtures/Migrations/20260716160227_DropCustomerBio.cs:13
-      safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
-      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.6.0/docs/rules/MC0001.md
+      safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration. For the first step remove the property, delete only DropColumn from the generated migration, and if the column is NOT NULL without a default in the database, add one there with AlterColumn: otherwise every INSERT of the new version fails.
+      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.7.0/docs/rules/MC0001.md
 ```
 
 It catches four families of problem:
@@ -47,24 +47,24 @@ public class MigrationSafetyTests
 **3. Run it.** The test fails with the full report as its message:
 
 ```
-MigrationGuard found 23 issues in 17 of 24 migrations:
+MigrationGuard found 23 issues in 17 of 25 migrations:
 
 20260716160205_CreateCustomerEmailIndex
   MC0003 error: Creates index "IX_Customers_Email" on "Customers". On PostgreSQL a plain index build holds table locks for the duration of the build.
       at: /src/tests/MigrationGuard.Fixtures/Migrations/20260716160205_CreateCustomerEmailIndex.cs:13
       safe: Build the index without holding a write lock: configure it with IsCreatedConcurrently() in the model, or use migrationBuilder.Sql("CREATE INDEX CONCURRENTLY ...", suppressTransaction: true). …
-      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.6.0/docs/rules/MC0003.md
+      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.7.0/docs/rules/MC0003.md
 
 20260716160227_DropCustomerBio
   MC0001 error: Drops column "Bio" from "Customers". During a rolling deploy, old app instances still read/write this column.
       at: /src/tests/MigrationGuard.Fixtures/Migrations/20260716160227_DropCustomerBio.cs:13
-      safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration.
-      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.6.0/docs/rules/MC0001.md
+      safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration. …
+      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.7.0/docs/rules/MC0001.md
 
 …
 
-Summary: 17 error(s), 4 warning(s), 2 info, 2 acknowledged.
-Coverage: rules ran on 31 of 32 operations; 1 raw SQL operation(s) were not analyzed.
+Summary: 15 error(s), 6 warning(s), 2 info, 2 acknowledged.
+Coverage: rules ran on 32 of 33 operations; 1 raw SQL operation(s) were not analyzed.
 …
 note: a reviewed-and-accepted operation can be acknowledged with [SafeToRun("MC0003", "why it is safe here")] on the migration class.
 ```
@@ -95,8 +95,9 @@ what the database does and why. For MC0003 on PostgreSQL, let Npgsql build the i
 modelBuilder.Entity<Customer>().HasIndex(c => c.Email).IsCreatedConcurrently();
 ```
 
-MC0003 recognizes that annotation and stays silent. On SQL Server the counterpart is `IsCreatedOnline()`, which
-needs an edition with online index operations. You can also write the statement yourself:
+MC0003 recognizes that annotation and stays silent. On SQL Server the counterpart is `IsCreatedOnline()`. It needs an
+[edition with online operations](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0003.md#the-edition-sql-server)
+and a migration of its own, because the locks of an earlier operation would last for the whole build. You can also write the statement yourself:
 
 ```csharp
 // instead of migrationBuilder.CreateIndex(...)
@@ -169,7 +170,7 @@ MigrationCheck.WriteBaseline<AppDbContext>("migrationguard.baseline.json");
 ```
 
 ```bash
-dotnet migration-check --assembly bin/Debug/net10.0/MyApp.dll --context AppDbContext \
+migration-check --assembly bin/Debug/net10.0/MyApp.dll --context AppDbContext \
     --write-baseline migrationguard.baseline.json
 ```
 
@@ -198,7 +199,7 @@ finding.
 the migrations that branch does not have are analyzed:
 
 ```bash
-dotnet migration-check --assembly bin/Release/net10.0/MyApp.dll --context AppDbContext \
+migration-check --assembly bin/Release/net10.0/MyApp.dll --context AppDbContext \
     --baseline-ref origin/main
 ```
 
@@ -238,11 +239,13 @@ For pipelines that analyze a **compiled** assembly rather than running your test
 ```bash
 dotnet tool install --global MigrationGuard.Tool
 
-dotnet migration-check \
+migration-check \
     --assembly src/MyApp/bin/Release/net10.0/MyApp.dll \
     --context AppDbContext \
     --config migrationguard.json
 ```
+
+Installed as a local tool, from a `dotnet-tools.json` manifest, the command is `dotnet migration-check`.
 
 | Option | Required | Meaning |
 |---|---|---|
@@ -263,8 +266,8 @@ acknowledged by [SafeToRun] (2):
   MC0003 20260716160326_CreateOrderTotalIndexSafe — Orders is small in this fixture; a blocking index build is acceptable here.
   …
 
-Summary: 17 error(s), 4 warning(s), 2 info, 0 not analyzed, 2 acknowledged.
-Coverage: rules ran on 31 of 32 operations; 1 raw SQL operation(s) were not analyzed.
+Summary: 15 error(s), 6 warning(s), 2 info, 0 not analyzed, 2 acknowledged.
+Coverage: rules ran on 32 of 33 operations; 1 raw SQL operation(s) were not analyzed.
 note: [SafeToRun] for MC0001 on 20261221224140_DropOrderPayloadBlankReason has no reason, so it suppresses nothing — say why the operation is safe, or remove the attribute.
 …
 ```
@@ -333,7 +336,7 @@ jobs:
         id: check
         continue-on-error: true     # let the upload run, then fail explicitly below
         run: |
-          dotnet migration-check \
+          migration-check \
             --assembly src/MyApp/bin/Release/net10.0/MyApp.dll \
             --context AppDbContext \
             --config migrationguard.json \
@@ -362,7 +365,7 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}   # through env, not inline in run: — it is untrusted input
         run: |
-          dotnet migration-check \
+          migration-check \
             --assembly src/MyApp/bin/Release/net10.0/MyApp.dll \
             --context AppDbContext \
             --config migrationguard.json \
@@ -420,6 +423,7 @@ Everything is available both in code and in `migrationguard.json`:
 |---|---|---|
 | `provider` | `o.Provider = DbProvider.PostgreSql(16)` | `postgresql` \| `sqlserver` \| `mysql`; anything else = unknown provider |
 | `providerVersion` | argument to `DbProvider.*` | Drives version-dependent rules; defaults to 16 / 2022 / 8 |
+| `edition` | `DbProvider.SqlServer(2022, SqlServerEdition.Standard)` | SQL Server only: `enterprise` \| `standard`; decides whether [online operations](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0003.md#the-edition-sql-server) are advised or reported |
 | `largeTables` | `o.LargeTables = ["users"]` | Enables MC0008 and MC0011, which only matter at size |
 | `severity` | `o.Severity(id, Severity.Warning)` | `error` \| `warning` \| `info` \| `none` |
 | — | `o.AddRule(new NoTruncateRule())` | [Your own rule](#writing-your-own-rule), next to the built-in ones |
@@ -448,55 +452,84 @@ small table their operations are harmless: MC0011 (adding a NOT NULL column with
 |------|------------------|-----------------|
 | [MC0001](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0001.md) | Error | Dropping a column/table (breaks old instances during rolling deploy) |
 | [MC0002](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0002.md) | Error | Renaming a column/table (drop+add for the running old version) |
-| [MC0003](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0003.md) | Error (PG) / Warning (SQL Server) | Creating an index (blocking build; silent on MySQL — online) |
+| [MC0003](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0003.md) | Error (PG) / Warning (SQL Server) | Creating an index (blocking build); Error for an online index when the SQL Server edition is `standard`, because the migration fails |
 | [MC0004](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0004.md) | Error (PG) / Warning (SQL Server, MySQL) | Making a column NOT NULL (blocking scan / Sch-M lock / in-place rebuild) |
-| [MC0005](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0005.md) | Error (PG, MySQL) | Changing a column type (table rewrite) |
+| [MC0005](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0005.md) | Error (PG, SQL Server, MySQL) | Changing a column type (table rewrite); Warning when the effect of the change is not certain |
 | [MC0006](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0006.md) | Warning | Adding a foreign key (validation under lock) |
 | [MC0007](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0007.md) | Warning | Data change (UPDATE/DELETE) inside a migration |
 | [MC0008](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0008.md) | Info | No `lock_timeout` on a large table |
 | [MC0009](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0009.md) | Warning | `Down` would destroy data that `Up` backfilled |
 | [MC0010](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0010.md) | Info | Raw SQL that cannot be analyzed |
-| [MC0011](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0011.md) | Warning | Adding a NOT NULL column with a default to a large table |
-| [MC0012](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0012.md) | Error | Adding a check constraint (validation under lock) |
-| [MC0013](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0013.md) | Error (PG, MySQL) | Adding a stored generated column (table rewrite) |
-| [MC0014](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0014.md) | Error (PG, MySQL) | Adding an identity/auto-incrementing column (table rewrite) |
-| [MC0015](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0015.md) | Error (PG) | Adding a unique constraint (ACCESS EXCLUSIVE) |
+| [MC0011](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0011.md) | Warning (PG, SQL Server) | Adding a NOT NULL column with a default to a large table |
+| [MC0012](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0012.md) | Error (PG, SQL Server, MySQL) | Adding a check constraint (validation under lock; on MySQL a copy of the table) |
+| [MC0013](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0013.md) | Error (PG, SQL Server, MySQL) | Adding a stored generated column (table rewrite) |
+| [MC0014](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0014.md) | Error (PG, SQL Server, MySQL) | Adding an identity/auto-incrementing column (table rewrite) |
+| [MC0015](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0015.md) | Error (PG, SQL Server) | Adding a unique constraint (index build under the strongest lock) |
 | [MC0016](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0016.md) | Warning (PG) | Adding a `json` column (docs recommend `jsonb`) |
 | [MC0017](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0017.md) | Info | Non-unique index over more than three columns |
-| [MC0018](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0018.md) | Error (PG) | Dropping an index (ACCESS EXCLUSIVE; also fires on the implicit drop when EF replaces an index) |
+| [MC0018](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0018.md) | Warning (PG) | Dropping an index (a short ACCESS EXCLUSIVE lock that has to wait for running queries; also fires on the implicit drop when EF replaces an index) |
 
-Each rule's page states what EF generates, why it hurts, the safe alternative with code, and links to
-the official documentation the behavior came from.
+The databases in brackets are the ones a rule covers; a rule without them runs on all three, and MC0001, MC0002, MC0007,
+MC0009, MC0010 and MC0017 also without a provider. Rules about locks and rewrites are silent for a table created in the same
+migration, because nobody uses it yet; only a foreign key to an existing table and an online index that the edition rejects
+are still reported.
+
+Each rule's page states what EF generates, why it hurts, the safe alternative with code, and where the facts come from:
+the official documentation or our own measurement.
+
+### Measured, not assumed
+
+The [lock matrix](https://github.com/Mefju08/Migration-Guard/blob/master/docs/evidence/lock-matrix.md) shows what each operation
+does to a table in use: the lock, whether others can read and write in the meantime, and whether the work grows with the
+table. It covers PostgreSQL 15 to 19, SQL Server 2017 to 2025 in both kinds of edition, and MySQL 8.4 and 9.7, with the SQL
+that EF Core generates. The advice of the rules is measured there, too, and so are the known cases where a rule and the
+measurement disagree. The tests of this repository compare the rules with it. What an Error has to prove is in
+[ADR-006](https://github.com/Mefju08/Migration-Guard/blob/master/docs/adr/ADR-006-evidence-for-rules.md).
 
 ### Providers
 
-- **PostgreSQL** — fully modeled (all 18 rules).
-- **SQL Server** — modeled from verified Microsoft documentation: the Sch-M lock taken by ALTER TABLE,
-  WITH CHECK validation of new constraints (safe path: `WITH NOCHECK` + re-check), `ONLINE = ON`
-  (2016+; MC0003 is silent for an index created with `IsCreatedOnline()`), and the 2012+/Enterprise
-  metadata-only fast path for constant defaults. MC0003/MC0004 are Warning rather than Error where the docs
-  leave nuance; MC0005 and MC0013–MC0016 stay silent because their facts are not verified for SQL Server.
-- **MySQL** — modeled from the verified MySQL 8.4 *InnoDB Online DDL Operations* reference. MySQL is
-  unusually online, so several rules deliberately stay **silent**: creating/dropping an index (MC0003,
-  MC0018) permits concurrent DML, and adding a column is instant (MC0011). What fires: MC0005 (a type
-  change is COPY-only; the one no-rewrite case is an in-place VARCHAR widening within the same
-  length-byte class), MC0004 (Warning — in-place rebuild, writes continue), MC0006 (COPY under
-  `foreign_key_checks`), MC0013/MC0014 (stored generated / auto-increment rebuild the table). MC0012 and
-  MC0015 stay silent (no verified fact). **MariaDB is not covered** — its online-DDL behavior differs and
-  is not verified; a `mariadb` provider resolves to unknown.
-- **Unknown / other** — only provider-agnostic rules (MC0001, MC0002, MC0007, MC0009, MC0010, MC0017) run.
+- **PostgreSQL** — all 18 rules.
+- **SQL Server** — all rules except MC0016 and MC0018. ALTER TABLE takes a Sch-M lock, which blocks reads as well as writes, and
+  new constraints are validated under it (safe path: `WITH NOCHECK`, then a re-check).
+  - **Set the `edition`.** `ONLINE = ON` needs the features of Enterprise. With `"edition": "standard"` (also for Web and
+    Express) the rules advise a maintenance window, and an index with `IsCreatedOnline()` is an Error, because the migration
+    fails. Without the key the advice covers both.
+  - Azure SQL was not measured.
+- **MySQL** — MC0004, MC0005, MC0006, MC0012 (from version 8), MC0013 and MC0014 cover locks and rewrites. MySQL is unusually
+  online, so creating or dropping an index (MC0003, MC0018), adding a unique constraint (MC0015) and adding a column with a
+  default (MC0011) are not reported.
+
+  | EF Core provider | Versions |
+  |---|---|
+  | `Pomelo.EntityFrameworkCore.MySql` | 8, 9 |
+  | `Microting.EntityFrameworkCore.MySql` | 9, 10, 11 |
+  | `MySql.EntityFrameworkCore` (Oracle) | 8, 9, 10 |
+
+  Oracle's provider generates other SQL for some operations, so MC0013 is silent for it and MC0014 for a column with a default
+  value. The pages of the two rules say why.
+- **MariaDB is not covered.** Its online DDL differs and was not measured. Migrations do not say whether they run on MySQL or on
+  MariaDB, because the same provider package serves both, so on MariaDB the rules for MySQL can be wrong. `"provider": "mariadb"` counts
+  as an unknown provider.
+- **Unknown / other** — only the rules that do not depend on the database (MC0001, MC0002, MC0007, MC0009, MC0010, MC0017).
 
 **Auto-detection.** If you don't set a provider, MigrationGuard detects it from the assemblies your
 migrations reference (Npgsql → PostgreSQL, `Microsoft.EntityFrameworkCore.SqlServer` → SQL Server,
-Pomelo → MySQL) and assumes a default version, saying so in a `note:`. The server version can't be
-detected, so pin it explicitly (`o.Provider = DbProvider.PostgreSql(17)` or `"provider"` in
-`migrationguard.json`) to drive version-dependent rules. Detection deliberately does nothing when the
+the three packages above → MySQL) and assumes a default version, saying so in a `note:`. Neither the server version nor
+the edition can be detected, so set them (`o.Provider = DbProvider.PostgreSql(17)`, or `"provider"` and `"providerVersion"` in
+`migrationguard.json`) to drive the rules that depend on them. Detection deliberately does nothing when the
 references are ambiguous (more than one provider) or when you set `DbProvider.Unknown()` on purpose.
 
-**MigrationGuard never claims something is safe on an unverified fact.** Where a database behavior could
-not be confirmed from official documentation it is marked `⚠️ TODO` in the rule page and the rule stays
-at Warning rather than Error. All three providers are covered end-to-end by real `dotnet ef`-generated
-fixture migrations.
+### Migrations that share a transaction
+
+A lock lasts until its transaction ends, so an advice such as "validate the constraint in the next migration" helps only when
+the next migration has a transaction of its own. With EF Core 8, 10 and 11 it does. **EF Core 9 runs all pending migrations in
+one transaction** on PostgreSQL and SQL Server. MigrationGuard reads the EF Core version your migrations are compiled against,
+and for version 9 the advice says what to do instead. If you deploy with another version than you compile with, follow
+the one you deploy with.
+
+With `--baseline-ref` the new migrations count as one deployment. On EF Core 9, MC0007 then names the other new migrations that
+change the schema in the same transaction, and on SQL Server MC0003 reports an online index when an earlier new migration
+keeps a lock.
 
 ---
 
@@ -584,25 +617,17 @@ No Roslyn, no SQL parsing, no database connection. The rationale, and what that 
 
 The one thing it cannot read is raw `migrationBuilder.Sql(...)` — that is reported as MC0010, once per
 migration, so you know it was not fully checked rather than silently passed. A few statements the tool itself
-recommends (`SET lock_timeout`, `CREATE`/`DROP INDEX CONCURRENTLY`) are recognized and not reported; the
-[rule page](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0010.md) has the exact list.
+recommends (`SET lock_timeout`, `CREATE`/`DROP INDEX CONCURRENTLY`, and on SQL Server a statement with `ONLINE = ON`) are
+recognized and not reported; the [rule page](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0010.md) has the exact list.
 
-## Parity with strong_migrations
+## Limits
 
-Benchmarked against [`strong_migrations`](https://github.com/ankane/strong_migrations)' 24 checks. Three
-cannot apply to EF Core (`force: true` is an ActiveRecord concept; exclusion constraints and enum renames
-have no EF operation — they surface as raw SQL via MC0010). Of the 18 provider-neutral checks that do
-apply, **17 are fully covered and one partially**: *renaming a schema* is caught only when it arrives as
-a `RenameTable` with a new schema, because a standalone schema rename has no EF Core operation. The 3
-MySQL/MariaDB-specific checks have not yet been individually re-benchmarked against the new MySQL profile
-(which is modeled from the MySQL 8.4 InnoDB Online DDL reference, not from strong_migrations' list).
-
-Feature parity: `safety_assured` → `[SafeToRun]` · `start_after` → baseline · `target_version` →
-`providerVersion` · custom checks → `o.AddRule(...)` · disabling a check → `o.Disable("MC0017")`.
-
-Deliberately **out of scope**: strong_migrations' "safe by default" auto-rewriting and its lock/statement
-timeout and retry settings — those belong to a migration *runner*. MigrationGuard is an analyzer: MC0008
-advises on `lock_timeout`, it does not execute anything.
+- **It is an analyzer, not a runner.** It does not change your migrations, run them, or set timeouts and retries. MC0008 advises
+  a `lock_timeout`; setting it is up to the migration.
+- **What EF Core has no operation for** arrives as raw SQL, and MC0010 reports it: exclusion constraints, renamed enum
+  values, a renamed schema.
+- **It does not know your database.** Size, traffic and deployment order are yours to judge; `largeTables`, `edition` and
+  `[SafeToRun]` are how you tell it.
 
 ## Packages
 
@@ -610,7 +635,7 @@ advises on `lock_timeout`, it does not execute anything.
 |---------|---------------|---------|
 | `MigrationGuard.Testing` | your test project | `MigrationCheck.Assert<TContext>()` |
 | `MigrationGuard.Annotations` | the project owning your migrations | `[SafeToRun]` (netstandard2.0, zero deps) |
-| `MigrationGuard.Tool` | global tool | `dotnet migration-check` |
+| `MigrationGuard.Tool` | global or local tool | `migration-check` |
 | `MigrationGuard.Core` | — | Engine, rules, provider profiles; comes with the others |
 
 ## Compatibility
@@ -618,7 +643,7 @@ advises on `lock_timeout`, it does not execute anything.
 .NET 8, 9, 10 and 11 with EF Core 8 through 11. `MigrationGuard.Testing` and `MigrationGuard.Core`
 target `net8.0` and need EF Core 8.0.10 or later; your project's newer EF Core is used as-is.
 `MigrationGuard.Tool` ships `net8.0`, `net10.0` and `net11.0` builds and runs on the newest installed
-runtime. The repository's tests exercise EF Core 8, 10 and 11.
+runtime. The repository's tests exercise EF Core 8 through 11. The providers for MySQL are listed under [Providers](#providers).
 
 ## Versioning and support
 

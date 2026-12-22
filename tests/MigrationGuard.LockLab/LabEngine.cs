@@ -10,14 +10,14 @@ namespace MigrationGuard.LockLab;
 
 /// <summary>A database engine the lab knows: its supported versions, its cases, how EF Core talks to it and how it
 /// is measured.</summary>
-/// <param name="Profile">What the rules know about a major version of the server and the EF Core provider with this name.</param>
+/// <param name="Profile">What the rules know about a server and the EF Core provider with this name.</param>
 /// <param name="CommitsEachStatement">DDL ends the transaction, so every statement is a step of its own.</param>
 public sealed record LabEngine(
     string Name,
     string DisplayName,
     IReadOnlyList<LabServer> Servers,
     IReadOnlyList<LabCase> Cases,
-    Func<int, string, ProviderProfile> Profile,
+    Func<LabServer, string, ProviderProfile> Profile,
     Func<LabServer, DbContextOptions> Options,
     Func<LabServer, Task<Lab>> StartLab,
     string Method,
@@ -26,13 +26,13 @@ public sealed record LabEngine(
     /// <summary>Versions their vendor supports when the tool is released; for MySQL, the LTS ones.</summary>
     public static LabEngine PostgreSql { get; } = new(
         "postgresql", "PostgreSQL", [new("15"), new("16"), new("17"), new("18"), new("19")], PostgreSqlCases.All,
-        (version, _) => DbProvider.PostgreSql(version),
+        (server, _) => DbProvider.PostgreSql(server.Major),
         _ => new DbContextOptionsBuilder().UseNpgsql("Host=unused").Options,
         async server => await PostgreSqlLab.StartAsync(server.Version), PostgreSqlLab.Method, CommitsEachStatement: false);
 
     public static LabEngine MySql { get; } = new(
         "mysql", "MySQL", [new("8.4"), new("9.7")], MySqlCases.All,
-        (version, provider) => new MySqlProfile(version, provider),
+        (server, provider) => new MySqlProfile(server.Major, provider),
         server => new DbContextOptionsBuilder()
             .UseMySql("Server=unused", new MySqlServerVersion(System.Version.Parse(server.Version))).Options,
         async server => await MySqlLab.StartAsync(server.Version), MySqlLab.Method, CommitsEachStatement: true);
@@ -45,7 +45,7 @@ public sealed record LabEngine(
                select new LabServer(version, edition),
         ],
         SqlServerCases.All,
-        (version, _) => DbProvider.SqlServer(version),
+        (server, _) => DbProvider.SqlServer(server.Major, Enum.Parse<SqlServerEdition>(server.Edition!, ignoreCase: true)),
         _ => new DbContextOptionsBuilder().UseSqlServer("Server=unused").Options,
         async server => await SqlServerLab.StartAsync(server), SqlServerLab.Method, CommitsEachStatement: false);
 

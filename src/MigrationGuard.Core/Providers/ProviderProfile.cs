@@ -40,6 +40,10 @@ public abstract class ProviderProfile
     /// </summary>
     public virtual string? NonBlockingIndexAnnotation => null;
 
+    /// <summary>Why the server rejects an index with <see cref="NonBlockingIndexAnnotation"/>, or null when it builds
+    /// it.</summary>
+    public virtual string? NonBlockingIndexFailure => null;
+
     // MC0004 — ALTER COLUMN ... SET NOT NULL -------------------------------
     public virtual bool AnalyzesSetNotNull => false;
     public virtual Severity SetNotNullSeverity => Severity.Error;
@@ -56,6 +60,9 @@ public abstract class ProviderProfile
     /// provider package or its settings. Only what all measured packages agree on.
     /// </summary>
     public virtual string? DefaultColumnType(ColumnOperation column) => null;
+
+    /// <summary>The length of a text or binary column. EF Core writes a column without a limit as -1, too.</summary>
+    private protected static int? LengthLimit(ColumnOperation column) => column.MaxLength is < 0 ? null : column.MaxLength;
 
     /// <summary>A setting that changes the default type in a way the profiles do not follow, such as the precision of
     /// a date.</summary>
@@ -85,6 +92,11 @@ public abstract class ProviderProfile
 
     // MC0008 — lock_timeout ------------------------------------------------
     public virtual string? LockTimeoutRecommendation => null;
+
+    // MC0010 — raw SQL ------------------------------------------------------
+    /// <summary>True for a statement a safe alternative of this profile tells the user to write, and that lets others in
+    /// while it works as long as nothing earlier in its transaction keeps a lock.</summary>
+    internal virtual bool IsAdvisedOnlineStatement(string statement) => false;
 
     // MC0011 — ADD NOT NULL column with a default --------------------------
     public virtual bool AnalyzesAddNotNullColumnWithDefault => false;
@@ -116,6 +128,9 @@ public abstract class ProviderProfile
     /// and generate a plain, blocking drop.
     /// </summary>
     public virtual int? NonBlockingDropIndexProviderMajorVersion => null;
+
+    /// <summary>Provider-specific sentence describing why a new column that rewrites the table hurts (MC0013, MC0014).</summary>
+    public virtual string AddColumnRewriteRisk => "This rewrites the entire table and its indexes.";
 
     // MC0013 — ADD stored generated column ---------------------------------
     public virtual bool AddStoredGeneratedColumnRewrites => false;

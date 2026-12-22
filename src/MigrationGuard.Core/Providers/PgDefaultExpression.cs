@@ -11,40 +11,11 @@ internal static partial class PgDefaultExpression
 {
     public static RewriteRisk Rewrites(string expression)
     {
-        string bare = WithoutOuterParentheses(expression);
+        string bare = DefaultExpression.WithoutOuterParentheses(expression);
         if (EvaluatedOnce().IsMatch(bare))
             return RewriteRisk.None;
 
         return Volatile().IsMatch(bare) ? RewriteRisk.Certain : RewriteRisk.Possible;
-    }
-
-    private static string WithoutOuterParentheses(string expression)
-    {
-        string bare = expression.Trim();
-        while (IsInParentheses(bare))
-            bare = bare[1..^1].Trim();
-        return bare;
-    }
-
-    /// <summary>True when the first parenthesis is closed by the last character: <c>(a)</c>, but not <c>(a) + (b)</c>.</summary>
-    private static bool IsInParentheses(string text)
-    {
-        if (!text.StartsWith('('))
-            return false;
-
-        int depth = 0;
-        bool quoted = false;
-        for (int i = 0; i < text.Length; i++)
-        {
-            if (text[i] == '\'')
-                quoted = !quoted;
-            else if (!quoted && text[i] == '(')
-                depth++;
-            else if (!quoted && text[i] == ')' && --depth == 0)
-                return i == text.Length - 1;
-        }
-
-        return false;
     }
 
     // A literal with a quote inside is left out, and so is a cast to any other type: a domain can have a constraint

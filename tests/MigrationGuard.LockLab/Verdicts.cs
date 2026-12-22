@@ -26,6 +26,9 @@ public enum Outcome
     /// <summary>The advice fails, or its steps cost what the rule warns about.</summary>
     AdviceFails,
 
+    /// <summary>The engine rejects the advice with the error the rule names, so nobody is surprised.</summary>
+    AdviceNamesError,
+
     /// <summary>The advice is a way of working; there is nothing to measure.</summary>
     Organizational,
 
@@ -50,7 +53,7 @@ public static class Verdicts
 
     /// <summary>SQL Server rejects an online operation in an edition without them. That is known before the deployment,
     /// unlike other errors, so a rule can be expected to say it.</summary>
-    internal static bool IsNotInThisEdition(string error) => error.StartsWith("1712:", StringComparison.Ordinal);
+    internal static bool IsNotInThisEdition(string error) => error.StartsWith($"{SqlServerCases.NotInThisEditionError}:", StringComparison.Ordinal);
 
     /// <param name="labCase">The case.</param>
     /// <param name="results">Its results, one per variant.</param>
@@ -67,7 +70,12 @@ public static class Verdicts
             return new Verdict(Outcome.NotMeasured, reported);
 
         if (labCase.Role == CaseRole.Advice)
-            return new Verdict(results.All(result => Keeps(labCase, result)) ? Outcome.AdviceWorks : Outcome.AdviceFails);
+        {
+            return new Verdict(
+                results.All(result => Keeps(labCase, result)) ? Outcome.AdviceWorks
+                : results.All(result => EndsWithTheAnnouncedError(labCase, result)) ? Outcome.AdviceNamesError
+                : Outcome.AdviceFails);
+        }
 
         string? error = results.SelectMany(result => result.Steps).FirstOrDefault(step => step.Error is not null)?.Error;
         if (error is not null)
@@ -117,6 +125,10 @@ public static class Verdicts
 
     private static bool BreaksPreviousVersion(string ruleId) => ruleId is RuleIds.MC0001 or RuleIds.MC0002;
 
+    private static bool EndsWithTheAnnouncedError(LabCase advice, CaseResult result) =>
+        advice.AnnouncedError is { } number
+        && result.Steps[^1].Error?.StartsWith($"{number}:", StringComparison.Ordinal) == true;
+
     private static bool Keeps(LabCase advice, CaseResult result)
     {
         if (result.Steps.Any(step => step.Error is not null))
@@ -132,10 +144,12 @@ public static class Verdicts
     }
 
     /// <summary>What the rule of the case says about the case on this engine.</summary>
-    public static IReadOnlyList<Diagnostic> Analyze(LabCase labCase, Evidence evidence)
+    public static IReadOnlyList<Diagnostic> Analyze(LabCase labCase, Evidence evidence) =>
+        Analyze(labCase, evidence, ProfileOf(evidence), labCase.RuleId);
+
+    /// <summary>The same for another rule or another configuration of the tool.</summary>
+    public static IReadOnlyList<Diagnostic> Analyze(LabCase labCase, Evidence evidence, ProviderProfile profile, string ruleId)
     {
-        LabEngine engine = LabEngine.Find(evidence.Engine);
-        ProviderProfile profile = engine.Profile(evidence.Server.Major, evidence.Provider);
         MigrationInfo[] migrations =
         [
             .. labCase.Migrations.Where(migration => migration.Measured).Select((migration, i) => new MigrationInfo(
@@ -149,17 +163,24 @@ public static class Verdicts
         [
             .. MigrationAnalyzer.CreateDefault()
                 .Analyze(migrations, new AnalysisContext(profile, LargeTables))
-                .Diagnostics.Where(d => d.RuleId == labCase.RuleId),
+                .Diagnostics.Where(d => d.RuleId == ruleId),
         ];
     }
 
-    public static Verdict Of(LabCase labCase, Evidence evidence)
+    public static Verdict Of(LabCase labCase, Evidence evidence) => Of(labCase, evidence, ProfileOf(evidence));
+
+    /// <summary>The same for another configuration of the tool.</summary>
+    public static Verdict Of(LabCase labCase, Evidence evidence, ProviderProfile profile)
     {
-        IReadOnlyList<Diagnostic> found = Analyze(labCase, evidence);
+        IReadOnlyList<Diagnostic> found = Analyze(labCase, evidence, profile, labCase.RuleId);
         return Of(
             labCase,
             [.. evidence.Cases.Where(result => result.Id == labCase.Id)],
             found.Count == 0 ? null : found.Max(d => d.Severity),
             string.Join('\n', found.Select(d => d.Message)));
     }
+
+    /// <summary>What the rules know about the server of these results.</summary>
+    public static ProviderProfile ProfileOf(Evidence evidence) =>
+        LabEngine.Find(evidence.Engine).Profile(evidence.Server, evidence.Provider);
 }

@@ -43,8 +43,8 @@ public class SqlServerFixturesContext : DbContext
         // Built WITH (ONLINE = ON) by the provider, so MC0003 stays silent.
         modelBuilder.Entity<Product>().HasIndex(p => p.Code).IsCreatedOnline();
 
-        // A constant (non-volatile) default: metadata-only on PostgreSQL 11+, but SQL Server's
-        // behavior is edition-dependent and unverified, so MC0011 stays conservative here (MC0011 doc).
+        // A constant (non-volatile) default: metadata-only on PostgreSQL 11+, but on SQL Server only with the
+        // features of Enterprise edition, which MC0011 does not know.
         modelBuilder.Entity<Product>().Property(p => p.Version).HasDefaultValue(1);
     }
 }

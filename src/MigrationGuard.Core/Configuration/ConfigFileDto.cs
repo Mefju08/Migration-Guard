@@ -6,6 +6,7 @@ internal sealed class ConfigFileDto
 {
     public string? Provider { get; init; }
     public int? ProviderVersion { get; init; }
+    public string? Edition { get; init; }
     public string[]? LargeTables { get; init; }
     public Dictionary<string, string>? Severity { get; init; }
     public string? Baseline { get; init; }

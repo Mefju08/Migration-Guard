@@ -34,11 +34,19 @@ internal static partial class Ops
         _ => null,
     };
 
+    /// <summary>The same, and the table of an operation that no rule looks at but that locks the table on SQL Server.</summary>
+    public static (string? Schema, string? Name)? LockedTableOf(MigrationOperation op) => op switch
+    {
+        RenameIndexOperation o => (o.Schema, o.Table),
+        AlterTableOperation o => (o.Schema, o.Name),
+        _ => QualifiedTableOf(op),
+    };
+
     /// <summary>
     /// The operations a lock can hurt: those on a table that existed before the migration. Nobody uses a table the
     /// migration itself created, unless that table takes the name of an older one: the running application uses that
-    /// name. A foreign key locks two tables, so it is left out only when both are new. An operation that does not name
-    /// its table stays in.
+    /// name. A foreign key locks two tables, so it is left out only when both are new, also when it is part of a
+    /// CreateTable. An operation that does not name its table stays in.
     /// </summary>
     public static IEnumerable<MigrationOperation> OnExistingTables(IEnumerable<MigrationOperation> operations)
     {
@@ -46,6 +54,8 @@ internal static partial class Ops
         var replaced = new HashSet<(string? Schema, string? Name)>();
         foreach (MigrationOperation op in operations)
         {
+            // Asked first, because dropping or renaming a new table takes its name off the list.
+            bool onNewTable = op is CreateTableOperation || (LockedTableOf(op) is { } table && created.Contains(table));
             switch (op)
             {
                 case CreateTableOperation create:
@@ -63,11 +73,40 @@ internal static partial class Ops
                     break;
             }
 
-            bool onNewTable = QualifiedTableOf(op) is { } table && created.Contains(table);
-            bool onExistingParent = op is AddForeignKeyOperation key && !created.Contains((key.PrincipalSchema, key.PrincipalTable));
+            bool onExistingParent = op switch
+            {
+                AddForeignKeyOperation key => HasExistingParent(key),
+                CreateTableOperation create => create.ForeignKeys.Any(HasExistingParent),
+                _ => false,
+            };
             if (!onNewTable || onExistingParent)
                 yield return op;
         }
+
+        bool HasExistingParent(AddForeignKeyOperation key) => !created.Contains((key.PrincipalSchema, key.PrincipalTable));
+    }
+
+    /// <summary>True when the operation locks a table and the lock stays until the transaction ends. Rows that are inserted
+    /// lock only themselves. What raw SQL locks is unknown, except for <see cref="IsAdviceWithoutTableLock"/>; an online
+    /// operation keeps the lock it ends with.</summary>
+    public static bool KeepsTableLock(MigrationOperation op) => op switch
+    {
+        SqlOperation sql => !IsAdviceWithoutTableLock(sql, StatementsOf(sql)),
+        InsertDataOperation
+            or AlterDatabaseOperation or EnsureSchemaOperation or DropSchemaOperation
+            or CreateSequenceOperation or AlterSequenceOperation or RenameSequenceOperation or RestartSequenceOperation
+            or DropSequenceOperation => false,
+        _ => true,
+    };
+
+    /// <summary>The first operation of the transaction that keeps others out of an existing table while
+    /// <paramref name="onlineWork"/> runs. What follows does not matter: the online work itself lets others in.</summary>
+    public static TransactionOperation? LockBefore(MigrationOperation onlineWork, MigrationInfo migration, AnalysisContext ctx)
+    {
+        TransactionOperation[] before =
+            [.. ctx.TransactionOf(migration, onlineWork).TakeWhile(o => !ReferenceEquals(o.Operation, onlineWork))];
+        MigrationOperation? locks = OnExistingTables(before.Select(o => o.Operation)).FirstOrDefault(KeepsTableLock);
+        return locks is null ? null : before.First(o => ReferenceEquals(o.Operation, locks));
     }
 
     public static bool IsSchemaChange(MigrationOperation op) =>
@@ -98,7 +137,14 @@ internal static partial class Ops
 
     /// <summary>True for raw SQL no rule can analyze: a <see cref="SqlOperation"/> that is not made only of
     /// the statements the tool itself recommends. Shared by MC0010 and the coverage counts.</summary>
-    public static bool IsUnanalyzedSql(MigrationOperation op) => op is SqlOperation sql && !IsOwnAdvice(sql);
+    public static bool IsUnanalyzedSql(MigrationOperation op, MigrationInfo migration, AnalysisContext ctx)
+    {
+        if (op is not SqlOperation sql)
+            return false;
+
+        string[] statements = StatementsOf(sql);
+        return !IsAdviceWithoutTableLock(sql, statements) && !IsOnlineAdvice(sql, statements, migration, ctx);
+    }
 
     /// <summary>True when the provider's value generation strategy makes the column an identity or serial one.</summary>
     public static bool HasIdentityStrategy(MigrationOperation operation, string annotationName) =>
@@ -148,32 +194,44 @@ internal static partial class Ops
     /// <c>#</c> is read as text, not as MySQL's comment: on PostgreSQL it is an operator
     /// (<c>data #>> '{a}'</c>), and a comment there would hide the statements after it.
     /// </summary>
-    public static bool IsOwnAdvice(SqlOperation operation)
-    {
-        // MySQL and MariaDB execute the content of these "comments".
-        if (Mentions(operation.Sql, "/*!") || Mentions(operation.Sql, "/*M!"))
-            return false;
-
-        string[] statements = SplitStatements(operation.Sql ?? string.Empty, hashComments: false)
-            .Select(statement => SkipLeadingComments(statement, hashComments: false))
-            .Where(statement => statement.Length > 0)
-            .ToArray();
-
-        return statements.Length > 0
+    private static bool IsAdviceWithoutTableLock(SqlOperation operation, string[] statements) =>
+        statements.Length > 0
             && statements.All(statement =>
                 SetsOnlyLockTimeout(statement)
                 // Without suppressTransaction this is not the advice: PostgreSQL rejects CONCURRENTLY
                 // inside a transaction.
                 || (operation.SuppressTransaction && ConcurrentIndexStart().IsMatch(statement)));
+
+    /// <summary>
+    /// The same for the raw SQL MC0003, MC0004, MC0005 and MC0015 advise where the server works online. The advice says
+    /// "with suppressTransaction: true, or alone in its migration", so it is not followed when an earlier lock of
+    /// the transaction keeps others out during the work. Only one statement was measured in an operation.
+    /// </summary>
+    private static bool IsOnlineAdvice(
+        SqlOperation operation, string[] statements, MigrationInfo migration, AnalysisContext ctx)
+    {
+        string[] online = [.. statements.Where(statement => !SetsOnlyLockTimeout(statement))];
+        return online is [var statement]
+            && ctx.Provider.IsAdvisedOnlineStatement(statement)
+            && LockBefore(operation, migration, ctx) is null;
     }
+
+    /// <summary>Empty when nothing can be said about the text.</summary>
+    private static string[] StatementsOf(SqlOperation operation) =>
+        // MySQL and MariaDB execute the content of these "comments".
+        Mentions(operation.Sql, "/*!") || Mentions(operation.Sql, "/*M!")
+            ? []
+            : [.. SplitStatements(operation.Sql ?? string.Empty, hashComments: false)
+                .Select(statement => SkipLeadingComments(statement, hashComments: false))
+                .Where(statement => statement.Length > 0)];
 
     /// <summary>Nothing may follow the value: T-SQL needs no <c>;</c> between statements and MySQL's SET
     /// takes a list, so a match on the start alone could hide an UPDATE.</summary>
-    private static bool SetsOnlyLockTimeout(string statement)
-    {
-        Match match = SetLockTimeout().Match(statement);
-        return match.Success && SkipLeadingComments(statement[match.Length..], hashComments: false).Length == 0;
-    }
+    private static bool SetsOnlyLockTimeout(string statement) => IsWhole(SetLockTimeout().Match(statement), statement);
+
+    /// <summary>True when only comments follow the match, which starts where the statement does.</summary>
+    public static bool IsWhole(Match match, string statement) =>
+        match.Success && SkipLeadingComments(statement[match.Length..], hashComments: false).Length == 0;
 
     [GeneratedRegex(
         @"\ASET\s+((SESSION|LOCAL)\s+)?(lock_timeout|lock_wait_timeout)\b\s*(=|TO\b)?\s*('[^']*'|-?\w+)",
@@ -317,7 +375,12 @@ internal static partial class Ops
 
     public static bool LooksLikeCreateIndexWithoutConcurrently(string? sql) =>
         (Mentions(sql, "CREATE INDEX") || Mentions(sql, "CREATE UNIQUE INDEX"))
-        && !Mentions(sql, "CONCURRENTLY");
+        && !Mentions(sql, "CONCURRENTLY")
+        && !OnlineOption().IsMatch(sql!);
+
+    /// <summary>SQL Server's way to build an index without blocking others.</summary>
+    [GeneratedRegex(@"\bONLINE\s*=\s*ON\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex OnlineOption();
 
     public static bool Mentions(string? text, string keyword) =>
         text is not null && text.Contains(keyword, StringComparison.OrdinalIgnoreCase);

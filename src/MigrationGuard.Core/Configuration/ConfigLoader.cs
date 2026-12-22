@@ -57,17 +57,39 @@ public static class ConfigLoader
         }
     }
 
-    private static ProviderProfile ResolveProvider(ConfigFileDto dto) =>
-        dto.Provider?.Trim().ToLowerInvariant() switch
+    private static ProviderProfile ResolveProvider(ConfigFileDto dto)
+    {
+        ProviderProfile provider = dto.Provider?.Trim().ToLowerInvariant() switch
         {
             "postgresql" or "postgres" or "npgsql" => DbProvider.PostgreSql(dto.ProviderVersion ?? DefaultPostgreSqlVersion),
-            "sqlserver" or "mssql" or "sql-server" => DbProvider.SqlServer(dto.ProviderVersion ?? DefaultSqlServerVersion),
+            "sqlserver" or "mssql" or "sql-server" =>
+                DbProvider.SqlServer(dto.ProviderVersion ?? DefaultSqlServerVersion, ResolveEdition(dto.Edition)),
             "mysql" => DbProvider.MySql(dto.ProviderVersion ?? DefaultMySqlVersion),
             // "mariadb" is deliberately NOT mapped: its online-DDL behavior differs from MySQL and is
             // not verified here, so it falls through to Unknown (only provider-agnostic rules run).
             null or "" => DbProvider.Unknown(),
             _ => DbProvider.Unknown(dto.Provider),
         };
+
+        // Without a provider, detection would create a profile of its own and lose the edition.
+        if (dto.Edition is not null && provider is not SqlServerProfile)
+        {
+            throw new FormatException(
+                "\"edition\" in migrationguard.json is only for SQL Server and requires \"provider\": \"sqlserver\".");
+        }
+
+        return provider;
+    }
+
+    private static SqlServerEdition? ResolveEdition(string? edition) => edition?.Trim().ToLowerInvariant() switch
+    {
+        null => null,
+        "enterprise" => SqlServerEdition.Enterprise,
+        "standard" => SqlServerEdition.Standard,
+        _ => throw new FormatException(
+            $"Unknown edition \"{edition}\" in migrationguard.json. Expected \"enterprise\" (also for Developer and Evaluation) " +
+            "or \"standard\" (also for Web and Express)."),
+    };
 
     private static IReadOnlyDictionary<string, Severity> ResolveSeverityOverrides(Dictionary<string, string>? severity)
     {

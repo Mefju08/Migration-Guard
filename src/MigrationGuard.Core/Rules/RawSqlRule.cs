@@ -5,7 +5,7 @@ namespace MigrationGuard.Core;
 /// <summary>
 /// MC0010 — raw <see cref="SqlOperation"/>s MigrationGuard cannot analyze; surfaced once per migration so
 /// a human knows it was not fully checked. Operations made only of statements the tool itself recommends
-/// (<see cref="Ops.IsOwnAdvice"/>) do not count. As a best-effort hint only, it scans the SQL text for a
+/// (<see cref="Ops.IsUnanalyzedSql"/>) do not count. As a best-effort hint only, it scans the SQL text for a
 /// CREATE INDEX without CONCURRENTLY. No SQL parsing (SPEC §8). Provider-agnostic. Severity: Info.
 /// </summary>
 internal sealed class RawSqlRule : IMigrationRule
@@ -16,7 +16,7 @@ internal sealed class RawSqlRule : IMigrationRule
     {
         SqlOperation[] unrecognized = migration.UpOperations
             .OfType<SqlOperation>()
-            .Where(Ops.IsUnanalyzedSql)
+            .Where(sql => Ops.IsUnanalyzedSql(sql, migration, ctx))
             .ToArray();
         if (unrecognized.Length == 0)
             yield break;

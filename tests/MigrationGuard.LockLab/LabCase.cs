@@ -60,6 +60,9 @@ public sealed record LabCase(string Id, string Title, CaseRole Role, params LabM
     /// rule prints, so a reworded advice cannot keep an old measurement.</summary>
     public string? AdviceQuote { get; init; }
 
+    /// <summary>Number of the error the rule says this advice ends with on some servers.</summary>
+    public string? AnnouncedError { get; init; }
+
     public IReadOnlyList<LabVariant> Variants { get; init; } = [];
 
     /// <summary>A query of the application version that is still running during the deploy.</summary>

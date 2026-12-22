@@ -20,7 +20,7 @@ Two consumption modes:
    existing test project: `MigrationGuard.Assert<AppDbContext>()`. This is the
    **primary, guaranteed-to-work path**, because the migrations assembly is already
    loaded in the test process.
-2. **Global tool** (`dotnet migration-check`) — standalone CLI for CI pipelines.
+2. **Global tool** (`migration-check`; as a local tool `dotnet migration-check`) — standalone CLI for CI pipelines.
    Loads the user's compiled migrations assembly via `AssemblyLoadContext`.
    This is the risky path — hence Phase 0.
 
@@ -93,7 +93,7 @@ MigrationGuard.Assert<AppDbContext>(o =>
 });
 
 // CLI
-// dotnet migration-check --assembly bin/Debug/net8.0/MyApp.dll \
+// migration-check --assembly bin/Debug/net8.0/MyApp.dll \
 //     --context AppDbContext --config migrationguard.json
 ```
 
@@ -137,6 +137,11 @@ Config file `migrationguard.json`:
 }
 ```
 
+With `"provider": "sqlserver"` (or an alias) there is also `"edition"`: `"enterprise"` (Developer and Evaluation belong here) or
+`"standard"` (Web and Express, too); in code `DbProvider.SqlServer(2022, SqlServerEdition.Standard)`. A migration does not tell the
+edition, so without the key nothing is assumed and the advice covers both. The key with another provider or without one, and any
+other value, is a configuration error (exit code 2).
+
 Exit codes: 0 = clean, 1 = violations at Error severity, 2 = tool failure (bad args,
 assembly load failure). Console output: plain text with ANSI colors, no heavy UI deps.
 Format modeled on compiler diagnostics: `MC0003 error: <migration id>: <message>`.
@@ -159,7 +164,8 @@ not apply to the configured provider stays silent.
 ### Rolling-deploy safety
 - **MC0001** (Error) `DropColumnOperation` / `DropTableOperation` — old app instances
   still reference the column/table during a rolling deploy. Safe path: expand → migrate
-  → contract across two releases.
+  → contract across two releases. A required column that stays behind needs a default in the
+  database, or the new version cannot insert rows.
 - **MC0002** (Error) `RenameColumnOperation` / `RenameTableOperation` — a rename is
   drop+add from the perspective of the running old version. Safe path: add new column,
   dual-write, backfill, switch reads, drop old (separate release).
@@ -169,9 +175,12 @@ not apply to the configured provider stays silent.
   - PostgreSQL: plain `CREATE INDEX` blocks writes for the duration of the build.
     Safe path: `migrationBuilder.Sql("CREATE INDEX CONCURRENTLY ...", suppressTransaction: true)`
     — `CONCURRENTLY` cannot run inside a transaction.
-  - SQL Server: recommend `ONLINE = ON` (note the edition requirement).
+  - SQL Server: recommend `ONLINE = ON`, alone in its transaction (note the edition requirement and error 1712). With the
+    `standard` edition configured, recommend a maintenance window, and report an index with `SqlServer:Online` as an Error,
+    also on a new table: the migration fails with error 1712. MC0004, MC0005 and MC0015 choose their advice in the same way.
   - Silent when the operation carries the configured provider's own annotation for a non-blocking build
-    set to `true` (`Npgsql:CreatedConcurrently`, `SqlServer:Online`).
+    set to `true` (`Npgsql:CreatedConcurrently`, `SqlServer:Online`). On SQL Server that index is still reported when an
+    earlier operation of its transaction locks an existing table, because the lock is held for the whole build.
   - Silent, like every rule about locks (MC0003–MC0006, MC0011–MC0015, MC0018), for a table created in the same
     migration. MC0006 is silent only when the principal table is new as well.
 - **MC0004** (Error, PostgreSQL) `AlterColumnOperation` making a column `NOT NULL`:
@@ -183,14 +192,17 @@ not apply to the configured provider stays silent.
   `int` → `bigint` is a rewrite). Encode the known-safe list per provider conservatively. Warning when the rewrite
   depends on something the migration does not say (PostgreSQL `timestamp` ↔ `timestamptz`: the session's time zone).
   A type the migration does not name is the provider's default, where all measured packages agree on it.
+  SQL Server documents no list of free changes, so a class of changes (both types and the direction of length, precision and
+  scale) is an Error only when the lab measured it, and a Warning otherwise.
 - **MC0006** (Warning, PostgreSQL) `AddForeignKeyOperation` — validation of existing
   rows under lock. Safe path: `NOT VALID`, then `VALIDATE CONSTRAINT` in the next migration.
-  An advice that needs its own transaction (MC0004, MC0006, MC0012) also names `suppressTransaction: true` when the
+  An advice that needs its own transaction (PostgreSQL: MC0004, MC0006, MC0012; SQL Server: MC0003, MC0004, MC0005, MC0015) also names `suppressTransaction: true` when the
   migrations were compiled against EF Core 9, which runs all pending ones in one transaction, or the version is unknown.
 - **MC0011** (Warning) `AddColumnOperation` with `NOT NULL` + default on a large table —
   safe on PostgreSQL 11+ (non-volatile default, metadata-only), a rewrite before that. Default expressions are
   compared as a whole with two closed lists, evaluated once and volatile; anything else "may rewrite".
-  SQL Server behavior is edition-dependent — **research and cite before encoding**.
+  On SQL Server it depends on the edition: silent only for `enterprise` from 2012, a runtime constant (closed list) and a type of
+  limited size (closed list); without a configured edition it reports.
 
 ### Long transactions
 - **MC0007** (Warning) `UpdateDataOperation` / `DeleteDataOperation` / `SqlOperation`
@@ -294,7 +306,8 @@ is identical in both modes. Do not proceed to Phase 1 until this decision is wri
 - Keep the engine synchronous — there is no I/O in analysis.
 - Do not implement SQL parsing anywhere. Raw-SQL checks look at the start of a statement, using the one
   shared scan that splits on `;` outside literals and comments (MC0007, MC0009, and MC0010 for the
-  statements the tool itself recommends); MC0010's `CREATE INDEX` hint is a `Contains` check, max. MC0009 also looks
+  statements the tool itself recommends; those with `ONLINE = ON` are closed forms matched as a whole, because T-SQL needs
+  no `;`); MC0010's `CREATE INDEX` hint is a `Contains` check, max. MC0009 also looks
   for a known table or column name as a whole word, only to rule a finding out.
 - README last (Phase 4), but keep a running `docs/NOTES.md` with decisions as you go.
 - If NuGet.org is reachable, check that the `MigrationGuard` package ID is free

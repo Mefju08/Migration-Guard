@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore.Migrations.Operations;
 namespace MigrationGuard.Core;
 
 /// <summary>
-/// MC0014 — adding an identity / auto-incrementing column to an existing table. PostgreSQL rewrites
-/// the entire table and its indexes. Provider-aware: identity is expressed as a provider annotation
+/// MC0014 — adding an identity / auto-incrementing column to an existing table. The database
+/// rewrites the entire table. Provider-aware: identity is expressed as a provider annotation
 /// (e.g. Npgsql's <c>Npgsql:ValueGenerationStrategy</c>), so the profile recognizes it.
 /// Columns created as part of a CreateTable are ignored (a new table has nothing to rewrite).
 /// Default severity: Error.
@@ -26,7 +26,7 @@ internal sealed class AddIdentityColumnRule : IMigrationRule
                     Id,
                     Severity.Error,
                     migration.Id,
-                    $"Adds identity/auto-incrementing column \"{add.Name}\" to \"{add.Table}\". This rewrites the entire table and its indexes.",
+                    $"Adds identity/auto-incrementing column \"{add.Name}\" to \"{add.Table}\". {ctx.Provider.AddColumnRewriteRisk}",
                     ctx.Provider.AddIdentityColumnSafeAlternative,
                     RuleDocs.Link(Id),
                     migration.LocationOf(op));

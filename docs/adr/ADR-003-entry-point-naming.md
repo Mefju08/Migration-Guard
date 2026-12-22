@@ -36,7 +36,7 @@ public void Migrations_are_safe() => MigrationCheck.Assert<AppDbContext>();
 ```
 
 - Keeps the branded `MigrationGuard.*` namespaces (no rework of Phases 0–1).
-- `MigrationCheck` mirrors the CLI command name `dotnet migration-check`, so the two entry points
+- `MigrationCheck` mirrors the CLI command name `migration-check`, so the two entry points
   read consistently.
 - Idiomatic .NET: a static façade whose name differs from the root namespace (cf. Serilog's `Log`
   in namespace `Serilog`).

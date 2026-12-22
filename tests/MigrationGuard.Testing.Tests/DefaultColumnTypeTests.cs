@@ -18,6 +18,14 @@ public class DefaultColumnTypeTests
     }
 
     [Fact]
+    public void SqlServer_MatchesItsProvider()
+    {
+        using var context = new SqlServerFixturesContextFactory().CreateDbContext([]);
+
+        Assert.Equal(16, DefaultColumnTypeCheck.AssertSameSql(context, DbProvider.SqlServer(2022)).Count);
+    }
+
+    [Fact]
     public void MySql_MatchesPomelo() => AssertMySql<Pomelo::MigrationGuard.FixturesMySql.GadgetContext>();
 
     [Fact]

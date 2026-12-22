@@ -53,6 +53,55 @@ public class ConfigLoaderTests
         Assert.Equal(2019, provider.Version);
     }
 
+    [Theory]
+    [InlineData("enterprise", SqlServerEdition.Enterprise)]
+    [InlineData("standard", SqlServerEdition.Standard)]
+    [InlineData(" Enterprise ", SqlServerEdition.Enterprise)]
+    [InlineData("STANDARD", SqlServerEdition.Standard)]
+    public void Parse_Edition_IsReadLikeTheProvider(string value, SqlServerEdition expected)
+    {
+        MigrationGuardConfiguration config = ConfigLoader.Parse($$"""{ "provider": "SqlServer", "edition": "{{value}}" }""");
+
+        SqlServerProfile provider = Assert.IsType<SqlServerProfile>(config.Provider);
+        Assert.Equal((ConfigLoader.DefaultSqlServerVersion, expected), (provider.Version, provider.Edition));
+    }
+
+    [Theory]
+    [InlineData("""{ "provider": "sqlserver" }""")]
+    [InlineData("""{ "provider": "sqlserver", "edition": null }""")]
+    public void Parse_SqlServerWithoutEdition_DoesNotGuess(string json) =>
+        Assert.Null(Assert.IsType<SqlServerProfile>(ConfigLoader.Parse(json).Provider).Edition);
+
+    [Theory]
+    [InlineData("developer")]   // a common one: the message has to say which value it is
+    [InlineData("express")]
+    [InlineData("0")]
+    [InlineData("")]
+    public void Parse_UnknownEdition_ThrowsWithTheAllowedValues(string value)
+    {
+        FormatException error = Assert.Throws<FormatException>(
+            () => ConfigLoader.Parse($$"""{ "provider": "sqlserver", "edition": "{{value}}" }"""));
+
+        Assert.Contains($"\"{value}\"", error.Message);
+        Assert.Contains("enterprise", error.Message);
+        Assert.Contains("standard", error.Message);
+        Assert.Contains("Developer", error.Message);
+    }
+
+    [Theory]
+    [InlineData("""{ "edition": "standard" }""")]
+    [InlineData("""{ "provider": "", "edition": "standard" }""")]
+    [InlineData("""{ "provider": "postgresql", "edition": "standard" }""")]
+    [InlineData("""{ "provider": "mysql", "edition": "enterprise" }""")]
+    [InlineData("""{ "provider": "oracle", "edition": "enterprise" }""")]
+    public void Parse_EditionOfAnotherProvider_Throws(string json)
+    {
+        // Detection would create a profile of its own and lose the edition, so no provider is an error, too.
+        FormatException error = Assert.Throws<FormatException>(() => ConfigLoader.Parse(json));
+
+        Assert.Contains("\"provider\": \"sqlserver\"", error.Message);
+    }
+
     [Fact]
     public void Parse_MySqlProvider_ResolvesToMySqlProfileWithDefaultVersion()
     {
