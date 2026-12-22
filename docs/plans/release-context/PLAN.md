@@ -316,7 +316,7 @@ Każdy etap to osobny PR z własnym plikiem `docs/plans/release-context/run-log-
 
 | Etap | Równolegle z | Wspólne pliki i zasada |
 |---|---|---|
-| r1 | e5b, e6, e7, c3, c4, c5, r2 | `MigrationGuard.sln` z c3: po jednej linii, drugi w kolejności robi rebase. `tests/MigrationGuard.Tool.Tests/`: nowe testy tylko w nowych plikach |
+| r1 | e5b, e6, e7, c3, c4, c5, r2 | `MigrationGuard.sln` z c3: po jednej linii, drugi w kolejności robi zwykły merge `origin/master`, bo historii nie przepisujemy. `tests/MigrationGuard.Tool.Tests/`: nowe testy tylko w nowych plikach |
 | r2 | e5b, e6, e7, c3, c4, c5, r1 | `tests/MigrationGuard.Tool.Tests/`: jak wyżej, a wspólne pliki pomocnicze zmienia tylko r2. `docs/SPEC.md` zmienia dopiero r3, bo e6 też go edytuje. Runner korpusu woła `ToolRunner`, więc bez zmian zostają `Run`, istniejące pola `RunOptions` i wypisywanie błędów odczytu na stderr przy `sarif` |
 | p4 | p3 | brak wspólnych; p3 nie zmienia `docs/ci.md` |
 
