@@ -24,7 +24,8 @@ public static class LockMatrix
         - **Lock** is the strongest one on each table that existed before the migration. `orders` is the table that is changed,
           unless the row says otherwise; `customers` is its parent.
         - **Reads** and **Writes** say whether another connection could read or change a row in the meantime. The connection
-          tried it on PostgreSQL and on the parent table on MySQL; on the changed MySQL table the accepted `LOCK` clause says it.
+          tried it on PostgreSQL, on SQL Server and on the parent table on MySQL; on the changed MySQL table the accepted `LOCK`
+          clause says it.
         - **Work** says what grows with the table. It was measured with 1,000 and with 40,000 rows. *Constant* means that the size
           made no difference; the statement still waits for transactions that are open.
         - **Rule says** is the severity of the finding, or *silent*.
@@ -35,9 +36,9 @@ public static class LockMatrix
         | confirmed | The rule reports the operation, and what it warns about happened. |
         | correct silence | The rule says nothing, and what it warns about did not happen. |
         | **false alarm** | The rule reports the operation, but what it warns about did not happen. |
-        | **missed risk** | The rule says nothing, but it happened. |
+        | **missed risk** | It happened, but the rule is silent or, for error 1712, does not name it. |
         | **severity too high** | The rule is right, but an Error needs more: a broken running version, or others blocked for a time that grows with the table. |
-        | does not run | The database rejects the statement. No rule claims anything about that, so nothing is compared. |
+        | does not run | The database rejects the statement, and no rule claims anything about that. Only an online operation in an edition of SQL Server without them (error 1712) is a risk a rule has to name. |
         | **not measured** | There is no result. |
 
         Rules look at tables listed in `largeTables` more strictly; here every table is listed.
@@ -54,13 +55,13 @@ public static class LockMatrix
         ("MC0017", "Points at an index with many columns. A question of design, not a lock."),
     ];
 
-    public static string Render(IReadOnlyList<Evidence> evidence, TransactionEvidence transactions)
+    public static string Render(IReadOnlyList<Evidence> evidence, IReadOnlyList<TransactionEvidence> transactions)
     {
         var page = new StringBuilder(Intro);
         foreach (LabEngine engine in LabEngine.All)
         {
             Evidence[] measured = [.. evidence.Where(e => e.Engine == engine.Name)
-                .OrderBy(e => engine.Versions.ToList().IndexOf(e.Version)).ThenBy(e => e.Build, StringComparer.Ordinal)];
+                .OrderBy(e => engine.Servers.ToList().IndexOf(e.Server)).ThenBy(e => e.Build, StringComparer.Ordinal)];
             Section(page, engine, measured);
         }
 
@@ -71,35 +72,50 @@ public static class LockMatrix
         return page.ToString().ReplaceLineEndings("\n");
     }
 
-    private static void Transactions(StringBuilder page, TransactionEvidence evidence)
+    private static void Transactions(StringBuilder page, IReadOnlyList<TransactionEvidence> evidence)
     {
-        page.Append($"""
+        page.Append("""
             ## Transactions
 
-            PostgreSQL keeps a lock until the transaction ends, so an advice with two steps depends on what EF Core puts into one
-            transaction. Real migrations were deployed with `Migrate()` on PostgreSQL {evidence.ServerVersion}, while a second connection read
-            `pg_locks` before and after every statement ([data](data/transactions/postgresql.json)). The first migration adds
-            constraints with `NOT VALID`, the next one validates them.
-
-            | EF Core | Npgsql provider | Pending migrations | Lock still held when the next migration validates | The same with `suppressTransaction: true` |
-            |---|---|---|---|---|
+            PostgreSQL and SQL Server keep a lock until the transaction ends, so an advice depends on what EF Core puts into one
+            transaction. Real migrations were deployed with `Migrate()`, while a second connection read the locks before and after
+            every statement. On MySQL a schema change commits by itself.
 
             """);
-        foreach (TransactionRun run in evidence.Runs)
+        foreach (TransactionEvidence engine in evidence)
         {
-            page.Append($"| {run.EfCore} | {run.ProviderVersion} | {(run.SharesTransactions ? "**one transaction**" : "a transaction each")} | ")
-                .Append($"{Held(run, TransactionRun.NextMigration)} | {Held(run, TransactionRun.SuppressTransaction)} |\n");
+            (string what, string rest) = engine.Engine == TransactionEngine.PostgreSql.Name
+                ? ("The first migration adds constraints with `NOT VALID`, the next one validates them.", """
+                    A statement with `suppressTransaction: true`, an index built with `IsCreatedConcurrently()` and, since version 11 of the
+                    provider, one that is dropped that way commit what was before them. What follows gets a new transaction.
+                    """)
+                : ("The first migration adds a column, the next one builds an index with `ONLINE = ON` on the same table.", """
+                    A statement with `suppressTransaction: true` commits what was before it. An index configured with `IsCreatedOnline()`
+                    does not: it is built in the transaction of its migration.
+                    """);
+            page.Append($"""
+
+                ### {LabEngine.Find(engine.Engine).DisplayName}
+
+                Measured on version {engine.ServerVersion} ([data](data/transactions/{engine.Engine}.json)). {what}
+
+                | EF Core | Provider | Pending migrations | Lock still held when the next migration starts | The same with `suppressTransaction: true` |
+                |---|---|---|---|---|
+
+                """);
+            foreach (TransactionRun run in engine.Runs)
+            {
+                page.Append($"| {run.EfCore} | {run.ProviderVersion} | {(run.SharesTransactions ? "**one transaction**" : "a transaction each")} | ")
+                    .Append($"{Held(run, TransactionRun.NextMigration)} | {Held(run, TransactionRun.SuppressTransaction)} |\n");
+            }
+
+            page.Append('\n').Append(rest).Append('\n');
         }
 
-        page.Append("""
-
-            A statement with `suppressTransaction: true`, an index built with `IsCreatedConcurrently()` and, since version 11 of the
-            provider, one that is dropped that way commit what was before them. What follows gets a new transaction.
-
-            """).Append('\n');
+        page.Append('\n');
 
         static string Held(TransactionRun run, string scenario) =>
-            run.LockHeldWhenValidating(scenario) is { } mode ? $"**{mode}**" : "none";
+            run.LockHeldByNextMigration(scenario) is { } mode ? $"**{mode}**" : "none";
     }
 
     private static void Section(StringBuilder page, LabEngine engine, Evidence[] evidence)
@@ -107,7 +123,7 @@ public static class LockMatrix
         page.Append($"## {engine.DisplayName}\n\n{engine.Method}\n\n");
         page.Append("| Version | Server | EF Core | Provider | Data |\n|---|---|---|---|---|\n");
         foreach (Evidence e in evidence)
-            page.Append($"| {e.Version} | {e.ServerVersion} | {e.EfCore} | {e.Provider} {e.ProviderVersion} | [{e.FileName}](data/{e.FileName}) |\n");
+            page.Append($"| {ServersText(engine, [e.Server])} | {e.ServerVersion} | {e.EfCore} | {e.Provider} {e.ProviderVersion} | [{e.FileName}](data/{e.FileName}) |\n");
 
         const string Measured = "| Versions | Lock | Reads | Writes | Work |";
         Table(page, engine, evidence, CaseRole.Operation, $"### Operations\n\n| Rule | Operation {Measured} Rule says | Verdict |\n|---|---|---|---|---|---|---|---|---|\n");
@@ -134,20 +150,20 @@ public static class LockMatrix
             (Evidence Evidence, string Cells)[] results =
             [
                 .. evidence
-                    .Where(e => labCase.AppliesTo(LabEngine.MajorOf(e.Version)))
+                    .Where(e => labCase.AppliesTo(e.Server))
                     .Where(e => e.Build is null || e.Cases.Any(c => c.Id == labCase.Id))
                     .Select(e => (e, Cells(labCase, e))),
             ];
 
             // Other SQL with the same result is no news.
-            var reference = results.Where(r => r.Evidence.Build is null).ToDictionary(r => r.Evidence.Version, r => r.Cells);
-            results = [.. results.Where(r => r.Evidence.Build is null || reference[r.Evidence.Version] != r.Cells)];
+            var reference = results.Where(r => r.Evidence.Build is null).ToDictionary(r => r.Evidence.Server, r => r.Cells);
+            results = [.. results.Where(r => r.Evidence.Build is null || reference[r.Evidence.Server] != r.Cells)];
 
             // The lines of a case differ only in what follows the versions, so equal ones become one row.
             bool several = results.Select(r => r.Evidence.Build).Distinct().Count() > 1;
             foreach (var group in results.GroupBy(r => (r.Evidence.Build, r.Cells)))
             {
-                string versions = VersionRange(engine, [.. group.Select(r => r.Evidence.Version)])
+                string versions = ServersText(engine, [.. group.Select(r => r.Evidence.Server)])
                     + (several ? $", {BuildName(group.First().Evidence)}" : "");
                 page.Append(group.Key.Cells.Replace(VersionsPlaceholder, versions, StringComparison.Ordinal));
             }
@@ -207,7 +223,11 @@ public static class LockMatrix
     private static string Text(StepResult step)
     {
         if (step.Error is not null)
-            return $" – | – | – | error {step.Error} |";
+        {
+            // The message is longer in newer versions, which is no other result.
+            string error = Verdicts.IsNotInThisEdition(step.Error) ? "1712: not in this edition" : step.Error;
+            return $" – | – | – | error {error} |";
+        }
 
         string locks = step.Locks.Count == 0
             ? "none on an existing table"
@@ -264,7 +284,9 @@ public static class LockMatrix
             """);
         foreach (var group in known.GroupBy(d => (Rule: RuleOf(engine, d.Key), d.Value)).OrderBy(g => g.Key.Rule, StringComparer.Ordinal))
         {
-            string titles = string.Join("<br>", group.Select(d => TitleOf(engine, d.Key)));
+            string titles = string.Join("<br>", group
+                .GroupBy(d => d.Key.CaseId, d => d.Key.Edition)
+                .Select(d => engine.Cases.Single(c => c.Id == d.Key).Title + OnlyEditions(engine, [.. d])));
             page.Append($"| {RuleLink(group.Key.Rule)} | {titles} | {group.Key.Value.Note} | {group.Key.Value.Stage} |\n");
         }
 
@@ -272,14 +294,23 @@ public static class LockMatrix
 
     private static string RuleOf(LabEngine engine, Discrepancy known) => engine.Cases.Single(c => c.Id == known.CaseId).RuleId;
 
-    private static string TitleOf(LabEngine engine, Discrepancy known) => engine.Cases.Single(c => c.Id == known.CaseId).Title;
-
     private static string RuleLink(string rule) => $"[{rule}](../rules/{rule}.md)";
+
+    private static string ServersText(LabEngine engine, LabServer[] servers) => string.Join(", ", servers
+        .GroupBy(s => s.Version, s => s.Edition)
+        .GroupBy(version => OnlyEditions(engine, [.. version]), version => version.Key)
+        .Select(group => VersionRange(engine, [.. group]) + group.Key));
+
+    /// <summary>Nothing when these are all editions of the engine.</summary>
+    private static string OnlyEditions(LabEngine engine, string?[] editions) =>
+        editions.Length == engine.Servers.Select(s => s.Edition).Distinct().Count()
+            ? ""
+            : $" {string.Join(" and ", editions.Select(edition => $"{char.ToUpperInvariant(edition![0])}{edition[1..]}"))}";
 
     /// <summary><c>15–18</c> for versions that follow one another in the list of measured ones.</summary>
     private static string VersionRange(LabEngine engine, string[] versions)
     {
-        var known = engine.Versions.ToList();
+        List<string> known = [.. engine.Servers.Select(s => s.Version).Distinct()];
         var ranges = new List<(int From, int To)>();
         foreach (int i in versions.Select(v => known.IndexOf(v)).Order())
         {

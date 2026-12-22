@@ -1,0 +1,473 @@
+{
+  "engine": "sqlserver",
+  "version": "2025-enterprise",
+  "serverVersion": "17.00.5075",
+  "runs": [
+    {
+      "efCore": "8.0.34",
+      "providerVersion": "8.0.34",
+      "scenarios": [
+        {
+          "id": "NextMigration",
+          "commands": [
+            {
+              "migration": "1_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [first] int NULL",
+              "transaction": 1,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "2_CreateIndexOnline",
+              "sql": "CREATE INDEX [ix_orders_note] ON [orders] ([note]) WITH (ONLINE = ON)",
+              "transaction": 2,
+              "heldAfter": "S"
+            },
+            {
+              "migration": "3_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [second] int NULL",
+              "transaction": 3,
+              "heldAfter": "Sch-M"
+            }
+          ]
+        },
+        {
+          "id": "SuppressTransaction",
+          "commands": [
+            {
+              "migration": "1_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [first] int NULL",
+              "transaction": 1,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "2_CreateIndexOnline",
+              "sql": "CREATE INDEX ix_orders_note ON orders (note) WITH (ONLINE = ON)"
+            },
+            {
+              "migration": "3_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [second] int NULL",
+              "transaction": 2,
+              "heldAfter": "Sch-M"
+            }
+          ]
+        },
+        {
+          "id": "Boundaries",
+          "commands": [
+            {
+              "migration": "1_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [position] int NULL",
+              "transaction": 1,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "CREATE TABLE [order_notes] ( [id] int NOT NULL )",
+              "transaction": 2
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "CREATE INDEX ix_orders_note ON orders (note) WITH (ONLINE = ON)"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "ALTER TABLE [orders] ADD [first] int NULL",
+              "transaction": 3,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "3_Backfill",
+              "sql": "UPDATE orders SET position = id",
+              "transaction": 4,
+              "heldAfter": "IX"
+            },
+            {
+              "migration": "4_CreateIndexOnline",
+              "sql": "ALTER TABLE [orders] ADD [second] int NULL",
+              "transaction": 5,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "4_CreateIndexOnline",
+              "sql": "CREATE INDEX [ix_orders_position] ON [orders] ([position]) WITH (ONLINE = ON)",
+              "transaction": 5,
+              "heldBefore": "Sch-M",
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "4_CreateIndexOnline",
+              "sql": "ALTER TABLE [orders] ADD [third] int NULL",
+              "transaction": 5,
+              "heldBefore": "Sch-M",
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "5_DropIndex",
+              "sql": "DROP INDEX [ix_orders_position] ON [orders]",
+              "transaction": 6,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "5_DropIndex",
+              "sql": "ALTER TABLE [orders] ADD [fourth] int NULL",
+              "transaction": 6,
+              "heldBefore": "Sch-M",
+              "heldAfter": "Sch-M"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "efCore": "9.0.23",
+      "providerVersion": "9.0.23",
+      "scenarios": [
+        {
+          "id": "NextMigration",
+          "commands": [
+            {
+              "migration": "1_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [first] int NULL",
+              "transaction": 1,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "2_CreateIndexOnline",
+              "sql": "CREATE INDEX [ix_orders_note] ON [orders] ([note]) WITH (ONLINE = ON)",
+              "transaction": 1,
+              "heldBefore": "Sch-M",
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "3_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [second] int NULL",
+              "transaction": 1,
+              "heldBefore": "Sch-M",
+              "heldAfter": "Sch-M"
+            }
+          ]
+        },
+        {
+          "id": "SuppressTransaction",
+          "commands": [
+            {
+              "migration": "1_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [first] int NULL",
+              "transaction": 1,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "2_CreateIndexOnline",
+              "sql": "CREATE INDEX ix_orders_note ON orders (note) WITH (ONLINE = ON)"
+            },
+            {
+              "migration": "3_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [second] int NULL",
+              "transaction": 2,
+              "heldAfter": "Sch-M"
+            }
+          ]
+        },
+        {
+          "id": "Boundaries",
+          "commands": [
+            {
+              "migration": "1_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [position] int NULL",
+              "transaction": 1,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "CREATE TABLE [order_notes] ( [id] int NOT NULL )",
+              "transaction": 1,
+              "heldBefore": "Sch-M",
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "CREATE INDEX ix_orders_note ON orders (note) WITH (ONLINE = ON)"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "ALTER TABLE [orders] ADD [first] int NULL",
+              "transaction": 2,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "3_Backfill",
+              "sql": "UPDATE orders SET position = id",
+              "transaction": 3,
+              "heldAfter": "IX"
+            },
+            {
+              "migration": "4_CreateIndexOnline",
+              "sql": "ALTER TABLE [orders] ADD [second] int NULL",
+              "transaction": 3,
+              "heldBefore": "IX",
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "4_CreateIndexOnline",
+              "sql": "CREATE INDEX [ix_orders_position] ON [orders] ([position]) WITH (ONLINE = ON)",
+              "transaction": 3,
+              "heldBefore": "Sch-M",
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "4_CreateIndexOnline",
+              "sql": "ALTER TABLE [orders] ADD [third] int NULL",
+              "transaction": 3,
+              "heldBefore": "Sch-M",
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "5_DropIndex",
+              "sql": "DROP INDEX [ix_orders_position] ON [orders]",
+              "transaction": 3,
+              "heldBefore": "Sch-M",
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "5_DropIndex",
+              "sql": "ALTER TABLE [orders] ADD [fourth] int NULL",
+              "transaction": 3,
+              "heldBefore": "Sch-M",
+              "heldAfter": "Sch-M"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "efCore": "10.0.16",
+      "providerVersion": "10.0.16",
+      "scenarios": [
+        {
+          "id": "NextMigration",
+          "commands": [
+            {
+              "migration": "1_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [first] int NULL",
+              "transaction": 1,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "2_CreateIndexOnline",
+              "sql": "CREATE INDEX [ix_orders_note] ON [orders] ([note]) WITH (ONLINE = ON)",
+              "transaction": 2,
+              "heldAfter": "S"
+            },
+            {
+              "migration": "3_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [second] int NULL",
+              "transaction": 3,
+              "heldAfter": "Sch-M"
+            }
+          ]
+        },
+        {
+          "id": "SuppressTransaction",
+          "commands": [
+            {
+              "migration": "1_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [first] int NULL",
+              "transaction": 1,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "2_CreateIndexOnline",
+              "sql": "CREATE INDEX ix_orders_note ON orders (note) WITH (ONLINE = ON)"
+            },
+            {
+              "migration": "3_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [second] int NULL",
+              "transaction": 2,
+              "heldAfter": "Sch-M"
+            }
+          ]
+        },
+        {
+          "id": "Boundaries",
+          "commands": [
+            {
+              "migration": "1_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [position] int NULL",
+              "transaction": 1,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "CREATE TABLE [order_notes] ( [id] int NOT NULL )",
+              "transaction": 2
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "CREATE INDEX ix_orders_note ON orders (note) WITH (ONLINE = ON)"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "ALTER TABLE [orders] ADD [first] int NULL",
+              "transaction": 3,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "3_Backfill",
+              "sql": "UPDATE orders SET position = id",
+              "transaction": 4,
+              "heldAfter": "IX"
+            },
+            {
+              "migration": "4_CreateIndexOnline",
+              "sql": "ALTER TABLE [orders] ADD [second] int NULL",
+              "transaction": 5,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "4_CreateIndexOnline",
+              "sql": "CREATE INDEX [ix_orders_position] ON [orders] ([position]) WITH (ONLINE = ON)",
+              "transaction": 5,
+              "heldBefore": "Sch-M",
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "4_CreateIndexOnline",
+              "sql": "ALTER TABLE [orders] ADD [third] int NULL",
+              "transaction": 5,
+              "heldBefore": "Sch-M",
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "5_DropIndex",
+              "sql": "DROP INDEX [ix_orders_position] ON [orders]",
+              "transaction": 6,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "5_DropIndex",
+              "sql": "ALTER TABLE [orders] ADD [fourth] int NULL",
+              "transaction": 6,
+              "heldBefore": "Sch-M",
+              "heldAfter": "Sch-M"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "efCore": "11.0.1",
+      "providerVersion": "11.0.1",
+      "scenarios": [
+        {
+          "id": "NextMigration",
+          "commands": [
+            {
+              "migration": "1_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [first] int NULL",
+              "transaction": 1,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "2_CreateIndexOnline",
+              "sql": "CREATE INDEX [ix_orders_note] ON [orders] ([note]) WITH (ONLINE = ON)",
+              "transaction": 2,
+              "heldAfter": "S"
+            },
+            {
+              "migration": "3_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [second] int NULL",
+              "transaction": 3,
+              "heldAfter": "Sch-M"
+            }
+          ]
+        },
+        {
+          "id": "SuppressTransaction",
+          "commands": [
+            {
+              "migration": "1_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [first] int NULL",
+              "transaction": 1,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "2_CreateIndexOnline",
+              "sql": "CREATE INDEX ix_orders_note ON orders (note) WITH (ONLINE = ON)"
+            },
+            {
+              "migration": "3_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [second] int NULL",
+              "transaction": 2,
+              "heldAfter": "Sch-M"
+            }
+          ]
+        },
+        {
+          "id": "Boundaries",
+          "commands": [
+            {
+              "migration": "1_AddColumn",
+              "sql": "ALTER TABLE [orders] ADD [position] int NULL",
+              "transaction": 1,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "CREATE TABLE [order_notes] ( [id] int NOT NULL )",
+              "transaction": 2
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "CREATE INDEX ix_orders_note ON orders (note) WITH (ONLINE = ON)"
+            },
+            {
+              "migration": "2_SuppressTransaction",
+              "sql": "ALTER TABLE [orders] ADD [first] int NULL",
+              "transaction": 3,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "3_Backfill",
+              "sql": "UPDATE orders SET position = id",
+              "transaction": 4,
+              "heldAfter": "IX"
+            },
+            {
+              "migration": "4_CreateIndexOnline",
+              "sql": "ALTER TABLE [orders] ADD [second] int NULL",
+              "transaction": 5,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "4_CreateIndexOnline",
+              "sql": "CREATE INDEX [ix_orders_position] ON [orders] ([position]) WITH (ONLINE = ON)",
+              "transaction": 5,
+              "heldBefore": "Sch-M",
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "4_CreateIndexOnline",
+              "sql": "ALTER TABLE [orders] ADD [third] int NULL",
+              "transaction": 5,
+              "heldBefore": "Sch-M",
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "5_DropIndex",
+              "sql": "DROP INDEX [ix_orders_position] ON [orders]",
+              "transaction": 6,
+              "heldAfter": "Sch-M"
+            },
+            {
+              "migration": "5_DropIndex",
+              "sql": "ALTER TABLE [orders] ADD [fourth] int NULL",
+              "transaction": 6,
+              "heldBefore": "Sch-M",
+              "heldAfter": "Sch-M"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

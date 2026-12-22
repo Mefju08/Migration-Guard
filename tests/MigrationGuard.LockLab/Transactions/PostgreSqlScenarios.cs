@@ -4,8 +4,15 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace MigrationGuard.LockLab;
 
-/// <summary>A deployment the lab runs with <c>Migrate()</c>. Every operation becomes one statement.</summary>
-public abstract class ScenarioContext(DbContextOptions options) : DbContext(options);
+public static class PostgreSqlScenarios
+{
+    public static IReadOnlyList<Scenario> All { get; } =
+    [
+        new(TransactionRun.NextMigration, typeof(NextMigrationContext)),
+        new(TransactionRun.SuppressTransaction, typeof(SuppressTransactionContext)),
+        new(TransactionRun.Boundaries, typeof(BoundariesContext)),
+    ];
+}
 
 /// <summary>The advice of MC0004, MC0006 and MC0012: validate in the migration after the one that adds the
 /// constraint.</summary>

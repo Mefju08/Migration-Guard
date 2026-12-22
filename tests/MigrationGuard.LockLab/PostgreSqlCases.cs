@@ -11,9 +11,6 @@ namespace MigrationGuard.LockLab;
 /// </summary>
 public static class PostgreSqlCases
 {
-    private static readonly LabMigration Backfill =
-        new(b => b.Sql("UPDATE orders SET extra = id"), Measured: false);
-
     /// <summary>What MC0004 advises: only the validation reads the rows, under a weaker lock.</summary>
     private static LabMigration[] MakeNotNull(string column) =>
     [
@@ -348,12 +345,6 @@ public static class PostgreSqlCases
     private static LabCase AddWithDefault(string slug, string type, string sql) =>
         Operation($"mc0011-{slug}", $"Add a NOT NULL column with `{sql}`", b => b.AddColumn<object>(
             "extra", "orders", type, nullable: false, defaultValueSql: sql));
-
-    private static void SetNotNull(MigrationBuilder b, string table, string column, string type) =>
-        b.AlterColumn<string>(column, table, type, nullable: false, oldClrType: typeof(string), oldType: type, oldNullable: true);
-
-    private static void AddForeignKey(MigrationBuilder b, string table, string column) =>
-        b.AddForeignKey($"fk_{table}_customers", table, column, "customers", principalColumn: "id");
 
     private static void AddIdentity(MigrationBuilder b, string table) =>
         b.AddColumn<int>("extra", table, "integer", nullable: false)

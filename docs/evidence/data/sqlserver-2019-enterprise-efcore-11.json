@@ -1,0 +1,3315 @@
+{
+  "engine": "sqlserver",
+  "version": "2019",
+  "edition": "enterprise",
+  "serverVersion": "15.00.4520, Developer Edition (64-bit)",
+  "efCore": "11.0.1",
+  "provider": "Microsoft.EntityFrameworkCore.SqlServer",
+  "providerVersion": "11.0.1",
+  "cases": [
+    {
+      "id": "mc0001-drop-column",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'note'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] DROP COLUMN [note]"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false,
+          "breaksPreviousVersion": true
+        }
+      ]
+    },
+    {
+      "id": "mc0002-rename-column",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "EXEC sp_rename N'[orders].[note]', N'remark', 'COLUMN'"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false,
+          "breaksPreviousVersion": true
+        }
+      ]
+    },
+    {
+      "id": "mc0002-rename-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "EXEC sp_rename N'[orders]', N'purchases', 'OBJECT'"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false,
+          "breaksPreviousVersion": true
+        }
+      ]
+    },
+    {
+      "id": "mc0004-set-not-null",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'note'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [note] nvarchar(100) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0004-as-scaffolded",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'note'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); UPDATE [orders] SET [note] = N'' WHERE [note] IS NULL; ALTER TABLE [orders] ALTER COLUMN [note] nvarchar(100) NOT NULL; ALTER TABLE [orders] ADD DEFAULT N'' FOR [note]"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0004-new-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE [order_notes] ( [id] int NOT NULL, [order_id] int NOT NULL, [body] nvarchar(100) NULL )"
+            },
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[order_notes]') AND [c].[name] = N'body'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [order_notes] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [order_notes] ALTER COLUMN [body] nvarchar(100) NOT NULL"
+            }
+          ],
+          "locks": [],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0004-drop-not-null",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'code'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [code] int NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-50-to-nvarchar-100",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(100) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-50-to-varchar-100",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varchar(100) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varbinary-50-to-varbinary-100",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varbinary(100) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-integer-to-int",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] int NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-10-2-to-decimal-10-space-2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(10, 2) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-to-decimal-18-0",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(18,0) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-datetime2-to-datetime2-7",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetime2(7) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-datetimeoffset-to-datetimeoffset-7",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetimeoffset(7) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-time-to-time-7",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] time(7) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-float-to-float-53",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] float(53) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-real-to-float-24",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] float(24) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-ntext-to-nvarchar-max",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(max) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-text-to-varchar-max",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varchar(max) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-image-to-varbinary-max",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varbinary(max) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-50-to-nvarchar-40",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(40) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-50-to-nvarchar-max",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(max) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-max-to-nvarchar-100",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(100) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-50-to-varchar-40",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varchar(40) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-50-to-varchar-max",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varchar(max) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-max-to-varchar-100",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varchar(100) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varbinary-50-to-varbinary-40",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varbinary(40) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varbinary-50-to-varbinary-max",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varbinary(max) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varbinary-max-to-varbinary-100",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varbinary(100) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nchar-10-to-nchar-20",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nchar(20) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nchar-20-to-nchar-10",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nchar(10) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-char-10-to-char-20",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] char(20) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-char-20-to-char-10",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] char(10) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-binary-10-to-binary-20",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] binary(20) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-binary-20-to-binary-10",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] binary(10) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-50-to-varchar-50",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varchar(50) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-50-to-varchar-100",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varchar(100) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-50-to-varchar-40",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varchar(40) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-50-to-varchar-max",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varchar(max) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-50-to-nvarchar-50",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(50) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-50-to-nvarchar-100",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(100) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-50-to-nvarchar-40",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(40) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-50-to-nvarchar-max",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(max) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-max-to-varchar-max",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varchar(max) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-max-to-nvarchar-max",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(max) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-max-to-varchar-100",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varchar(100) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-max-to-nvarchar-100",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(100) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-char-10-to-varchar-10",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varchar(10) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-10-to-char-10",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] char(10) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nchar-10-to-nvarchar-10",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(10) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-10-to-nchar-10",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nchar(10) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-bit-to-tinyint",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] tinyint NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-bit-to-int",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] int NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-tinyint-to-bit",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] bit NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-int-to-bit",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] bit NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-tinyint-to-smallint",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] smallint NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-tinyint-to-int",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] int NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-tinyint-to-bigint",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] bigint NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-smallint-to-int",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] int NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-smallint-to-bigint",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] bigint NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-int-to-bigint",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] bigint NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-bigint-to-int",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] int NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-bigint-to-smallint",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] smallint NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-bigint-to-tinyint",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] tinyint NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-int-to-smallint",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] smallint NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-int-to-tinyint",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] tinyint NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-smallint-to-tinyint",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] tinyint NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-10-2-to-numeric-10-2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] numeric(10,2) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-numeric-10-2-to-decimal-10-2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(10,2) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-numeric-10-2-to-numeric-12-2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] numeric(12,2) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-10-2-to-decimal-12-2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(12,2) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-10-2-to-decimal-18-2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(18,2) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-10-2-to-decimal-28-2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(28,2) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-10-2-to-decimal-12-4",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(12,4) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-10-2-to-decimal-10-4",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(10,4) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-10-2-to-decimal-8-2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(8,2) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-28-2-to-decimal-10-2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(10,2) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-10-2-to-decimal-10-0",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(10,0) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-10-2-to-decimal-12-0",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(12,0) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-10-2-to-decimal-8-4",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(8,4) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-int-to-decimal-18-2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(18,2) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-18-2-to-int",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] int NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-bigint-to-decimal-20-0",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(20,0) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-20-0-to-bigint",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] bigint NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-int-to-float",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] float NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-float-to-int",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] int NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-int-to-real",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] real NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-real-to-float",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] float NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-float-to-real",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] real NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-float-to-decimal-18-2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(18,2) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-18-2-to-float",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] float NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-money-to-decimal-19-4",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(19,4) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-19-4-to-money",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] money NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-smallmoney-to-money",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] money NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-money-to-smallmoney",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] smallmoney NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-datetime-to-datetime2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetime2 NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-datetime2-to-datetime",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetime NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-datetime2-to-datetimeoffset",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetimeoffset NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-datetimeoffset-to-datetime2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetime2 NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-datetime-to-datetimeoffset",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetimeoffset NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-datetimeoffset-to-datetime",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetime NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-smalldatetime-to-datetime2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetime2 NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-smalldatetime-to-datetime",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetime NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-datetime-to-date",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] date NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-date-to-datetime",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetime NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-datetime2-to-date",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] date NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-date-to-datetime2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetime2 NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-date-to-datetimeoffset",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetimeoffset NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-datetime2-to-datetime2-0",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetime2(0) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-datetime2-0-to-datetime2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetime2 NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-datetime2-6-to-datetime2-7",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetime2(7) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-datetime2-7-to-datetime2-6",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetime2(6) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-datetimeoffset-to-datetimeoffset-0",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetimeoffset(0) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-datetimeoffset-0-to-datetimeoffset",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetimeoffset NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-time-to-time-0",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] time(0) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-time-0-to-time",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] time NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-int-to-nvarchar-50",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(50) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-50-to-int",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] int NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-int-to-varchar-50",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varchar(50) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-50-to-int",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] int NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-uniqueidentifier-to-nvarchar-50",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(50) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-50-to-uniqueidentifier",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] uniqueidentifier NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-uniqueidentifier-to-varchar-50",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] varchar(50) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-varchar-50-to-uniqueidentifier",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] uniqueidentifier NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-int-to-nvarchar-max",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(max) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-bigint-to-nvarchar-50",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(50) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-50-to-bigint",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] bigint NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-bit-to-nvarchar-50",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(50) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-50-to-bit",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] bit NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-decimal-18-2-to-nvarchar-50",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(50) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-50-to-decimal-18-2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] decimal(18,2) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-50-to-float",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] float NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-datetime2-to-nvarchar-50",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] nvarchar(50) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-50-to-datetime2",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetime2 NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-nvarchar-50-to-datetimeoffset",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'value'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [value] datetimeoffset NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-clr-type-only",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'code'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [code] int NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-new-table",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE [order_notes] ( [id] int NOT NULL, [order_id] int NOT NULL, [body] nvarchar(100) NULL )"
+            },
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[order_notes]') AND [c].[name] = N'order_id'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [order_notes] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [order_notes] ALTER COLUMN [order_id] bigint NOT NULL"
+            }
+          ],
+          "locks": [],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0005-new-column",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE [orders] ADD [extra] bigint NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        },
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'code'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] DROP COLUMN [code]"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0011-advice-nullable-first",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE [orders] ADD [extra] int NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        },
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'extra'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [extra] int NOT NULL"
+            }
+          ],
+          "preparation": [
+            {
+              "text": "UPDATE orders SET extra = id",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0014-sequence",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE [orders] ADD [extra] int NULL DEFAULT (NEXT VALUE FOR order_numbers)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        },
+        {
+          "sql": [
+            {
+              "text": "DECLARE @var nvarchar(max); SELECT @var = QUOTENAME(OBJECT_NAME([c].[default_object_id])) FROM [sys].[columns] [c] WHERE [c].[object_id] = OBJECT_ID(N'[orders]') AND [c].[name] = N'extra'; IF @var IS NOT NULL EXEC(N'ALTER TABLE [orders] DROP CONSTRAINT ' + @var + ';'); ALTER TABLE [orders] ALTER COLUMN [extra] int NOT NULL"
+            }
+          ],
+          "preparation": [
+            {
+              "text": "UPDATE orders SET extra = id",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    }
+  ]
+}

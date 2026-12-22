@@ -15,29 +15,41 @@ namespace MigrationGuard.LockLab;
 public sealed record LabEngine(
     string Name,
     string DisplayName,
-    IReadOnlyList<string> Versions,
+    IReadOnlyList<LabServer> Servers,
     IReadOnlyList<LabCase> Cases,
     Func<int, string, ProviderProfile> Profile,
-    Func<string, DbContextOptions> Options,
-    Func<string, Task<Lab>> StartLab,
+    Func<LabServer, DbContextOptions> Options,
+    Func<LabServer, Task<Lab>> StartLab,
     string Method,
     bool CommitsEachStatement)
 {
     /// <summary>Versions their vendor supports when the tool is released; for MySQL, the LTS ones.</summary>
     public static LabEngine PostgreSql { get; } = new(
-        "postgresql", "PostgreSQL", ["15", "16", "17", "18", "19"], PostgreSqlCases.All,
+        "postgresql", "PostgreSQL", [new("15"), new("16"), new("17"), new("18"), new("19")], PostgreSqlCases.All,
         (version, _) => DbProvider.PostgreSql(version),
         _ => new DbContextOptionsBuilder().UseNpgsql("Host=unused").Options,
-        async version => await PostgreSqlLab.StartAsync(version), PostgreSqlLab.Method, CommitsEachStatement: false);
+        async server => await PostgreSqlLab.StartAsync(server.Version), PostgreSqlLab.Method, CommitsEachStatement: false);
 
     public static LabEngine MySql { get; } = new(
-        "mysql", "MySQL", ["8.4", "9.7"], MySqlCases.All,
+        "mysql", "MySQL", [new("8.4"), new("9.7")], MySqlCases.All,
         (version, provider) => new MySqlProfile(version, provider),
-        version => new DbContextOptionsBuilder()
-            .UseMySql("Server=unused", new MySqlServerVersion(System.Version.Parse(version))).Options,
-        async version => await MySqlLab.StartAsync(version), MySqlLab.Method, CommitsEachStatement: true);
+        server => new DbContextOptionsBuilder()
+            .UseMySql("Server=unused", new MySqlServerVersion(System.Version.Parse(server.Version))).Options,
+        async server => await MySqlLab.StartAsync(server.Version), MySqlLab.Method, CommitsEachStatement: true);
 
-    public static IReadOnlyList<LabEngine> All { get; } = [PostgreSql, MySql];
+    public static LabEngine SqlServer { get; } = new(
+        "sqlserver", "SQL Server",
+        [
+            .. from version in new[] { "2017", "2019", "2022", "2025" }
+               from edition in SqlServerLab.Editions
+               select new LabServer(version, edition),
+        ],
+        SqlServerCases.All,
+        (version, _) => DbProvider.SqlServer(version),
+        _ => new DbContextOptionsBuilder().UseSqlServer("Server=unused").Options,
+        async server => await SqlServerLab.StartAsync(server), SqlServerLab.Method, CommitsEachStatement: false);
+
+    public static IReadOnlyList<LabEngine> All { get; } = [PostgreSql, MySql, SqlServer];
 
     /// <summary>With an entry for every EF Core provider this build has; the one in <see cref="All"/> comes first.</summary>
     public static IReadOnlyList<LabEngine> WithEveryProvider { get; } =
@@ -55,24 +67,26 @@ public sealed record LabEngine(
     public static IReadOnlyList<LabEngine> WithEveryProviderOf(string name) =>
         [.. WithEveryProvider.Where(engine => engine.Name == Find(name).Name)];
 
-    public static int MajorOf(string version) => int.Parse(version.Split('.')[0]);
+    public LabServer Server(string name) =>
+        Servers.FirstOrDefault(server => server.ToString() == name)
+        ?? throw new ArgumentException($"The lab does not measure {DisplayName} '{name}'; known: {string.Join(", ", Servers)}.");
 
-    public IEnumerable<LabCase> CasesFor(string version) => Cases.Where(c => c.AppliesTo(MajorOf(version)));
+    public IEnumerable<LabCase> CasesFor(LabServer server) => Cases.Where(c => c.AppliesTo(server));
 
     /// <summary>Without the organizational advices, which have nothing to measure.</summary>
-    public IEnumerable<LabCase> MeasuredCasesFor(string version) =>
-        CasesFor(version).Where(c => c.Advice != AdviceKind.Organizational);
+    public IEnumerable<LabCase> MeasuredCasesFor(LabServer server) =>
+        CasesFor(server).Where(c => c.Advice != AdviceKind.Organizational);
 
-    public Assembly ProviderAssembly(string version)
+    public Assembly ProviderAssembly(LabServer server)
     {
-        using var context = new DbContext(Options(version));
+        using var context = new DbContext(Options(server));
         return Assembly.Load(context.Database.ProviderName!);
     }
 
     /// <summary>The SQL a case runs on this version, from the generator of the provider this build references.</summary>
-    public IReadOnlyList<IReadOnlyList<SqlStep>> GenerateSql(LabCase labCase, string version)
+    public IReadOnlyList<IReadOnlyList<SqlStep>> GenerateSql(LabCase labCase, LabServer server)
     {
-        using var context = new DbContext(Options(version));
+        using var context = new DbContext(Options(server));
         return [.. labCase.Migrations.Select(migration => GenerateSql(migration, context))];
     }
 

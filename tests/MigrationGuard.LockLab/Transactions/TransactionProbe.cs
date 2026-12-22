@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Npgsql;
 
 namespace MigrationGuard.LockLab;
 
@@ -12,6 +11,7 @@ public sealed record TransactionRun(string EfCore, string ProviderVersion, IRead
 {
     public const string NextMigration = "NextMigration";
     public const string SuppressTransaction = "SuppressTransaction";
+    public const string Boundaries = "Boundaries";
 
     /// <summary>Whether statements of different migrations ran in one transaction.</summary>
     [JsonIgnore]
@@ -21,12 +21,15 @@ public sealed record TransactionRun(string EfCore, string ProviderVersion, IRead
 
     public IReadOnlyList<CommandRun> Commands(string scenario) => Scenarios.Single(s => s.Id == scenario).Commands;
 
-    /// <summary>The lock an earlier migration left on the table for the first validation.</summary>
-    public string? LockHeldWhenValidating(string scenario) =>
-        Commands(scenario).First(command => command.Sql.Contains("VALIDATE", StringComparison.Ordinal)).HeldBefore;
+    /// <summary>The lock the first migration left on the table for the second one.</summary>
+    public string? LockHeldByNextMigration(string scenario)
+    {
+        IReadOnlyList<CommandRun> commands = Commands(scenario);
+        return commands.First(command => command.Migration != commands[0].Migration).HeldBefore;
+    }
 }
 
-/// <param name="Id">Name of the <see cref="ScenarioContext"/>, without the suffix.</param>
+/// <param name="Id">The <see cref="Scenario.Id"/>.</param>
 /// <param name="Commands">In the order they ran, without what EF Core does for itself.</param>
 public sealed record ScenarioRun(string Id, IReadOnlyList<CommandRun> Commands);
 
@@ -41,42 +44,41 @@ public sealed record CommandRun(string Migration, string Sql, int? Transaction, 
 /// this file, too.</summary>
 public static class TransactionProbe
 {
-    public static TransactionRun Run(string connectionString) => new(
-        PackageVersion.Of(typeof(Migration).Assembly),
-        PackageVersion.Of(typeof(NpgsqlDbContextOptionsBuilderExtensions).Assembly),
-        [
-            Run(connectionString, options => new NextMigrationContext(options)),
-            Run(connectionString, options => new SuppressTransactionContext(options)),
-            Run(connectionString, options => new BoundariesContext(options)),
-        ]);
+    /// <summary>Where the lab passes the connection string to the other programs; everybody can read an argument.</summary>
+    public const string ConnectionVariable = "LOCKLAB_CONNECTION";
 
-    private static ScenarioRun Run(string connectionString, Func<DbContextOptions, ScenarioContext> create)
+    /// <summary>Handles the command <c>migrate &lt;engine&gt;</c>.</summary>
+    public static TransactionRun RunFromCommandLine(string engine) => Run(
+        TransactionEngine.Find(engine),
+        Environment.GetEnvironmentVariable(ConnectionVariable)
+            ?? throw new InvalidOperationException($"{ConnectionVariable} is not set. This command is started by 'transactions'."));
+
+    public static TransactionRun Run(TransactionEngine engine, string connectionString) => new(
+        PackageVersion.Of(typeof(Migration).Assembly),
+        engine.ProviderVersion,
+        [.. engine.Scenarios.Select(scenario => Run(engine, scenario, connectionString))]);
+
+    private static ScenarioRun Run(TransactionEngine engine, Scenario scenario, string connectionString)
     {
-        using var second = new NpgsqlConnection(connectionString);
+        using DbConnection second = engine.Connect(connectionString);
         second.Open();
-        using (var prepare = new NpgsqlCommand("""
-            DROP SCHEMA public CASCADE;
-            CREATE SCHEMA public;
-            CREATE TABLE customers (id integer PRIMARY KEY);
-            INSERT INTO customers SELECT generate_series(1, 100);
-            CREATE TABLE orders (id integer PRIMARY KEY, note varchar(50), quantity integer NOT NULL, customer_id integer NOT NULL);
-            INSERT INTO orders SELECT n, 'note', n, n FROM generate_series(1, 100) n;
-            """, second))
+        using (DbCommand prepare = second.CreateCommand())
         {
+            prepare.CommandText = engine.Schema;
             prepare.ExecuteNonQuery();
         }
 
-        var observer = new Observer(second);
-        using ScenarioContext context = create(
-            new DbContextOptionsBuilder().UseNpgsql(connectionString).AddInterceptors(observer).Options);
+        var observer = new Observer(engine, second);
+        using ScenarioContext context = scenario.Create(engine.Options(connectionString).AddInterceptors(observer).Options);
         observer.Migrations = [.. context.Database.GetMigrations()];
         context.Database.Migrate();
-        return new ScenarioRun(context.GetType().Name[..^"Context".Length], observer.Commands);
+        return new ScenarioRun(scenario.Id, observer.Commands);
     }
 
     /// <summary>Looks at the migrating session from a second one before and after every command.</summary>
-    private sealed class Observer(NpgsqlConnection second) : DbCommandInterceptor
+    private sealed class Observer(TransactionEngine engine, DbConnection second) : DbCommandInterceptor
     {
+        private readonly string _table = Column(second, engine.TableId).Single();
         private readonly List<string> _transactions = [];
         private int _applied;
         private string? _heldBefore;
@@ -93,8 +95,9 @@ public static class TransactionProbe
 
         public override int NonQueryExecuted(DbCommand command, CommandExecutedEventData eventData, int result)
         {
-            if (command.CommandText == "SELECT 1")
-                return result; // since version 10, EF Core checks the connection first
+            // EF Core checks the connection first and, since version 9, takes a lock against other deployments.
+            if (command.CommandText == "SELECT 1" || command.CommandText.Contains("applock", StringComparison.Ordinal))
+                return result;
 
             if (!command.CommandText.Contains("__EFMigrationsHistory", StringComparison.Ordinal))
             {
@@ -113,10 +116,9 @@ public static class TransactionProbe
             return result;
         }
 
-        /// <summary>An open transaction holds a lock on its virtual id until it ends.</summary>
         private int? Transaction(DbCommand command)
         {
-            string? id = Column(command, "SELECT virtualxid FROM pg_locks WHERE pid = {0} AND locktype = 'virtualxid' AND granted").SingleOrDefault();
+            string? id = Column(second, string.Format(engine.TransactionOf, engine.Session(command.Connection!))).SingleOrDefault();
             if (id is null)
                 return null;
 
@@ -125,13 +127,14 @@ public static class TransactionProbe
             return _transactions.IndexOf(id) + 1;
         }
 
-        private string? StrongestLock(DbCommand command) => PostgreSqlLocks.Strongest(Column(command,
-            "SELECT mode FROM pg_locks WHERE pid = {0} AND locktype = 'relation' AND granted AND relation = 'orders'::regclass"));
+        private string? StrongestLock(DbCommand command) =>
+            engine.Strongest(Column(second, string.Format(engine.LocksOf, engine.Session(command.Connection!), _table)));
 
-        private List<string> Column(DbCommand command, string sql)
+        private static List<string> Column(DbConnection connection, string sql)
         {
-            using var query = new NpgsqlCommand(string.Format(sql, ((NpgsqlConnection)command.Connection!).ProcessID), second);
-            using NpgsqlDataReader reader = query.ExecuteReader();
+            using DbCommand query = connection.CreateCommand();
+            query.CommandText = sql;
+            using DbDataReader reader = query.ExecuteReader();
             var values = new List<string>();
             while (reader.Read())
                 values.Add(reader.GetString(0));

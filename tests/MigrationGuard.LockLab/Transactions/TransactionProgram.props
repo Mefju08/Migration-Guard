@@ -8,9 +8,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="$(MSBuildThisFileDirectory)TransactionScenarios.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)TransactionEngine.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)PostgreSqlScenarios.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)SqlServerScenarios.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TransactionProbe.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\PostgreSqlLocks.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\SqlServerLocks.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\PackageVersion.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\SqlText.cs" />
   </ItemGroup>

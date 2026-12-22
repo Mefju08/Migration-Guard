@@ -10,26 +10,27 @@ public static class LabRun
     public static int EfCoreMajor => Version.Parse(PackageVersion.Of(typeof(Migration).Assembly)).Major;
 
     /// <summary>The <see cref="Evidence.Build"/> of what this program measures.</summary>
-    public static string? BuildFor(LabEngine engine, string version) =>
-        Evidence.BuildOf(EfCoreMajor, engine.ProviderAssembly(version).GetName().Name!);
+    public static string? BuildFor(LabEngine engine, LabServer server) =>
+        Evidence.BuildOf(EfCoreMajor, engine.ProviderAssembly(server).GetName().Name!);
 
     /// <summary>Null when this build generates the same SQL as the reference for every case.</summary>
-    public static async Task<Evidence?> MeasureAsync(LabEngine engine, string version)
+    public static async Task<Evidence?> MeasureAsync(LabEngine engine, LabServer server)
     {
-        IReadOnlyList<LabCase> cases = CasesToMeasure(engine, version);
+        IReadOnlyList<LabCase> cases = CasesToMeasure(engine, server);
         if (cases.Count == 0)
             return null;
 
-        await using Lab lab = await engine.StartLab(version);
+        await using Lab lab = await engine.StartLab(server);
         var results = new List<CaseResult>();
         foreach (LabCase labCase in cases)
-            results.AddRange(await lab.MeasureAsync(labCase, engine.GenerateSql(labCase, version)));
+            results.AddRange(await lab.MeasureAsync(labCase, engine.GenerateSql(labCase, server)));
 
-        Assembly provider = engine.ProviderAssembly(version);
+        Assembly provider = engine.ProviderAssembly(server);
         return new Evidence
         {
             Engine = engine.Name,
-            Version = version,
+            Version = server.Version,
+            Edition = server.Edition,
             ServerVersion = lab.ServerVersion,
             EfCore = PackageVersion.Of(typeof(Migration).Assembly),
             Provider = provider.GetName().Name!,
@@ -39,14 +40,14 @@ public static class LabRun
     }
 
     /// <summary>Every case with the reference build; with another one, the cases that get other SQL.</summary>
-    public static IReadOnlyList<LabCase> CasesToMeasure(LabEngine engine, string version)
+    public static IReadOnlyList<LabCase> CasesToMeasure(LabEngine engine, LabServer server)
     {
-        IEnumerable<LabCase> cases = engine.MeasuredCasesFor(version);
-        if (BuildFor(engine, version) is null)
+        IEnumerable<LabCase> cases = engine.MeasuredCasesFor(server);
+        if (BuildFor(engine, server) is null)
             return [.. cases];
 
         Evidence reference = EvidenceFiles.Read(Path.Combine(
-            EvidenceFiles.DataDirectory, Evidence.FileNameOf(engine.Name, version, build: null)));
+            EvidenceFiles.DataDirectory, Evidence.FileNameOf(engine.Name, server, build: null)));
         return [.. cases.Where(c => !HasSameSql(reference, engine, c))];
     }
 
@@ -54,7 +55,7 @@ public static class LabRun
     /// the case was not run, so only the measured part is compared.</summary>
     public static bool HasSameSql(Evidence evidence, LabEngine engine, LabCase labCase)
     {
-        SqlStep[] steps = [.. engine.GenerateSql(labCase, evidence.Version).SelectMany(steps => steps)];
+        SqlStep[] steps = [.. engine.GenerateSql(labCase, evidence.Server).SelectMany(steps => steps)];
         LabStatement[][] generated = [.. StatementsUpToEachMeasuredStep(steps)];
         CaseResult[] results = [.. evidence.Cases.Where(result => result.Id == labCase.Id)];
         return results.Length > 0 && results.All(result =>

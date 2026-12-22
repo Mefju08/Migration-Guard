@@ -7,14 +7,18 @@ public static class EvidenceFiles
 
     public static string DataDirectory => Path.Combine(Root, "docs", "evidence", "data");
 
-    public static string TransactionsFile => Path.Combine(DataDirectory, "transactions", "postgresql.json");
+    public static string TransactionsFile(TransactionEngine engine) =>
+        Path.Combine(DataDirectory, "transactions", $"{engine.Name}.json");
 
     public static string MatrixPage => Path.Combine(Root, "docs", "evidence", "lock-matrix.md");
 
     public static IReadOnlyList<Evidence> ReadAll() =>
         [.. Directory.EnumerateFiles(DataDirectory, "*.json").Order(StringComparer.Ordinal).Select(Read)];
 
-    public static TransactionEvidence ReadTransactions() => TransactionEvidence.FromJson(File.ReadAllText(TransactionsFile));
+    public static TransactionEvidence ReadTransactions(TransactionEngine engine) =>
+        TransactionEvidence.FromJson(File.ReadAllText(TransactionsFile(engine)));
+
+    public static IReadOnlyList<TransactionEvidence> ReadAllTransactions() => [.. TransactionEngine.All.Select(ReadTransactions)];
 
     public static Evidence Read(string path) => Evidence.FromJson(File.ReadAllText(path));
 

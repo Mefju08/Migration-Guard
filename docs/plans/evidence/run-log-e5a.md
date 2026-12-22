@@ -1,0 +1,36 @@
+# Run log — e5a (laboratorium SQL Server)
+
+- 2026-12-22: branch `feat/evidence-e5a` od `origin/master` (`7b9f557`), gdzie są już e1–e4 i c1. `src/` bez zmian.
+- 2026-12-22, metoda i powody:
+  - **przepisanie i odczyt poznaje się po samej tabeli, nie po liczniku sesji.** Próby z planowania porównywały `logical_reads` całej sesji, a ta wartość zmienia się między przebiegami. Laboratorium czyta teraz `SET STATISTICS IO`, które podaje odczyty z `orders`. Polecenie, które zmienia tylko metadane, nie czyta z niej nic, a każde inne czyta co najmniej strony danych najmniejszego indeksu. Wynik pomiędzy przerywa pomiar;
+  - przepisanie to rekord dziennika na każdy wiersz (poniżej 10 bajtów na wiersz: nie, powyżej 40: tak, pomiędzy: błąd) albo nowe miejsce danych tabeli (`hobt_id`), bo `ALTER COLUMN` z `ONLINE = ON` kopiuje tabelę, a w dzienniku ma tylko całe strony;
+  - budowa indeksu i operacje z `ONLINE = ON` są obserwowane w trakcie, na 200 000 wierszy i w razie potrzeby na 800 000 i 3 200 000. Cztery połączenia czytają i cztery piszą na każdej zablokowanej tabeli, każde na swoich wierszach, z limitem czekania 100 ms. Próby liczą się od chwili, gdy operacja zablokuje tabelę. Progi z planu bez zmian; liczby prób są tylko w logu;
+  - każde polecenie migracji jest mierzone osobno, więc przy dwóch operacjach widać, która praca rośnie i co wtedy stoi;
+  - serwer działa z `MAXDOP = 1` i bez automatycznych statystyk, bo ich odczyt zawyżałby wynik;
+  - hasło jest losowe w każdym uruchomieniu, dla wszystkich silników, i trafia tylko do zmiennej środowiskowej kontenera. Programy z EF Core 9–11 dostają adres bazy przez zmienną środowiskową, a nie przez argument, bo argumenty procesu widzą inni.
+- 2026-12-22, decyzje, których plan nie rozstrzygał:
+  - serwer laboratorium to wersja i edycja: `measure sqlserver 2022-standard`, plik `sqlserver-2022-standard.json`. Macierz nazywa edycję tylko tam, gdzie wynik zależy od edycji;
+  - błąd 1712, którego komunikat reguły nie wymienia, jest „pominiętym ryzykiem”, nawet gdy reguła ostrzega przed czym innym. Pozostałe błędy silnika to nadal „does not run”;
+  - krótka blokada przy `DROP INDEX` na SQL Server nie jest ryzykiem, bo nie ma tam lżejszej drogi (`ONLINE` działa tylko dla indeksu klastrowanego). Dzięki temu milczenie MC0018 zgadza się z planem;
+  - każda ciężka zmiana typu ma też wariant z `ONLINE = ON`, bo od niego zależy rada MC0005 w e5b i e6;
+  - rady reguł, które na SQL Server jeszcze milczą (MC0005, MC0013–MC0015), są zmierzone jako porównanie. Radami staną się w e5b razem z tekstem reguły;
+  - scenariusze transakcji mają wspólny opis silnika (`TransactionEngine`), a polecenie to `transactions <silnik>`. Dla SQL Server serwerem jest 2025 z funkcjami Enterprise.
+- 2026-12-22, pomiar: osiem serwerów, 353 przypadki na każdym (355 na 2025). Wyniki w obrębie edycji są takie same na 2017, 2019, 2022 i 2025; różni się tylko treść błędu 1712, a na 2025 dochodzą typy `json` i `vector`. EF Core 11 generuje inny SQL dla 141 przypadków, ale z tymi samymi wynikami, więc macierz nie ma dla niego osobnych wierszy.
+- 2026-12-22, pomiar a plan. Tabela „Stan obecny” się potwierdziła. Różnice, które wiążą e5b i e6:
+  - `ntext`, `text` i `image` na odpowiednik z `max` to zmiana samych metadanych, więc należą do listy lekkich zmian. Z `ONLINE = ON` kończyły się błędem 11427; to pomiar pomocniczy na 2017 i 2025, bez wiersza w macierzy;
+  - `decimal` i `numeric` o tej samej precyzji i skali to nie ta sama nazwa: zamiana czyta wszystkie wiersze;
+  - **indeks online i kolumna dopuszczająca NULL dodana po nim** nie szkodzą: budowa wpuszcza innych, a zmiana metadanych jest krótka. Plan (decyzja 4) chciał tu Warning, pomiar ma pierwszeństwo;
+  - operacja przed indeksem online szkodzi także wtedy, gdy dotyczy innej tabeli, bo jej blokada trwa przez całą budowę. `CREATE TABLE` z kluczem obcym do istniejącej tabeli też ją blokuje. `INSERT` jednego wiersza do innej tabeli nie szkodzi, `UPDATE` wszystkich wierszy tej samej tabeli tak;
+  - indeks online zostawia blokadę S do `COMMIT`, a `ALTER COLUMN` i `UNIQUE` z `ONLINE = ON` blokadę Sch-M. Z `suppressTransaction: true` znika zaraz po operacji;
+  - rada MC0011 (kolumna NULL, uzupełnienie, NOT NULL) nie usuwa ryzyka: ostatni krok czyta wszystkie wiersze pod Sch-M. To samo dotyczy `NOCHECK` i `CHECK` w MC0006 i MC0012;
+  - MC0004 dla `int` tylko czyta wiersze, dla `nvarchar` je przepisuje. Obie operacje blokują tak samo długo, jak długo pracują;
+  - każda zmierzona ciężka zmiana typu działa z `ONLINE = ON` na edycji z funkcjami Enterprise;
+  - wspólną transakcję ma tylko EF Core 9, zgodnie z decyzją 6. `IsCreatedOnline()` nie wydziela transakcji.
+- 2026-12-22, przegląd (`code-review`, poziom high): 5 uwag, 4 poprawione:
+  - zakleszczenie (1205) i przekroczony czas czekania na blokadę (1222) zostałyby zapisane jako odrzucenie operacji przez silnik. Teraz przerywają pomiar, bo mówią o innych połączeniach laboratorium;
+  - legenda macierzy i komentarz mówiły, że „pominięte ryzyko” to zawsze milczenie reguły; opis przepisania tabeli pasował tylko do PostgreSQL; właściwość przypadku dla jednej edycji nie miała użycia, więc jej nie ma;
+  - bez zmiany: kontener po nieudanym przygotowaniu serwera nie jest zamykany w kodzie. Program kończy się wtedy błędem, a kontener usuwa Testcontainers.
+- 2026-12-22, `security-review` (nowe hasło kontenerów i przekazywanie adresu bazy): bez uwag.
+- 2026-12-22, porządki (`simplify`): trzy pomocnicze metody powtórzone w listach przypadków każdego silnika są w jednym miejscu; jedna lista edycji; prostsze warunki w `SqlServerLab`. Odrzucone: kopiowanie gotowych tabel zamiast tworzenia ich dla każdego przypadku, bo zmieniłoby układ stron, na którym opiera się pomiar; wpisy o rozbieżnościach przy samych przypadkach, bo lista ma być w jednym miejscu, a test pilnuje identyfikatorów; wspólny opis serwera i startu dla scenariuszy transakcji, bo ten plik kompilują też programy bez Testcontainers.
+- Zgodność wstecz: paczki, konfiguracja, CLI, kody wyjścia i publiczne API bez zmian (`src/` nietknięte). `SAFE`: polecenia laboratorium, którego nikt spoza repo nie używa (`transactions` wymaga nazwy silnika, `migrate` nie przyjmuje adresu bazy).
+- 2026-12-22, `verify`: build Release 0 ostrzeżeń; 1238 testów zielonych w 8 przebiegach, 0 pominiętych, bez Dockera; cztery paczki. Drugi pomiar pięciu serwerów z EF Core 8, dwóch z EF Core 11 i transakcji na SQL Server dał te same wyniki co w repo; PostgreSQL 15 i MySQL 8.4 z losowym hasłem też. Zmieniona ręcznie wartość w JSON daje czerwony test. `dotnet format` na Windows zgłasza dwie linie w `TransactionEngine.cs`, bo chce CRLF wbrew `.gitattributes`.

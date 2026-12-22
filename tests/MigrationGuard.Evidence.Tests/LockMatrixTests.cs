@@ -39,7 +39,17 @@ public sealed class LockMatrixTests
         Assert.Contains("| Rename a table | 8.4, 9.7 | ALGORITHM=INSTANT |", page);
     }
 
-    private static string Render(IReadOnlyList<LockLab.Evidence> evidence) => LockMatrix.Render(evidence, EvidenceFiles.ReadTransactions());
+    [Fact]
+    public void Editions_are_named_only_where_they_differ()
+    {
+        string page = Render(Recorded);
+
+        Assert.Contains("| Create an index | 2017–2025 | S | run | **wait** |", page);
+        Assert.Contains("| Create an index configured with `IsCreatedOnline()` | 2017–2025 Enterprise | S | run | run |", page);
+        Assert.Contains("| Create an index configured with `IsCreatedOnline()` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |", page);
+    }
+
+    private static string Render(IReadOnlyList<LockLab.Evidence> evidence) => LockMatrix.Render(evidence, EvidenceFiles.ReadAllTransactions());
 
     private static IReadOnlyList<LockLab.Evidence> WithCreateIndex(string version, Func<CaseResult, CaseResult?> change) =>
     [

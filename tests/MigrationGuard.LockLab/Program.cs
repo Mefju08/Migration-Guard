@@ -4,13 +4,16 @@ using MigrationGuard.LockLab;
 const string Usage = """
     Measures what schema changes lock, and keeps docs/evidence up to date. Needs Docker, except for 'sql' and 'matrix'.
 
-      sql <engine> <version>              print the SQL of every case
-      measure <engine> <version>          measure and write docs/evidence/data
+      sql <engine> <server>               print the SQL of every case
+      measure <engine> <server>           measure and write docs/evidence/data
               [--check --output <dir>]    compare with docs/evidence/data instead; on a difference
                                           write the new file to <dir> and exit with 1
-      transactions                        run migrations with EF Core 8, 9, 10 and 11 and write which
-              [--check --output <dir>]    statements shared a transaction; net8.0 build only
+      transactions <engine>               run migrations with EF Core 8, 9, 10 and 11 and write which
+              [--check --output <dir>]    statements shared a transaction; net8.0 build only,
+                                          postgresql or sqlserver
       matrix                              write docs/evidence/lock-matrix.md from docs/evidence/data
+
+    A server is a supported version, on SQL Server with the edition: 2022-enterprise or 2022-standard.
 
     The net8.0 build measures every case with EF Core 8, the net11.0 build only those EF Core 11 translates
     into other SQL, so run net8.0 first. On MySQL it is followed by Oracle's provider,
@@ -19,27 +22,27 @@ const string Usage = """
 
 switch (args)
 {
-    case ["sql", var engine, var version]:
-        PrintSql(engine, version);
+    case ["sql", var engine, var server]:
+        PrintSql(engine, server);
         return 0;
 
-    case ["measure", var engine, var version]:
-        return await MeasureAllAsync(engine, version, check: false, EvidenceFiles.DataDirectory);
+    case ["measure", var engine, var server]:
+        return await MeasureAllAsync(engine, server, check: false, EvidenceFiles.DataDirectory);
 
-    case ["measure", var engine, var version, "--check", "--output", var directory]:
-        return await MeasureAllAsync(engine, version, check: true, directory);
+    case ["measure", var engine, var server, "--check", "--output", var directory]:
+        return await MeasureAllAsync(engine, server, check: true, directory);
 
-    case ["transactions", .. var options] when LabRun.EfCoreMajor == Evidence.ReferenceEfCoreMajor
+    case ["transactions", var engine, .. var options] when LabRun.EfCoreMajor == Evidence.ReferenceEfCoreMajor
         && options is [] or ["--check", "--output", _]:
-        return await MeasureTransactionsAsync(options is [_, _, var output] ? output : null);
+        return await MeasureTransactionsAsync(TransactionEngine.Find(engine), options is [_, _, var output] ? output : null);
 
     // Started by 'transactions' in the build with another EF Core.
-    case ["migrate", var connectionString]:
-        Console.WriteLine(JsonSerializer.Serialize(TransactionProbe.Run(connectionString)));
+    case ["migrate", var engine]:
+        Console.WriteLine(JsonSerializer.Serialize(TransactionProbe.RunFromCommandLine(engine)));
         return 0;
 
     case ["matrix"]:
-        File.WriteAllText(EvidenceFiles.MatrixPage, LockMatrix.Render(EvidenceFiles.ReadAll(), EvidenceFiles.ReadTransactions()));
+        File.WriteAllText(EvidenceFiles.MatrixPage, LockMatrix.Render(EvidenceFiles.ReadAll(), EvidenceFiles.ReadAllTransactions()));
         return 0;
 
     default:
@@ -47,52 +50,55 @@ switch (args)
         return 2;
 }
 
-static void PrintSql(string name, string version)
+static void PrintSql(string name, string serverName)
 {
+    LabServer server = LabEngine.Find(name).Server(serverName);
     foreach (LabEngine engine in LabEngine.WithEveryProviderOf(name))
     {
-        Console.WriteLine($"-- {engine.ProviderAssembly(version).GetName().Name}");
-        foreach (LabCase labCase in engine.CasesFor(version))
+        Console.WriteLine($"-- {engine.ProviderAssembly(server).GetName().Name}");
+        foreach (LabCase labCase in engine.CasesFor(server))
         {
-            foreach (SqlStep step in engine.GenerateSql(labCase, version).SelectMany(steps => steps))
+            foreach (SqlStep step in engine.GenerateSql(labCase, server).SelectMany(steps => steps))
                 Console.WriteLine($"{labCase.Id}: {string.Join("; ", step.Statements.Select(s => s.Text))}");
         }
     }
 }
 
-static async Task<int> MeasureTransactionsAsync(string? checkOutput)
+static async Task<int> MeasureTransactionsAsync(TransactionEngine engine, string? checkOutput)
 {
-    TransactionEvidence measured = await TransactionLab.MeasureAsync();
-    if (checkOutput is not null && measured.SaysTheSameAs(EvidenceFiles.ReadTransactions()))
+    TransactionEvidence measured = await TransactionLab.MeasureAsync(engine);
+    string recordedPath = EvidenceFiles.TransactionsFile(engine);
+    if (checkOutput is not null && File.Exists(recordedPath) && measured.SaysTheSameAs(EvidenceFiles.ReadTransactions(engine)))
     {
-        Console.WriteLine("transactions: the same as in the repository.");
+        Console.WriteLine($"transactions on {engine.Name}: the same as in the repository.");
         return 0;
     }
 
     string path = checkOutput is null
-        ? EvidenceFiles.TransactionsFile
-        : Path.Combine(checkOutput, "transactions", Path.GetFileName(EvidenceFiles.TransactionsFile));
+        ? recordedPath
+        : Path.Combine(checkOutput, "transactions", Path.GetFileName(recordedPath));
     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
     File.WriteAllText(path, measured.ToJson());
     if (checkOutput is null)
         return 0;
 
-    Console.Error.WriteLine("transactions: differs from the repository.");
+    Console.Error.WriteLine($"transactions on {engine.Name}: differs from the repository.");
     return 1;
 }
 
-static async Task<int> MeasureAllAsync(string name, string version, bool check, string output)
+static async Task<int> MeasureAllAsync(string name, string serverName, bool check, string output)
 {
+    LabServer server = LabEngine.Find(name).Server(serverName);
     int exitCode = 0;
     foreach (LabEngine engine in LabEngine.WithEveryProviderOf(name))
-        exitCode = Math.Max(exitCode, await MeasureAsync(engine, version, check, output));
+        exitCode = Math.Max(exitCode, await MeasureAsync(engine, server, check, output));
     return exitCode;
 }
 
-static async Task<int> MeasureAsync(LabEngine engine, string version, bool check, string output)
+static async Task<int> MeasureAsync(LabEngine engine, LabServer server, bool check, string output)
 {
-    Evidence? measured = await LabRun.MeasureAsync(engine, version);
-    string name = Evidence.FileNameOf(engine.Name, version, LabRun.BuildFor(engine, version));
+    Evidence? measured = await LabRun.MeasureAsync(engine, server);
+    string name = Evidence.FileNameOf(engine.Name, server, LabRun.BuildFor(engine, server));
     string recordedPath = Path.Combine(EvidenceFiles.DataDirectory, name);
 
     if (check)
