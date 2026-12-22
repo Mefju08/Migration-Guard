@@ -64,10 +64,13 @@ tests/
   MigrationGuard.Fixtures/       # A real DbContext + ~12 real migrations (safe and unsafe ones),
                                  # generated with dotnet-ef, used as an end-to-end fixture.
   MigrationGuard.Tool.Tests/     # Integration: run the tool against Fixtures' compiled assembly.
+  MigrationGuard.LockLab/        # Console program: measures on throwaway databases what operations lock.
+  MigrationGuard.Evidence.Tests/ # Compares the rules with the recorded measurements, without Docker.
 docs/
   SPEC.md                        # this file
   adr/ADR-001-analysis-layer.md
   rules/MC0001.md ... MC0010.md
+  evidence/                      # The lock matrix and the measurements behind it (ADR-006).
 README.md
 .github/workflows/ci.yml         # build + test on push/PR
 ```
@@ -196,11 +199,16 @@ not apply to the configured provider stays silent.
   text is allowed as a best-effort hint (Info only).
 
 ### Rule facts policy — IMPORTANT
+A fact about a database may be encoded when official documentation states it **or** the lock lab measured it
+(`tests/MigrationGuard.LockLab`, results in `docs/evidence/lock-matrix.md`). When they disagree, the rule describes the
+measurement and its page names both sources. What each severity has to prove: ADR-006.
+
 Every rule doc in `docs/rules/MCxxxx.md` must contain: what EF generates, why it hurts,
 the safe alternative with a code sample, and **links to official documentation**
-(postgresql.org / learn.microsoft.com). **If you cannot verify a fact from official
-docs, mark it `> ⚠️ TODO: verify` and set the rule to Warning instead of Error.
-Never encode invented database behavior.**
+(postgresql.org / learn.microsoft.com). **If you can neither cite nor measure a fact,
+mark it `> ⚠️ TODO: verify` and set the rule to Warning instead of Error.
+Never encode invented database behavior.** A new or changed rule about locks, and every
+advice that names a database operation, needs a case in the lab.
 
 ## 6. Provider profiles
 
@@ -269,7 +277,8 @@ is identical in both modes. Do not proceed to Phase 1 until this decision is wri
 - TreatWarningsAsErrors everywhere.
 - No dependencies beyond: EF Core Relational (Core), System.CommandLine (Tool),
   xUnit + FluentAssertions-free asserts (tests; use plain xUnit `Assert` —
-  FluentAssertions is commercially licensed now).
+  FluentAssertions is commercially licensed now). Exception: Testcontainers, in the lock lab only
+  (`tests/MigrationGuard.LockLab`), which is neither packed nor needed by `dotnet test`.
 - Keep the engine synchronous — there is no I/O in analysis.
 - Do not implement SQL parsing anywhere. Raw-SQL checks look at the start of a statement, using the one
   shared scan that splits on `;` outside literals and comments (MC0007, MC0009, and MC0010 for the
