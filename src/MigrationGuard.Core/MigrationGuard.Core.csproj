@@ -14,6 +14,8 @@
     <!-- The rule classes are internal (users compose via MigrationAnalyzer.DefaultRules() + RuleIds);
          the unit tests exercise them directly. -->
     <InternalsVisibleTo Include="MigrationGuard.Core.Tests" />
+    <!-- Compares the list of measured type changes with the measurements. -->
+    <InternalsVisibleTo Include="MigrationGuard.Evidence.Tests" />
   </ItemGroup>
 
   <ItemGroup>

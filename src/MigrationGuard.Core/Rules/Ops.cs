@@ -34,11 +34,19 @@ internal static partial class Ops
         _ => null,
     };
 
+    /// <summary>The same, and the table of an operation that no rule looks at but that locks the table on SQL Server.</summary>
+    public static (string? Schema, string? Name)? LockedTableOf(MigrationOperation op) => op switch
+    {
+        RenameIndexOperation o => (o.Schema, o.Table),
+        AlterTableOperation o => (o.Schema, o.Name),
+        _ => QualifiedTableOf(op),
+    };
+
     /// <summary>
     /// The operations a lock can hurt: those on a table that existed before the migration. Nobody uses a table the
     /// migration itself created, unless that table takes the name of an older one: the running application uses that
-    /// name. A foreign key locks two tables, so it is left out only when both are new. An operation that does not name
-    /// its table stays in.
+    /// name. A foreign key locks two tables, so it is left out only when both are new, also when it is part of a
+    /// CreateTable. An operation that does not name its table stays in.
     /// </summary>
     public static IEnumerable<MigrationOperation> OnExistingTables(IEnumerable<MigrationOperation> operations)
     {
@@ -46,6 +54,8 @@ internal static partial class Ops
         var replaced = new HashSet<(string? Schema, string? Name)>();
         foreach (MigrationOperation op in operations)
         {
+            // Asked first, because dropping or renaming a new table takes its name off the list.
+            bool onNewTable = op is CreateTableOperation || (LockedTableOf(op) is { } table && created.Contains(table));
             switch (op)
             {
                 case CreateTableOperation create:
@@ -63,12 +73,30 @@ internal static partial class Ops
                     break;
             }
 
-            bool onNewTable = QualifiedTableOf(op) is { } table && created.Contains(table);
-            bool onExistingParent = op is AddForeignKeyOperation key && !created.Contains((key.PrincipalSchema, key.PrincipalTable));
+            bool onExistingParent = op switch
+            {
+                AddForeignKeyOperation key => HasExistingParent(key),
+                CreateTableOperation create => create.ForeignKeys.Any(HasExistingParent),
+                _ => false,
+            };
             if (!onNewTable || onExistingParent)
                 yield return op;
         }
+
+        bool HasExistingParent(AddForeignKeyOperation key) => !created.Contains((key.PrincipalSchema, key.PrincipalTable));
     }
+
+    /// <summary>True when the operation locks a table and the lock stays until the transaction ends. Rows that are inserted
+    /// lock only themselves. What raw SQL locks is unknown, unless the tool itself recommends it.</summary>
+    public static bool KeepsTableLock(MigrationOperation op) => op switch
+    {
+        SqlOperation sql => !IsOwnAdvice(sql),
+        InsertDataOperation
+            or AlterDatabaseOperation or EnsureSchemaOperation or DropSchemaOperation
+            or CreateSequenceOperation or AlterSequenceOperation or RenameSequenceOperation or RestartSequenceOperation
+            or DropSequenceOperation => false,
+        _ => true,
+    };
 
     public static bool IsSchemaChange(MigrationOperation op) =>
         op is AddColumnOperation or DropColumnOperation or AlterColumnOperation
@@ -317,7 +345,12 @@ internal static partial class Ops
 
     public static bool LooksLikeCreateIndexWithoutConcurrently(string? sql) =>
         (Mentions(sql, "CREATE INDEX") || Mentions(sql, "CREATE UNIQUE INDEX"))
-        && !Mentions(sql, "CONCURRENTLY");
+        && !Mentions(sql, "CONCURRENTLY")
+        && !OnlineOption().IsMatch(sql!);
+
+    /// <summary>SQL Server's way to build an index without blocking others.</summary>
+    [GeneratedRegex(@"\bONLINE\s*=\s*ON\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex OnlineOption();
 
     public static bool Mentions(string? text, string keyword) =>
         text is not null && text.Contains(keyword, StringComparison.OrdinalIgnoreCase);

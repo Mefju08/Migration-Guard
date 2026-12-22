@@ -120,7 +120,7 @@ public sealed class PostgreSqlProfile : ProviderProfile
                 ({ } precision, { } scale) => $"numeric({precision},{scale})",
             },
             _ when type == typeof(Guid) => "uuid",
-            _ when type == typeof(string) => column.MaxLength is { } length ? $"character varying({length})" : "text",
+            _ when type == typeof(string) => LengthLimit(column) is { } length ? $"character varying({length})" : "text",
             _ when type == typeof(byte[]) => "bytea",
             _ when type == typeof(DateOnly) => "date",
             _ when type == typeof(TimeSpan) => "interval",

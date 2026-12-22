@@ -30,6 +30,8 @@ exact versions; why they decide about a rule is in [ADR-006](../adr/ADR-006-evid
 | **missed risk** | It happened, but the rule is silent or, for error 1712, does not name it. |
 | **severity too high** | The rule is right, but an Error needs more: a broken running version, or others blocked for a time that grows with the table. |
 | does not run | The database rejects the statement, and no rule claims anything about that. Only an online operation in an edition of SQL Server without them (error 1712) is a risk a rule has to name. |
+| works | An advice keeps its promise. |
+| fails, and the rule says so | The database rejects the advice with an error the rule names, such as 1712 in an edition of SQL Server without online operations. |
 | **not measured** | There is no result. |
 
 Rules look at tables listed in `largeTables` more strictly; here every table is listed.
@@ -358,24 +360,24 @@ The paid Standard edition before 2025 and Azure SQL were not measured. The opera
 | [MC0003](../rules/MC0003.md) | Create an index configured with `IsCreatedOnline()` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | silent | **missed risk** |
 | [MC0003](../rules/MC0003.md) | Create an online index on a table from the same migration | 2017–2025 Enterprise | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0003](../rules/MC0003.md) | Create an online index on a table from the same migration | 2017–2025 Standard | – | – | – | error 1712: not in this edition | silent | **missed risk** |
-| [MC0003](../rules/MC0003.md) | Create two online indexes in one migration | 2017–2025 Enterprise | S | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0003](../rules/MC0003.md) | Create two online indexes in one migration | 2017–2025 Standard | – | – | – | error 1712: not in this edition | silent | **missed risk** |
-| [MC0003](../rules/MC0003.md) | Add a nullable column, then create an online index on the same table | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0003](../rules/MC0003.md) | Add a nullable column, then create an online index on the same table | 2017–2025 Standard | – | – | – | error 1712: not in this edition | silent | **missed risk** |
-| [MC0003](../rules/MC0003.md) | Add a nullable column to another table, then create an online index | 2017–2025 Enterprise | `orders`: S<br>`customers`: Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0003](../rules/MC0003.md) | Add a nullable column to another table, then create an online index | 2017–2025 Standard | – | – | – | error 1712: not in this edition | silent | **missed risk** |
+| [MC0003](../rules/MC0003.md) | Create two online indexes in one migration | 2017–2025 Enterprise | S | **wait** | **wait** | reads every row | Warning | confirmed |
+| [MC0003](../rules/MC0003.md) | Create two online indexes in one migration | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Warning | **missed risk** |
+| [MC0003](../rules/MC0003.md) | Add a nullable column, then create an online index on the same table | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | reads every row | Warning | confirmed |
+| [MC0003](../rules/MC0003.md) | Add a nullable column, then create an online index on the same table | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Warning | **missed risk** |
+| [MC0003](../rules/MC0003.md) | Add a nullable column to another table, then create an online index | 2017–2025 Enterprise | `orders`: S<br>`customers`: Sch-M | **wait** | **wait** | reads every row | Warning | confirmed |
+| [MC0003](../rules/MC0003.md) | Add a nullable column to another table, then create an online index | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Warning | **missed risk** |
 | [MC0003](../rules/MC0003.md) | Create an online index, then add a nullable column to the same table | 2017–2025 Enterprise | Sch-M | run | run | reads every row | silent | correct silence |
 | [MC0003](../rules/MC0003.md) | Create an online index, then add a nullable column to the same table | 2017–2025 Standard | – | – | – | error 1712: not in this edition | silent | **missed risk** |
 | [MC0003](../rules/MC0003.md) | Create a table, then an online index on an existing one | 2017–2025 Enterprise | S | run | run | reads every row | silent | correct silence |
 | [MC0003](../rules/MC0003.md) | Create a table, then an online index on an existing one | 2017–2025 Standard | – | – | – | error 1712: not in this edition | silent | **missed risk** |
-| [MC0003](../rules/MC0003.md) | Create a table with a foreign key to an existing one, then an online index on that one | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0003](../rules/MC0003.md) | Create a table with a foreign key to an existing one, then an online index on that one | 2017–2025 Standard | – | – | – | error 1712: not in this edition | silent | **missed risk** |
+| [MC0003](../rules/MC0003.md) | Create a table with a foreign key to an existing one, then an online index on that one | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | reads every row | Warning | confirmed |
+| [MC0003](../rules/MC0003.md) | Create a table with a foreign key to an existing one, then an online index on that one | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Warning | **missed risk** |
 | [MC0003](../rules/MC0003.md) | Set a lock timeout, then create an online index | 2017–2025 Enterprise | S | run | run | reads every row | silent | correct silence |
 | [MC0003](../rules/MC0003.md) | Set a lock timeout, then create an online index | 2017–2025 Standard | – | – | – | error 1712: not in this edition | silent | **missed risk** |
 | [MC0003](../rules/MC0003.md) | Insert a row into another table, then create an online index | 2017–2025 Enterprise | `orders`: S<br>`customers`: IX | run | run | reads every row | silent | correct silence |
 | [MC0003](../rules/MC0003.md) | Insert a row into another table, then create an online index | 2017–2025 Standard | – | – | – | error 1712: not in this edition | silent | **missed risk** |
-| [MC0003](../rules/MC0003.md) | Update every row, then create an online index on the same table | 2017–2025 Enterprise | X | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0003](../rules/MC0003.md) | Update every row, then create an online index on the same table | 2017–2025 Standard | – | – | – | error 1712: not in this edition | silent | **missed risk** |
+| [MC0003](../rules/MC0003.md) | Update every row, then create an online index on the same table | 2017–2025 Enterprise | X | **wait** | **wait** | rewrites the table | Warning | confirmed |
+| [MC0003](../rules/MC0003.md) | Update every row, then create an online index on the same table | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Warning | **missed risk** |
 | [MC0004](../rules/MC0004.md) | Make a column NOT NULL | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
 | [MC0004](../rules/MC0004.md) | The same with the `defaultValue` that `migrations add` writes | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
 | [MC0004](../rules/MC0004.md) | Make a column of a table from the same migration NOT NULL | 2017–2025 | none on an existing table | run | run | constant | silent | correct silence |
@@ -394,121 +396,121 @@ The paid Standard edition before 2025 and Azure SQL were not measured. The opera
 | [MC0005](../rules/MC0005.md) | Change `ntext` to `nvarchar(max)` | 2017–2025 | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0005](../rules/MC0005.md) | Change `text` to `varchar(max)` | 2017–2025 | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0005](../rules/MC0005.md) | Change `image` to `varbinary(max)` | 2017–2025 | Sch-M | **wait** | **wait** | constant | silent | correct silence |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `nvarchar(40)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `nvarchar(max)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `nvarchar(100)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `varchar(40)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `varchar(max)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `varchar(100)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `varbinary(50)` to `varbinary(40)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `varbinary(50)` to `varbinary(max)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `varbinary(max)` to `varbinary(100)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nchar(10)` to `nchar(20)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nchar(20)` to `nchar(10)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `char(10)` to `char(20)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `char(20)` to `char(10)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `binary(10)` to `binary(20)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `binary(20)` to `binary(10)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(100)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(40)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(max)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(100)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(40)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(max)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `varchar(max)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `nvarchar(max)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `varchar(100)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `nvarchar(100)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `char(10)` to `varchar(10)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `varchar(10)` to `char(10)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nchar(10)` to `nvarchar(10)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(10)` to `nchar(10)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `bit` to `tinyint` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `bit` to `int` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `tinyint` to `bit` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `int` to `bit` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `tinyint` to `smallint` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `tinyint` to `int` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `tinyint` to `bigint` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `smallint` to `int` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `smallint` to `bigint` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `int` to `bigint` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `bigint` to `int` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `bigint` to `smallint` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `bigint` to `tinyint` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `int` to `smallint` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `int` to `tinyint` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `smallint` to `tinyint` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `numeric(10,2)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `numeric(10,2)` to `decimal(10,2)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `numeric(10,2)` to `numeric(12,2)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,2)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(18,2)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(28,2)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,4)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(10,4)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(8,2)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `decimal(28,2)` to `decimal(10,2)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(10,0)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,0)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(8,4)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `int` to `decimal(18,2)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `int` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `bigint` to `decimal(20,0)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `decimal(20,0)` to `bigint` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `int` to `float` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `float` to `int` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `int` to `real` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `real` to `float` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `float` to `real` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `float` to `decimal(18,2)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `float` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `money` to `decimal(19,4)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `decimal(19,4)` to `money` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `smallmoney` to `money` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `money` to `smallmoney` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `datetime` to `datetime2` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetime` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetimeoffset` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetime2` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `datetime` to `datetimeoffset` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetime` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `smalldatetime` to `datetime2` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `smalldatetime` to `datetime` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `datetime` to `date` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `date` to `datetime` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `datetime2` to `date` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `date` to `datetime2` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `date` to `datetimeoffset` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetime2(0)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `datetime2(0)` to `datetime2` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `datetime2(6)` to `datetime2(7)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `datetime2(7)` to `datetime2(6)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetimeoffset(0)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `datetimeoffset(0)` to `datetimeoffset` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `time` to `time(0)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `time(0)` to `time` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `int` to `nvarchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `int` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `int` to `varchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `int` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `uniqueidentifier` to `nvarchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `uniqueidentifier` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `uniqueidentifier` to `varchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `uniqueidentifier` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `int` to `nvarchar(max)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `bigint` to `nvarchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `bigint` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `bit` to `nvarchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `bit` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `nvarchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `decimal(18,2)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `float` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `datetime2` to `nvarchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `datetime2` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `datetimeoffset` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `nvarchar(40)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `nvarchar(max)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `nvarchar(100)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `varchar(40)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `varchar(max)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `varchar(100)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `varbinary(50)` to `varbinary(40)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `varbinary(50)` to `varbinary(max)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `varbinary(max)` to `varbinary(100)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nchar(10)` to `nchar(20)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nchar(20)` to `nchar(10)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `char(10)` to `char(20)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `char(20)` to `char(10)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `binary(10)` to `binary(20)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `binary(20)` to `binary(10)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(100)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(40)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(max)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(100)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(40)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(max)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `varchar(max)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `nvarchar(max)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `varchar(100)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `nvarchar(100)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `char(10)` to `varchar(10)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `varchar(10)` to `char(10)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nchar(10)` to `nvarchar(10)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(10)` to `nchar(10)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `bit` to `tinyint` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `bit` to `int` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `tinyint` to `bit` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `int` to `bit` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `tinyint` to `smallint` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `tinyint` to `int` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `tinyint` to `bigint` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `smallint` to `int` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `smallint` to `bigint` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `int` to `bigint` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `bigint` to `int` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `bigint` to `smallint` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `bigint` to `tinyint` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `int` to `smallint` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `int` to `tinyint` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `smallint` to `tinyint` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `numeric(10,2)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `numeric(10,2)` to `decimal(10,2)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `numeric(10,2)` to `numeric(12,2)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,2)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(18,2)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(28,2)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,4)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(10,4)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(8,2)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `decimal(28,2)` to `decimal(10,2)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(10,0)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,0)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(8,4)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `int` to `decimal(18,2)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `int` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `bigint` to `decimal(20,0)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `decimal(20,0)` to `bigint` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `int` to `float` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `float` to `int` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `int` to `real` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `real` to `float` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `float` to `real` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `float` to `decimal(18,2)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `float` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `money` to `decimal(19,4)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `decimal(19,4)` to `money` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `smallmoney` to `money` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `money` to `smallmoney` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `datetime` to `datetime2` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetime` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetimeoffset` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetime2` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `datetime` to `datetimeoffset` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetime` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `smalldatetime` to `datetime2` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `smalldatetime` to `datetime` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `datetime` to `date` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `date` to `datetime` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `datetime2` to `date` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `date` to `datetime2` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `date` to `datetimeoffset` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetime2(0)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `datetime2(0)` to `datetime2` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `datetime2(6)` to `datetime2(7)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `datetime2(7)` to `datetime2(6)` | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetimeoffset(0)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `datetimeoffset(0)` to `datetimeoffset` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `time` to `time(0)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `time(0)` to `time` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `int` to `nvarchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `int` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `int` to `varchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `int` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `uniqueidentifier` to `nvarchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `uniqueidentifier` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `uniqueidentifier` to `varchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `uniqueidentifier` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `int` to `nvarchar(max)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `bigint` to `nvarchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `bigint` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `bit` to `nvarchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `bit` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `nvarchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `decimal(18,2)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `float` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `datetime2` to `nvarchar(50)` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `datetime2` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `datetimeoffset` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
 | [MC0005](../rules/MC0005.md) | Change only the CLR type (`int` to an enum) | 2017–2025 | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0005](../rules/MC0005.md) | Change the type of a column of a table from the same migration | 2017–2025 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0006](../rules/MC0006.md) | Add a foreign key | 2017–2025 | `orders`: Sch-M<br>`customers`: Sch-M | **wait** | **wait** | reads every row | Warning | confirmed |
@@ -606,16 +608,16 @@ The paid Standard edition before 2025 and Azure SQL were not measured. The opera
 | [MC0012](../rules/MC0012.md) | Add a check constraint | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
 | [MC0012](../rules/MC0012.md) | Add a check constraint to a table from the same migration | 2017–2025 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0012](../rules/MC0012.md) | Create a table with a check constraint | 2017–2025 | none on an existing table | run | run | constant | silent | correct silence |
-| [MC0013](../rules/MC0013.md) | Add a persisted computed column | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
+| [MC0013](../rules/MC0013.md) | Add a persisted computed column | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
 | [MC0013](../rules/MC0013.md) | Add a computed column that is not persisted | 2017–2025 | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0013](../rules/MC0013.md) | Add a persisted computed column to a table from the same migration | 2017–2025 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0013](../rules/MC0013.md) | Create a table with a persisted computed column | 2017–2025 | none on an existing table | run | run | constant | silent | correct silence |
-| [MC0014](../rules/MC0014.md) | Add an identity column | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
-| [MC0014](../rules/MC0014.md) | The same with the older annotation `SqlServer:ValueGenerationStrategy` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | silent | **missed risk** |
+| [MC0014](../rules/MC0014.md) | Add an identity column | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0014](../rules/MC0014.md) | The same with the older annotation `SqlServer:ValueGenerationStrategy` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
 | [MC0014](../rules/MC0014.md) | Add a column with `SqlServer:ValueGenerationStrategy` = `SequenceHiLo` that is nullable | 2017–2025 | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0014](../rules/MC0014.md) | Add an identity column to a table from the same migration | 2017–2025 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0014](../rules/MC0014.md) | Create a table with an identity column | 2017–2025 | none on an existing table | run | run | constant | silent | correct silence |
-| [MC0015](../rules/MC0015.md) | Add a unique constraint | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | silent | **missed risk** |
+| [MC0015](../rules/MC0015.md) | Add a unique constraint | 2017–2025 | Sch-M | **wait** | **wait** | reads every row | Error | confirmed |
 | [MC0015](../rules/MC0015.md) | Add a unique constraint to a table from the same migration | 2017–2025 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0015](../rules/MC0015.md) | Create a table with a unique constraint | 2017–2025 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0018](../rules/MC0018.md) | Drop an index | 2017–2025 | Sch-M | **wait** | **wait** | constant | silent | correct silence |
@@ -631,19 +633,260 @@ step; a later one pays, when you choose to run it. *Organizational* is a way of 
 | [MC0001](../rules/MC0001.md) | Two releases | 2017–2025 | – | – | – | – | organizational | – |
 | [MC0002](../rules/MC0002.md) | Two releases | 2017–2025 | – | – | – | – | organizational | – |
 | [MC0003](../rules/MC0003.md) | An index configured with `IsCreatedOnline()`, alone in its migration | 2017–2025 Enterprise | S | run | run | reads every row | avoids | works |
-| [MC0003](../rules/MC0003.md) | An index configured with `IsCreatedOnline()`, alone in its migration | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | **does not work** |
+| [MC0003](../rules/MC0003.md) | An index configured with `IsCreatedOnline()`, alone in its migration | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
 | [MC0003](../rules/MC0003.md) | `CREATE INDEX … WITH (ONLINE = ON)` as raw SQL outside of the transaction | 2017–2025 Enterprise | released when done | run | run | reads every row | avoids | works |
-| [MC0003](../rules/MC0003.md) | `CREATE INDEX … WITH (ONLINE = ON)` as raw SQL outside of the transaction | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | **does not work** |
+| [MC0003](../rules/MC0003.md) | `CREATE INDEX … WITH (ONLINE = ON)` as raw SQL outside of the transaction | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0003](../rules/MC0003.md) | A maintenance window in the other editions | 2017–2025 | – | – | – | – | organizational | – |
 | [MC0004](../rules/MC0004.md) | `ALTER COLUMN … NOT NULL WITH (ONLINE = ON)`, alone in its migration | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
-| [MC0004](../rules/MC0004.md) | `ALTER COLUMN … NOT NULL WITH (ONLINE = ON)`, alone in its migration | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | **does not work** |
+| [MC0004](../rules/MC0004.md) | `ALTER COLUMN … NOT NULL WITH (ONLINE = ON)`, alone in its migration | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
 | [MC0004](../rules/MC0004.md) | The same outside of the transaction | 2017–2025 Enterprise | released when done | run | run | rewrites the table | avoids | works |
-| [MC0004](../rules/MC0004.md) | The same outside of the transaction | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | **does not work** |
-| [MC0006](../rules/MC0006.md) | `WITH NOCHECK`, then `WITH CHECK CHECK CONSTRAINT` in the next migration<br>*step 1* | 2017–2025 | `orders`: Sch-M<br>`customers`: Sch-M | **wait** | **wait** | constant | avoids | **does not work** |
+| [MC0004](../rules/MC0004.md) | The same outside of the transaction | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0004](../rules/MC0004.md) | A maintenance window in the other editions | 2017–2025 | – | – | – | – | organizational | – |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `nvarchar(40)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `nvarchar(40)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `nvarchar(100)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `nvarchar(100)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `varchar(40)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `varchar(40)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `varchar(max)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `varchar(max)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `varchar(100)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `varchar(100)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `varbinary(50)` to `varbinary(40)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `varbinary(50)` to `varbinary(40)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `varbinary(50)` to `varbinary(max)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `varbinary(50)` to `varbinary(max)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `varbinary(max)` to `varbinary(100)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `varbinary(max)` to `varbinary(100)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nchar(10)` to `nchar(20)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nchar(10)` to `nchar(20)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nchar(20)` to `nchar(10)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nchar(20)` to `nchar(10)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `char(10)` to `char(20)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `char(10)` to `char(20)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `char(20)` to `char(10)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `char(20)` to `char(10)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `binary(10)` to `binary(20)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `binary(10)` to `binary(20)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `binary(20)` to `binary(10)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `binary(20)` to `binary(10)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(100)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(100)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(40)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(40)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(max)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(max)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(100)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(100)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(40)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(40)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `varchar(max)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `varchar(max)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `varchar(100)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `varchar(100)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `nvarchar(100)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `nvarchar(100)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `char(10)` to `varchar(10)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `char(10)` to `varchar(10)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `varchar(10)` to `char(10)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `varchar(10)` to `char(10)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nchar(10)` to `nvarchar(10)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nchar(10)` to `nvarchar(10)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(10)` to `nchar(10)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(10)` to `nchar(10)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `bit` to `tinyint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `bit` to `tinyint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `bit` to `int` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `bit` to `int` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `tinyint` to `bit` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `tinyint` to `bit` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `int` to `bit` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `int` to `bit` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `tinyint` to `smallint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `tinyint` to `smallint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `tinyint` to `int` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `tinyint` to `int` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `tinyint` to `bigint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `tinyint` to `bigint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `smallint` to `int` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `smallint` to `int` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `smallint` to `bigint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `smallint` to `bigint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `int` to `bigint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `int` to `bigint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `bigint` to `int` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `bigint` to `int` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `bigint` to `smallint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `bigint` to `smallint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `bigint` to `tinyint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `bigint` to `tinyint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `int` to `smallint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `int` to `smallint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `int` to `tinyint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `int` to `tinyint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `smallint` to `tinyint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `smallint` to `tinyint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `numeric(10,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `numeric(10,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `numeric(10,2)` to `decimal(10,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `numeric(10,2)` to `decimal(10,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `numeric(10,2)` to `numeric(12,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `numeric(10,2)` to `numeric(12,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(18,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(18,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(28,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(28,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,4)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,4)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(10,4)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(10,4)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(8,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(8,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `decimal(28,2)` to `decimal(10,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `decimal(28,2)` to `decimal(10,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(10,0)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(10,0)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,0)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,0)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(8,4)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(8,4)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `int` to `decimal(18,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `int` to `decimal(18,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `int` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `int` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `bigint` to `decimal(20,0)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `bigint` to `decimal(20,0)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `decimal(20,0)` to `bigint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `decimal(20,0)` to `bigint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `int` to `float` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `int` to `float` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `float` to `int` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `float` to `int` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `int` to `real` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `int` to `real` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `real` to `float` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `real` to `float` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `float` to `real` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `float` to `real` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `float` to `decimal(18,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `float` to `decimal(18,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `float` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `float` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `money` to `decimal(19,4)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `money` to `decimal(19,4)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `decimal(19,4)` to `money` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `decimal(19,4)` to `money` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `smallmoney` to `money` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `smallmoney` to `money` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `money` to `smallmoney` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `money` to `smallmoney` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `datetime` to `datetime2` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `datetime` to `datetime2` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetime` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetime` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetime2` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetime2` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `datetime` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `datetime` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetime` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetime` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `smalldatetime` to `datetime2` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `smalldatetime` to `datetime2` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `smalldatetime` to `datetime` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `smalldatetime` to `datetime` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `datetime` to `date` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `datetime` to `date` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `date` to `datetime` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `date` to `datetime` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `datetime2` to `date` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `datetime2` to `date` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `date` to `datetime2` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `date` to `datetime2` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `date` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `date` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetime2(0)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetime2(0)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `datetime2(0)` to `datetime2` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `datetime2(0)` to `datetime2` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `datetime2(6)` to `datetime2(7)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `datetime2(6)` to `datetime2(7)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `datetime2(7)` to `datetime2(6)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `datetime2(7)` to `datetime2(6)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetimeoffset(0)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetimeoffset(0)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `datetimeoffset(0)` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `datetimeoffset(0)` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `time` to `time(0)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `time` to `time(0)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `time(0)` to `time` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `time(0)` to `time` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `int` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `int` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `int` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `int` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `int` to `varchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `int` to `varchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `int` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `int` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `uniqueidentifier` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `uniqueidentifier` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `uniqueidentifier` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `uniqueidentifier` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `uniqueidentifier` to `varchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `uniqueidentifier` to `varchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `uniqueidentifier` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `uniqueidentifier` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `int` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `int` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `bigint` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `bigint` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `bigint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `bigint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `bit` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `bit` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `bit` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `bit` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `decimal(18,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `decimal(18,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `float` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `float` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `datetime2` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `datetime2` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `datetime2` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `datetime2` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Add a column of the new type, drop the old one later<br>*step 1* | 2017–2025 | Sch-M | **wait** | **wait** | constant | avoids | works |
+| | *step 2* | | Sch-M | **wait** | **wait** | constant | | |
+| [MC0006](../rules/MC0006.md) | `WITH NOCHECK`, then `WITH CHECK CHECK CONSTRAINT` in the next migration<br>*step 1* | 2017–2025 | `orders`: Sch-M<br>`customers`: Sch-M | **wait** | **wait** | constant | moves the cost | works |
 | | *step 2* | | `orders`: Sch-M<br>`customers`: Sch-M | **wait** | **wait** | reads every row | | |
-| [MC0011](../rules/MC0011.md) | Add the column nullable, backfill it, then make it NOT NULL<br>*step 1* | 2017–2025 | Sch-M | **wait** | **wait** | constant | avoids | **does not work** |
+| [MC0011](../rules/MC0011.md) | Add the column nullable, backfill it, then make it NOT NULL<br>*step 1* | 2017–2025 | Sch-M | **wait** | **wait** | constant | moves the cost | works |
 | | *step 2* | | Sch-M | **wait** | **wait** | reads every row | | |
-| [MC0012](../rules/MC0012.md) | `WITH NOCHECK`, then `WITH CHECK CHECK CONSTRAINT` in the next migration<br>*step 1* | 2017–2025 | Sch-M | **wait** | **wait** | constant | avoids | **does not work** |
+| [MC0012](../rules/MC0012.md) | `WITH NOCHECK`, then `WITH CHECK CHECK CONSTRAINT` in the next migration<br>*step 1* | 2017–2025 | Sch-M | **wait** | **wait** | constant | moves the cost | works |
 | | *step 2* | | Sch-M | **wait** | **wait** | reads every row | | |
+| [MC0013](../rules/MC0013.md) | Add a plain nullable column | 2017–2025 | Sch-M | **wait** | **wait** | constant | avoids | works |
+| [MC0014](../rules/MC0014.md) | Add a nullable column with `DEFAULT NEXT VALUE FOR` a sequence, backfill it, then make it NOT NULL<br>*step 1* | 2017–2025 | Sch-M | **wait** | **wait** | constant | moves the cost | works |
+| | *step 2* | | Sch-M | **wait** | **wait** | reads every row | | |
+| [MC0015](../rules/MC0015.md) | `ADD CONSTRAINT … UNIQUE … WITH (ONLINE = ON)`, alone in its migration | 2017–2025 Enterprise | Sch-M | run | run | reads every row | avoids | works |
+| [MC0015](../rules/MC0015.md) | `ADD CONSTRAINT … UNIQUE … WITH (ONLINE = ON)`, alone in its migration | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0015](../rules/MC0015.md) | The same outside of the transaction | 2017–2025 Enterprise | released when done | run | run | reads every row | avoids | works |
+| [MC0015](../rules/MC0015.md) | The same outside of the transaction | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
 
 ### For comparison
 
@@ -651,249 +894,10 @@ Measured to explain a rule or an advice.
 
 | Rule | Operation | Versions | Lock | Reads | Writes | Work |
 |---|---|---|---|---|---|---|
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `nvarchar(40)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `nvarchar(40)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `nvarchar(100)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `nvarchar(100)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `varchar(40)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `varchar(40)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `varchar(max)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `varchar(max)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `varchar(100)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `varchar(100)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `varbinary(50)` to `varbinary(40)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `varbinary(50)` to `varbinary(40)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `varbinary(50)` to `varbinary(max)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `varbinary(50)` to `varbinary(max)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `varbinary(max)` to `varbinary(100)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `varbinary(max)` to `varbinary(100)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nchar(10)` to `nchar(20)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nchar(10)` to `nchar(20)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nchar(20)` to `nchar(10)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nchar(20)` to `nchar(10)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `char(10)` to `char(20)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `char(10)` to `char(20)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `char(20)` to `char(10)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `char(20)` to `char(10)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `binary(10)` to `binary(20)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `binary(10)` to `binary(20)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `binary(20)` to `binary(10)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `binary(20)` to `binary(10)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(100)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(100)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(40)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(40)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(max)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `varchar(max)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(100)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(100)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(40)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(40)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `varchar(max)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `varchar(max)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `varchar(100)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(max)` to `varchar(100)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `nvarchar(100)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `varchar(max)` to `nvarchar(100)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `char(10)` to `varchar(10)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `char(10)` to `varchar(10)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `varchar(10)` to `char(10)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `varchar(10)` to `char(10)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nchar(10)` to `nvarchar(10)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nchar(10)` to `nvarchar(10)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(10)` to `nchar(10)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(10)` to `nchar(10)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `bit` to `tinyint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `bit` to `tinyint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `bit` to `int` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `bit` to `int` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `tinyint` to `bit` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `tinyint` to `bit` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `int` to `bit` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `int` to `bit` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `tinyint` to `smallint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `tinyint` to `smallint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `tinyint` to `int` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `tinyint` to `int` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `tinyint` to `bigint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `tinyint` to `bigint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `smallint` to `int` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `smallint` to `int` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `smallint` to `bigint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `smallint` to `bigint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `int` to `bigint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `int` to `bigint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `bigint` to `int` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `bigint` to `int` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `bigint` to `smallint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `bigint` to `smallint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `bigint` to `tinyint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `bigint` to `tinyint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `int` to `smallint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `int` to `smallint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `int` to `tinyint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `int` to `tinyint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `smallint` to `tinyint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `smallint` to `tinyint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `numeric(10,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `numeric(10,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `numeric(10,2)` to `decimal(10,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `numeric(10,2)` to `decimal(10,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `numeric(10,2)` to `numeric(12,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `numeric(10,2)` to `numeric(12,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(18,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(18,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(28,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(28,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,4)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,4)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(10,4)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(10,4)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(8,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(8,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `decimal(28,2)` to `decimal(10,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `decimal(28,2)` to `decimal(10,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(10,0)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(10,0)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,0)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(12,0)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(8,4)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `decimal(10,2)` to `decimal(8,4)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `int` to `decimal(18,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `int` to `decimal(18,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `int` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `int` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `bigint` to `decimal(20,0)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `bigint` to `decimal(20,0)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `decimal(20,0)` to `bigint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `decimal(20,0)` to `bigint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `int` to `float` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `int` to `float` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `float` to `int` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `float` to `int` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `int` to `real` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `int` to `real` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `real` to `float` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `real` to `float` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `float` to `real` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `float` to `real` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `float` to `decimal(18,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `float` to `decimal(18,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `float` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `float` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `money` to `decimal(19,4)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `money` to `decimal(19,4)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `decimal(19,4)` to `money` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `decimal(19,4)` to `money` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `smallmoney` to `money` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `smallmoney` to `money` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `money` to `smallmoney` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `money` to `smallmoney` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `datetime` to `datetime2` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `datetime` to `datetime2` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetime` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetime` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetime2` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetime2` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `datetime` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `datetime` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetime` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetime` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `smalldatetime` to `datetime2` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `smalldatetime` to `datetime2` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `smalldatetime` to `datetime` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `smalldatetime` to `datetime` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `datetime` to `date` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `datetime` to `date` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `date` to `datetime` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `date` to `datetime` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `datetime2` to `date` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `datetime2` to `date` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `date` to `datetime2` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `date` to `datetime2` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `date` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `date` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetime2(0)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `datetime2` to `datetime2(0)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `datetime2(0)` to `datetime2` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `datetime2(0)` to `datetime2` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `datetime2(6)` to `datetime2(7)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `datetime2(6)` to `datetime2(7)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `datetime2(7)` to `datetime2(6)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `datetime2(7)` to `datetime2(6)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetimeoffset(0)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `datetimeoffset` to `datetimeoffset(0)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `datetimeoffset(0)` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `datetimeoffset(0)` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `time` to `time(0)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `time` to `time(0)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `time(0)` to `time` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `time(0)` to `time` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `int` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `int` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `int` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `int` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `int` to `varchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `int` to `varchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `int` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `int` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `uniqueidentifier` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `uniqueidentifier` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `uniqueidentifier` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `uniqueidentifier` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `uniqueidentifier` to `varchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `uniqueidentifier` to `varchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `uniqueidentifier` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `varchar(50)` to `uniqueidentifier` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `int` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `int` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `bigint` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `bigint` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `bigint` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `bigint` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `bit` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `bit` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `bit` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `bit` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `decimal(18,2)` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `decimal(18,2)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `decimal(18,2)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `float` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `float` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `datetime2` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `datetime2` to `nvarchar(50)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `datetime2` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `datetime2` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0005](../rules/MC0005.md) | Add a column of the new type, drop the old one later<br>*step 1* | 2017–2025 | Sch-M | **wait** | **wait** | constant |
-| | *step 2* | | Sch-M | **wait** | **wait** | constant |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `json` column with `'{}'` | 2025 | Sch-M | **wait** | **wait** | rewrites the table |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `vector(3)` column with `'[1,2,3]'` | 2025 | – | – | – | error 1752: Column 'extra' in table 'orders' is invalid for creating a default constraint. |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `CONVERT(date, GETDATE())` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `CONVERT(date, GETDATE())` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table |
-| [MC0013](../rules/MC0013.md) | Add a plain nullable column | 2017–2025 | Sch-M | **wait** | **wait** | constant |
-| [MC0014](../rules/MC0014.md) | Add a nullable column with `DEFAULT NEXT VALUE FOR` a sequence, backfill it, then make it NOT NULL<br>*step 1* | 2017–2025 | Sch-M | **wait** | **wait** | constant |
-| | *step 2* | | Sch-M | **wait** | **wait** | reads every row |
-| [MC0015](../rules/MC0015.md) | `ADD CONSTRAINT … UNIQUE … WITH (ONLINE = ON)`, alone in its migration | 2017–2025 Enterprise | Sch-M | run | run | reads every row |
-| [MC0015](../rules/MC0015.md) | `ADD CONSTRAINT … UNIQUE … WITH (ONLINE = ON)`, alone in its migration | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
-| [MC0015](../rules/MC0015.md) | The same outside of the transaction | 2017–2025 Enterprise | released when done | run | run | reads every row |
-| [MC0015](../rules/MC0015.md) | The same outside of the transaction | 2017–2025 Standard | – | – | – | error 1712: not in this edition |
 
 ### Known disagreements
 
@@ -902,19 +906,9 @@ Where a rule or an advice above is wrong, and what happens next. The stages are 
 
 | Rule | Operations and advices | What is wrong | Stage |
 |---|---|---|---|
-| [MC0003](../rules/MC0003.md) | Create two online indexes in one migration Enterprise<br>Add a nullable column, then create an online index on the same table Enterprise<br>Add a nullable column to another table, then create an online index Enterprise<br>Create a table with a foreign key to an existing one, then an online index on that one Enterprise<br>Update every row, then create an online index on the same table Enterprise | The rule is silent about every online index, but one is only online when no earlier statement of the transaction locked a table. | e5b |
-| [MC0003](../rules/MC0003.md) | An index configured with `IsCreatedOnline()`, alone in its migration Standard<br>`CREATE INDEX … WITH (ONLINE = ON)` as raw SQL outside of the transaction Standard | The advice needs an edition with online operations, and the rule does not say what to do without one. | e5b |
 | [MC0003](../rules/MC0003.md) | Create an index configured with `IsCreatedOnline()` Standard<br>Create an online index on a table from the same migration Standard<br>Create two online indexes in one migration Standard<br>Add a nullable column, then create an online index on the same table Standard<br>Add a nullable column to another table, then create an online index Standard<br>Create an online index, then add a nullable column to the same table Standard<br>Create a table, then an online index on an existing one Standard<br>Create a table with a foreign key to an existing one, then an online index on that one Standard<br>Set a lock timeout, then create an online index Standard<br>Insert a row into another table, then create an online index Standard<br>Update every row, then create an online index on the same table Standard | The rule does not know the edition. | e6 |
-| [MC0004](../rules/MC0004.md) | `ALTER COLUMN … NOT NULL WITH (ONLINE = ON)`, alone in its migration Standard<br>The same outside of the transaction Standard | The advice needs an edition with online operations, and the rule does not say what to do without one. | e5b |
-| [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `nvarchar(40)`<br>Change `nvarchar(50)` to `nvarchar(max)`<br>Change `nvarchar(max)` to `nvarchar(100)`<br>Change `varchar(50)` to `varchar(40)`<br>Change `varchar(50)` to `varchar(max)`<br>Change `varchar(max)` to `varchar(100)`<br>Change `varbinary(50)` to `varbinary(40)`<br>Change `varbinary(50)` to `varbinary(max)`<br>Change `varbinary(max)` to `varbinary(100)`<br>Change `nchar(10)` to `nchar(20)`<br>Change `nchar(20)` to `nchar(10)`<br>Change `char(10)` to `char(20)`<br>Change `char(20)` to `char(10)`<br>Change `binary(10)` to `binary(20)`<br>Change `binary(20)` to `binary(10)`<br>Change `nvarchar(50)` to `varchar(50)`<br>Change `nvarchar(50)` to `varchar(100)`<br>Change `nvarchar(50)` to `varchar(40)`<br>Change `nvarchar(50)` to `varchar(max)`<br>Change `varchar(50)` to `nvarchar(50)`<br>Change `varchar(50)` to `nvarchar(100)`<br>Change `varchar(50)` to `nvarchar(40)`<br>Change `varchar(50)` to `nvarchar(max)`<br>Change `nvarchar(max)` to `varchar(max)`<br>Change `varchar(max)` to `nvarchar(max)`<br>Change `nvarchar(max)` to `varchar(100)`<br>Change `varchar(max)` to `nvarchar(100)`<br>Change `char(10)` to `varchar(10)`<br>Change `varchar(10)` to `char(10)`<br>Change `nchar(10)` to `nvarchar(10)`<br>Change `nvarchar(10)` to `nchar(10)`<br>Change `bit` to `tinyint`<br>Change `bit` to `int`<br>Change `tinyint` to `bit`<br>Change `int` to `bit`<br>Change `tinyint` to `smallint`<br>Change `tinyint` to `int`<br>Change `tinyint` to `bigint`<br>Change `smallint` to `int`<br>Change `smallint` to `bigint`<br>Change `int` to `bigint`<br>Change `bigint` to `int`<br>Change `bigint` to `smallint`<br>Change `bigint` to `tinyint`<br>Change `int` to `smallint`<br>Change `int` to `tinyint`<br>Change `smallint` to `tinyint`<br>Change `decimal(10,2)` to `numeric(10,2)`<br>Change `numeric(10,2)` to `decimal(10,2)`<br>Change `numeric(10,2)` to `numeric(12,2)`<br>Change `decimal(10,2)` to `decimal(12,2)`<br>Change `decimal(10,2)` to `decimal(18,2)`<br>Change `decimal(10,2)` to `decimal(28,2)`<br>Change `decimal(10,2)` to `decimal(12,4)`<br>Change `decimal(10,2)` to `decimal(10,4)`<br>Change `decimal(10,2)` to `decimal(8,2)`<br>Change `decimal(28,2)` to `decimal(10,2)`<br>Change `decimal(10,2)` to `decimal(10,0)`<br>Change `decimal(10,2)` to `decimal(12,0)`<br>Change `decimal(10,2)` to `decimal(8,4)`<br>Change `int` to `decimal(18,2)`<br>Change `decimal(18,2)` to `int`<br>Change `bigint` to `decimal(20,0)`<br>Change `decimal(20,0)` to `bigint`<br>Change `int` to `float`<br>Change `float` to `int`<br>Change `int` to `real`<br>Change `real` to `float`<br>Change `float` to `real`<br>Change `float` to `decimal(18,2)`<br>Change `decimal(18,2)` to `float`<br>Change `money` to `decimal(19,4)`<br>Change `decimal(19,4)` to `money`<br>Change `smallmoney` to `money`<br>Change `money` to `smallmoney`<br>Change `datetime` to `datetime2`<br>Change `datetime2` to `datetime`<br>Change `datetime2` to `datetimeoffset`<br>Change `datetimeoffset` to `datetime2`<br>Change `datetime` to `datetimeoffset`<br>Change `datetimeoffset` to `datetime`<br>Change `smalldatetime` to `datetime2`<br>Change `smalldatetime` to `datetime`<br>Change `datetime` to `date`<br>Change `date` to `datetime`<br>Change `datetime2` to `date`<br>Change `date` to `datetime2`<br>Change `date` to `datetimeoffset`<br>Change `datetime2` to `datetime2(0)`<br>Change `datetime2(0)` to `datetime2`<br>Change `datetime2(6)` to `datetime2(7)`<br>Change `datetime2(7)` to `datetime2(6)`<br>Change `datetimeoffset` to `datetimeoffset(0)`<br>Change `datetimeoffset(0)` to `datetimeoffset`<br>Change `time` to `time(0)`<br>Change `time(0)` to `time`<br>Change `int` to `nvarchar(50)`<br>Change `nvarchar(50)` to `int`<br>Change `int` to `varchar(50)`<br>Change `varchar(50)` to `int`<br>Change `uniqueidentifier` to `nvarchar(50)`<br>Change `nvarchar(50)` to `uniqueidentifier`<br>Change `uniqueidentifier` to `varchar(50)`<br>Change `varchar(50)` to `uniqueidentifier`<br>Change `int` to `nvarchar(max)`<br>Change `bigint` to `nvarchar(50)`<br>Change `nvarchar(50)` to `bigint`<br>Change `bit` to `nvarchar(50)`<br>Change `nvarchar(50)` to `bit`<br>Change `decimal(18,2)` to `nvarchar(50)`<br>Change `nvarchar(50)` to `decimal(18,2)`<br>Change `nvarchar(50)` to `float`<br>Change `datetime2` to `nvarchar(50)`<br>Change `nvarchar(50)` to `datetime2`<br>Change `nvarchar(50)` to `datetimeoffset` | The rule does not look at SQL Server. | e5b |
 | [MC0006](../rules/MC0006.md) | Create a table with a foreign key to an existing one | The rule looks only at foreign keys added by an operation of their own. Whether to report this one is decided together with the numbers from real projects. | c4 |
-| [MC0006](../rules/MC0006.md) | `WITH NOCHECK`, then `WITH CHECK CHECK CONSTRAINT` in the next migration | The advice does not say that its last step reads every row under the same lock. | e5b |
-| [MC0011](../rules/MC0011.md) | Add the column nullable, backfill it, then make it NOT NULL | The advice does not say that its last step reads every row under the same lock. | e5b |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with a constant Enterprise<br>Add a NOT NULL `datetime2` column with `GETUTCDATE()` Enterprise<br>Add a NOT NULL `datetime2` column with `GETDATE()` Enterprise<br>Add a NOT NULL `datetime2` column with `(getdate())` Enterprise<br>Add a NOT NULL `datetime2` column with `CURRENT_TIMESTAMP` Enterprise<br>Add a NOT NULL `datetime2` column with `SYSDATETIME()` Enterprise<br>Add a NOT NULL `datetime2` column with `SYSUTCDATETIME()` Enterprise<br>Add a NOT NULL `datetimeoffset` column with `SYSDATETIMEOFFSET()` Enterprise<br>Add a NOT NULL `int` column with `0` Enterprise<br>Add a NOT NULL `int` column with `((0))` Enterprise<br>Add a NOT NULL `decimal(18,2)` column with `-1.5` Enterprise<br>Add a NOT NULL `varchar(20)` column with `'new'` Enterprise<br>Add a NOT NULL `nvarchar(20)` column with `N'new'` Enterprise<br>Add a NOT NULL `bit` column with `0` Enterprise<br>Add a NOT NULL `tinyint` column with `0` Enterprise<br>Add a NOT NULL `smallint` column with `0` Enterprise<br>Add a NOT NULL `bigint` column with `0` Enterprise<br>Add a NOT NULL `decimal(18,2)` column with `0` Enterprise<br>Add a NOT NULL `numeric(18,2)` column with `0` Enterprise<br>Add a NOT NULL `money` column with `0` Enterprise<br>Add a NOT NULL `smallmoney` column with `0` Enterprise<br>Add a NOT NULL `float` column with `0` Enterprise<br>Add a NOT NULL `real` column with `0` Enterprise<br>Add a NOT NULL `date` column with `'2026-01-02'` Enterprise<br>Add a NOT NULL `time` column with `'03:04:05'` Enterprise<br>Add a NOT NULL `smalldatetime` column with `'2026-01-02'` Enterprise<br>Add a NOT NULL `datetime` column with `'2026-01-02'` Enterprise<br>Add a NOT NULL `datetime2` column with `'2026-01-02'` Enterprise<br>Add a NOT NULL `datetimeoffset` column with `'2026-01-02'` Enterprise<br>Add a NOT NULL `char(10)` column with `'new'` Enterprise<br>Add a NOT NULL `varchar(100)` column with `'new'` Enterprise<br>Add a NOT NULL `nchar(10)` column with `N'new'` Enterprise<br>Add a NOT NULL `nvarchar(100)` column with `N'new'` Enterprise<br>Add a NOT NULL `binary(10)` column with `0x01` Enterprise<br>Add a NOT NULL `varbinary(100)` column with `0x01` Enterprise<br>Add a NOT NULL `uniqueidentifier` column with `'00000000-0000-0000-0000-000000000000'` Enterprise | The rule does not know the edition. | e6 |
-| [MC0012](../rules/MC0012.md) | `WITH NOCHECK`, then `WITH CHECK CHECK CONSTRAINT` in the next migration | The advice does not say that its last step reads every row under the same lock. | e5b |
-| [MC0013](../rules/MC0013.md) | Add a persisted computed column | The rule does not look at SQL Server. | e5b |
-| [MC0014](../rules/MC0014.md) | Add an identity column<br>The same with the older annotation `SqlServer:ValueGenerationStrategy` | The rule does not look at SQL Server. | e5b |
-| [MC0015](../rules/MC0015.md) | Add a unique constraint | The rule does not look at SQL Server. | e5b |
 
 ## Transactions
 

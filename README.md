@@ -450,7 +450,7 @@ small table their operations are harmless: MC0011 (adding a NOT NULL column with
 | [MC0002](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0002.md) | Error | Renaming a column/table (drop+add for the running old version) |
 | [MC0003](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0003.md) | Error (PG) / Warning (SQL Server) | Creating an index (blocking build; silent on MySQL — online) |
 | [MC0004](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0004.md) | Error (PG) / Warning (SQL Server, MySQL) | Making a column NOT NULL (blocking scan / Sch-M lock / in-place rebuild) |
-| [MC0005](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0005.md) | Error (PG, MySQL) | Changing a column type (table rewrite) |
+| [MC0005](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0005.md) | Error (PG, SQL Server, MySQL) | Changing a column type (table rewrite) |
 | [MC0006](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0006.md) | Warning | Adding a foreign key (validation under lock) |
 | [MC0007](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0007.md) | Warning | Data change (UPDATE/DELETE) inside a migration |
 | [MC0008](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0008.md) | Info | No `lock_timeout` on a large table |
@@ -458,9 +458,9 @@ small table their operations are harmless: MC0011 (adding a NOT NULL column with
 | [MC0010](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0010.md) | Info | Raw SQL that cannot be analyzed |
 | [MC0011](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0011.md) | Warning | Adding a NOT NULL column with a default to a large table |
 | [MC0012](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0012.md) | Error | Adding a check constraint (validation under lock) |
-| [MC0013](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0013.md) | Error (PG, MySQL) | Adding a stored generated column (table rewrite) |
-| [MC0014](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0014.md) | Error (PG, MySQL) | Adding an identity/auto-incrementing column (table rewrite) |
-| [MC0015](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0015.md) | Error (PG) | Adding a unique constraint (ACCESS EXCLUSIVE) |
+| [MC0013](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0013.md) | Error (PG, SQL Server, MySQL) | Adding a stored generated column (table rewrite) |
+| [MC0014](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0014.md) | Error (PG, SQL Server, MySQL) | Adding an identity/auto-incrementing column (table rewrite) |
+| [MC0015](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0015.md) | Error (PG, SQL Server) | Adding a unique constraint (index build under the strongest lock) |
 | [MC0016](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0016.md) | Warning (PG) | Adding a `json` column (docs recommend `jsonb`) |
 | [MC0017](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0017.md) | Info | Non-unique index over more than three columns |
 | [MC0018](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0018.md) | Error (PG) | Dropping an index (ACCESS EXCLUSIVE; also fires on the implicit drop when EF replaces an index) |
@@ -471,11 +471,13 @@ the official documentation the behavior came from.
 ### Providers
 
 - **PostgreSQL** — fully modeled (all 18 rules).
-- **SQL Server** — modeled from verified Microsoft documentation: the Sch-M lock taken by ALTER TABLE,
+- **SQL Server** — modeled from Microsoft's documentation and our own measurements: the Sch-M lock taken by ALTER TABLE,
   WITH CHECK validation of new constraints (safe path: `WITH NOCHECK` + re-check), `ONLINE = ON`
-  (2016+; MC0003 is silent for an index created with `IsCreatedOnline()`), and the 2012+/Enterprise
-  metadata-only fast path for constant defaults. MC0003/MC0004 are Warning rather than Error where the docs
-  leave nuance; MC0005 and MC0013–MC0016 stay silent because their facts are not verified for SQL Server.
+  (2016+; MC0003 is silent for an index created with `IsCreatedOnline()`, unless an earlier operation of its
+  transaction keeps a lock), and the 2012+/Enterprise metadata-only fast path for constant defaults. What the
+  documentation leaves out was measured on 2017 to 2025: MC0005, MC0013, MC0014 and MC0015 rest on the
+  [lock matrix](https://github.com/Mefju08/Migration-Guard/blob/master/docs/evidence/lock-matrix.md).
+  MC0016 and MC0018 stay silent.
 - **MySQL** — modeled from the verified MySQL 8.4 *InnoDB Online DDL Operations* reference. MySQL is
   unusually online, so several rules deliberately stay **silent**: creating/dropping an index (MC0003,
   MC0018) permits concurrent DML, and adding a column is instant (MC0011). What fires: MC0005 (a type
