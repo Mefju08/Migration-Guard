@@ -14,6 +14,10 @@
     <!-- The rule classes are internal (users compose via MigrationAnalyzer.DefaultRules() + RuleIds);
          the unit tests exercise them directly. -->
     <InternalsVisibleTo Include="MigrationGuard.Core.Tests" />
+    <!-- Reading a release (Release/) is shared with the CLI and is not public API. The tool package carries its own
+         copy of this assembly, so the two always match. -->
+    <InternalsVisibleTo Include="MigrationGuard.Tool" />
+    <InternalsVisibleTo Include="MigrationGuard.Tool.Tests" />
     <!-- Compares the list of measured type changes with the measurements. -->
     <InternalsVisibleTo Include="MigrationGuard.Evidence.Tests" />
   </ItemGroup>

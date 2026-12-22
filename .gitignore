@@ -3,6 +3,8 @@ bin/
 obj/
 [Dd]ebug/
 [Rr]elease/
+# Source code, not build output.
+!/src/MigrationGuard.Core/Release/
 artifacts/
 *.user
 
