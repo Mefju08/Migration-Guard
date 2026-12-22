@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using MigrationGuard.Core;
+using static MigrationGuard.Corpus.Markdown;
 
 namespace MigrationGuard.Corpus;
 
@@ -64,23 +64,22 @@ internal static partial class RunSummary
                 Share(context.Migrations.Count(migration => migration.Operations.Any(IsSql)), context.Migrations.Count),
                 Share(context.Migrations.Sum(migration => migration.Operations.Count(IsSql)), operations),
                 Share(context.Migrations.Sum(migration => migration.UnanalyzedSql), operations),
-                Number(context.Findings.Count), Number(context.FindingsWithLargeTables.Count));
+                FindingsOf(context, largeTables: false), FindingsOf(context, largeTables: true));
         }
 
-        page.Append("\n## Problems of the released tool\n\n| Project | DbContext | Needs the ASP.NET Core runtime | Errors |\n|---|---|---|---|\n");
-        foreach ((CorpusProject project, ContextResult context) in contexts.Where(c => c.Result.NeedsAspNetCore || c.Result.Errors.Count > 0))
-            Row(page, Code(project.Name), Code(context.Context), context.NeedsAspNetCore ? "yes" : "no", Codes(context.Errors));
+        page.Append("\n## Problems of the released tool\n\n| Project | DbContext | Errors |\n|---|---|---|\n");
+        foreach ((CorpusProject project, ContextResult context) in contexts.Where(c => c.Result.Errors.Count > 0))
+            Row(page, Code(project.Name), Code(context.Context), Codes(context.Errors));
 
-        page.Append("\n## Findings\n\nNot reviewed: these numbers say nothing about false positives.\n\n| Rule | Database | Severity | Projects | Findings | With large tables |\n|---|---|---|---|---|---|\n");
-        var findings = contexts
-            .SelectMany(c => c.Result.FindingsWithLargeTables.Select(finding => (c.Project, c.Result.Engine, finding, Large: true))
-                .Concat(c.Result.Findings.Select(finding => (c.Project, c.Result.Engine, finding, Large: false))))
-            .GroupBy(f => (f.finding.Rule, f.Engine, f.finding.Severity))
-            .OrderBy(group => group.Key.Rule, StringComparer.Ordinal).ThenBy(group => group.Key.Engine, StringComparer.Ordinal).ThenByDescending(group => group.Key.Severity);
-        foreach (var group in findings)
+        page.Append("\n## Findings\n\nNot reviewed: these numbers say nothing about false positives. ");
+        page.Append($"{CountedFinding.WhichRun}\n\n");
+        page.Append("| Rule | Database | Edition | Severity | Projects | Findings | Independent | Shapes |\n|---|---|---|---|---|---|---|---|\n");
+        foreach (var group in CountedFinding.Of(contexts).GroupByRule())
         {
-            Row(page, group.Key.Rule, group.Key.Engine, group.Key.Severity.ToString(),
-                Number(group.Select(f => f.Project).Distinct().Count()), Number(group.Count(f => !f.Large)), Number(group.Count(f => f.Large)));
+            Row(page, group.Key.Rule, group.Key.Engine, group.Key.Edition ?? "-", group.Key.Severity.ToString(),
+                Number(group.Select(f => f.Project).Distinct().Count()), Number(group.Count()),
+                Number(group.Select(f => f.Independent).Distinct().Count()),
+                Number(group.Select(f => f.Finding.Shape).Distinct().Count()));
         }
 
         return page.ToString();
@@ -88,16 +87,16 @@ internal static partial class RunSummary
 
     /// <summary>False also when the tool found no migrations or a rule failed: such a project has no findings, but that
     /// says nothing about it.</summary>
-    public static bool IsAnalyzed(Manifest manifest, string resultsDirectory, string name)
-    {
-        IReadOnlyList<ContextResult> contexts = Read(manifest.Find(name), resultsDirectory).Contexts;
-        return contexts.Count > 0 && contexts.All(context =>
+    public static bool IsAnalyzed(Manifest manifest, string resultsDirectory, string name) =>
+        IsAnalyzed(Read(manifest.Find(name), resultsDirectory).Contexts);
+
+    public static bool IsAnalyzed(IReadOnlyList<ContextResult> contexts) =>
+        contexts.Count > 0 && contexts.All(context =>
             context.Migrations.Count > 0
             && !context.Errors.Any(error => error.StartsWith(ContextAnalysis.AnalysisFailed, StringComparison.Ordinal)));
-    }
 
     /// <summary>No run when the project has no directory, and no contexts when it did not get to the end.</summary>
-    private static (ProjectRun? Run, IReadOnlyList<ContextResult> Contexts) Read(CorpusProject project, string resultsDirectory)
+    public static (ProjectRun? Run, IReadOnlyList<ContextResult> Contexts) Read(CorpusProject project, string resultsDirectory)
     {
         string directory = Path.Combine(resultsDirectory, project.DirectoryName);
         if (!Directory.Exists(directory))
@@ -124,19 +123,9 @@ internal static partial class RunSummary
         return run;
     }
 
-    private static bool IsSql(string kind) => kind == nameof(Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation);
-
-    private static void Row(StringBuilder page, params string[] cells) => page.Append("| ").AppendJoin(" | ", cells).Append(" |\n");
-
-    /// <summary>As code, because GitHub turns even a bare host name into a link.</summary>
-    private static string Code(string text) => $"`{text}`";
-
-    private static string Codes(IReadOnlyList<string> texts) => texts.Count == 0 ? "-" : string.Join("<br>", texts.Select(Code));
-
-    private static string Number(int number) => number.ToString(CultureInfo.InvariantCulture);
-
-    private static string Share(int part, int all) =>
-        all == 0 ? "-" : (100.0 * part / all).ToString("0.0", CultureInfo.InvariantCulture) + "%";
+    /// <summary>One number per edition, because the runs repeat each other's findings.</summary>
+    private static string FindingsOf(ContextResult context, bool largeTables) =>
+        string.Join(" / ", context.Runs.Where(run => run.LargeTables == largeTables).Select(run => Number(run.Findings.Count)));
 
     [GeneratedRegex(@"\A(exited [0-9]{1,3}(, out of memory)?|time limit|sandbox failed)\z")]
     private static partial Regex Outcome();
