@@ -40,10 +40,11 @@ public static class LockMatrix
         | **severity too high** | The rule is right, but an Error needs more: a broken running version, or others blocked for a time that grows with the table. |
         | does not run | The database rejects the statement, and no rule claims anything about that. Only an online operation in an edition of SQL Server without them (error 1712) is a risk a rule has to name. |
         | works | An advice keeps its promise. |
-        | fails, and the rule says so | The database rejects the advice with an error the rule names, such as 1712 in an edition of SQL Server without online operations. |
+        | fails, and the rule says so | The database rejects the advice with an error the rule names. Only for error 1712, in an edition of SQL Server without online operations: a rule gives that advice when no `edition` is configured, and not for `standard`. |
         | **not measured** | There is no result. |
 
-        Rules look at tables listed in `largeTables` more strictly; here every table is listed.
+        Rules look at tables listed in `largeTables` more strictly; here every table is listed. On SQL Server the edition of each row
+        is configured, too.
 
         """;
 

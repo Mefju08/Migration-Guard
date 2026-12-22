@@ -120,6 +120,16 @@ public class ProviderDetectorTests
     }
 
     [Fact]
+    public void TryDetect_Note_AsksForTheEditionOnlyOnSqlServer()
+    {
+        ProviderDetector.Detection sqlServer = ProviderDetector.TryDetect(["Microsoft.EntityFrameworkCore.SqlServer"])!;
+
+        Assert.Contains("\"edition\"", sqlServer.Note);
+        Assert.Contains("SqlServerEdition.Standard", sqlServer.Note);
+        Assert.DoesNotContain("edition", ProviderDetector.TryDetect(["Npgsql.EntityFrameworkCore.PostgreSQL"])!.Note);
+    }
+
+    [Fact]
     public void IsUnconfigured_TrueOnlyForEmptyUnknown()
     {
         Assert.True(ProviderDetector.IsUnconfigured(DbProvider.Unknown()));

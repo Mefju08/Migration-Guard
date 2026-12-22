@@ -40,6 +40,10 @@ public abstract class ProviderProfile
     /// </summary>
     public virtual string? NonBlockingIndexAnnotation => null;
 
+    /// <summary>Why the server rejects an index with <see cref="NonBlockingIndexAnnotation"/>, or null when it builds
+    /// it.</summary>
+    public virtual string? NonBlockingIndexFailure => null;
+
     // MC0004 — ALTER COLUMN ... SET NOT NULL -------------------------------
     public virtual bool AnalyzesSetNotNull => false;
     public virtual Severity SetNotNullSeverity => Severity.Error;
@@ -88,6 +92,11 @@ public abstract class ProviderProfile
 
     // MC0008 — lock_timeout ------------------------------------------------
     public virtual string? LockTimeoutRecommendation => null;
+
+    // MC0010 — raw SQL ------------------------------------------------------
+    /// <summary>True for a statement a safe alternative of this profile tells the user to write, and that lets others in
+    /// while it works as long as nothing earlier in its transaction keeps a lock.</summary>
+    internal virtual bool IsAdvisedOnlineStatement(string statement) => false;
 
     // MC0011 — ADD NOT NULL column with a default --------------------------
     public virtual bool AnalyzesAddNotNullColumnWithDefault => false;

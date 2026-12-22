@@ -31,10 +31,11 @@ exact versions; why they decide about a rule is in [ADR-006](../adr/ADR-006-evid
 | **severity too high** | The rule is right, but an Error needs more: a broken running version, or others blocked for a time that grows with the table. |
 | does not run | The database rejects the statement, and no rule claims anything about that. Only an online operation in an edition of SQL Server without them (error 1712) is a risk a rule has to name. |
 | works | An advice keeps its promise. |
-| fails, and the rule says so | The database rejects the advice with an error the rule names, such as 1712 in an edition of SQL Server without online operations. |
+| fails, and the rule says so | The database rejects the advice with an error the rule names. Only for error 1712, in an edition of SQL Server without online operations: a rule gives that advice when no `edition` is configured, and not for `standard`. |
 | **not measured** | There is no result. |
 
-Rules look at tables listed in `largeTables` more strictly; here every table is listed.
+Rules look at tables listed in `largeTables` more strictly; here every table is listed. On SQL Server the edition of each row
+is configured, too.
 ## PostgreSQL
 
 The migration runs in an open transaction, where PostgreSQL keeps every lock. A second connection reads `pg_locks`, a third
@@ -357,27 +358,27 @@ The paid Standard edition before 2025 and Azure SQL were not measured. The opera
 | [MC0003](../rules/MC0003.md) | Create an index | 2017–2025 | S | run | **wait** | reads every row | Warning | confirmed |
 | [MC0003](../rules/MC0003.md) | Create an index on a table from the same migration | 2017–2025 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0003](../rules/MC0003.md) | Create an index configured with `IsCreatedOnline()` | 2017–2025 Enterprise | S | run | run | reads every row | silent | correct silence |
-| [MC0003](../rules/MC0003.md) | Create an index configured with `IsCreatedOnline()` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | silent | **missed risk** |
+| [MC0003](../rules/MC0003.md) | Create an index configured with `IsCreatedOnline()` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Error | confirmed |
 | [MC0003](../rules/MC0003.md) | Create an online index on a table from the same migration | 2017–2025 Enterprise | none on an existing table | run | run | constant | silent | correct silence |
-| [MC0003](../rules/MC0003.md) | Create an online index on a table from the same migration | 2017–2025 Standard | – | – | – | error 1712: not in this edition | silent | **missed risk** |
+| [MC0003](../rules/MC0003.md) | Create an online index on a table from the same migration | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Error | confirmed |
 | [MC0003](../rules/MC0003.md) | Create two online indexes in one migration | 2017–2025 Enterprise | S | **wait** | **wait** | reads every row | Warning | confirmed |
-| [MC0003](../rules/MC0003.md) | Create two online indexes in one migration | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Warning | **missed risk** |
+| [MC0003](../rules/MC0003.md) | Create two online indexes in one migration | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Error | confirmed |
 | [MC0003](../rules/MC0003.md) | Add a nullable column, then create an online index on the same table | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | reads every row | Warning | confirmed |
-| [MC0003](../rules/MC0003.md) | Add a nullable column, then create an online index on the same table | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Warning | **missed risk** |
+| [MC0003](../rules/MC0003.md) | Add a nullable column, then create an online index on the same table | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Error | confirmed |
 | [MC0003](../rules/MC0003.md) | Add a nullable column to another table, then create an online index | 2017–2025 Enterprise | `orders`: S<br>`customers`: Sch-M | **wait** | **wait** | reads every row | Warning | confirmed |
-| [MC0003](../rules/MC0003.md) | Add a nullable column to another table, then create an online index | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Warning | **missed risk** |
+| [MC0003](../rules/MC0003.md) | Add a nullable column to another table, then create an online index | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Error | confirmed |
 | [MC0003](../rules/MC0003.md) | Create an online index, then add a nullable column to the same table | 2017–2025 Enterprise | Sch-M | run | run | reads every row | silent | correct silence |
-| [MC0003](../rules/MC0003.md) | Create an online index, then add a nullable column to the same table | 2017–2025 Standard | – | – | – | error 1712: not in this edition | silent | **missed risk** |
+| [MC0003](../rules/MC0003.md) | Create an online index, then add a nullable column to the same table | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Error | confirmed |
 | [MC0003](../rules/MC0003.md) | Create a table, then an online index on an existing one | 2017–2025 Enterprise | S | run | run | reads every row | silent | correct silence |
-| [MC0003](../rules/MC0003.md) | Create a table, then an online index on an existing one | 2017–2025 Standard | – | – | – | error 1712: not in this edition | silent | **missed risk** |
+| [MC0003](../rules/MC0003.md) | Create a table, then an online index on an existing one | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Error | confirmed |
 | [MC0003](../rules/MC0003.md) | Create a table with a foreign key to an existing one, then an online index on that one | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | reads every row | Warning | confirmed |
-| [MC0003](../rules/MC0003.md) | Create a table with a foreign key to an existing one, then an online index on that one | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Warning | **missed risk** |
+| [MC0003](../rules/MC0003.md) | Create a table with a foreign key to an existing one, then an online index on that one | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Error | confirmed |
 | [MC0003](../rules/MC0003.md) | Set a lock timeout, then create an online index | 2017–2025 Enterprise | S | run | run | reads every row | silent | correct silence |
-| [MC0003](../rules/MC0003.md) | Set a lock timeout, then create an online index | 2017–2025 Standard | – | – | – | error 1712: not in this edition | silent | **missed risk** |
+| [MC0003](../rules/MC0003.md) | Set a lock timeout, then create an online index | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Error | confirmed |
 | [MC0003](../rules/MC0003.md) | Insert a row into another table, then create an online index | 2017–2025 Enterprise | `orders`: S<br>`customers`: IX | run | run | reads every row | silent | correct silence |
-| [MC0003](../rules/MC0003.md) | Insert a row into another table, then create an online index | 2017–2025 Standard | – | – | – | error 1712: not in this edition | silent | **missed risk** |
+| [MC0003](../rules/MC0003.md) | Insert a row into another table, then create an online index | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Error | confirmed |
 | [MC0003](../rules/MC0003.md) | Update every row, then create an online index on the same table | 2017–2025 Enterprise | X | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0003](../rules/MC0003.md) | Update every row, then create an online index on the same table | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Warning | **missed risk** |
+| [MC0003](../rules/MC0003.md) | Update every row, then create an online index on the same table | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Error | confirmed |
 | [MC0004](../rules/MC0004.md) | Make a column NOT NULL | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
 | [MC0004](../rules/MC0004.md) | The same with the `defaultValue` that `migrations add` writes | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
 | [MC0004](../rules/MC0004.md) | Make a column of a table from the same migration NOT NULL | 2017–2025 | none on an existing table | run | run | constant | silent | correct silence |
@@ -517,80 +518,80 @@ The paid Standard edition before 2025 and Azure SQL were not measured. The opera
 | [MC0006](../rules/MC0006.md) | Add a foreign key from a new table to an existing one | 2017–2025 | `customers`: Sch-M | **wait** | **wait** | constant | Warning | confirmed |
 | [MC0006](../rules/MC0006.md) | Add a foreign key between two tables from the same migration | 2017–2025 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0006](../rules/MC0006.md) | Create a table with a foreign key to an existing one | 2017–2025 | `customers`: Sch-M | **wait** | **wait** | constant | silent | **missed risk** |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with a constant | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with a constant | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with a constant | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `GETUTCDATE()` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `GETUTCDATE()` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `GETUTCDATE()` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `GETDATE()` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `GETDATE()` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `GETDATE()` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `(getdate())` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `(getdate())` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `(getdate())` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `CURRENT_TIMESTAMP` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `CURRENT_TIMESTAMP` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `CURRENT_TIMESTAMP` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `SYSDATETIME()` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `SYSDATETIME()` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `SYSDATETIME()` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `SYSUTCDATETIME()` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `SYSUTCDATETIME()` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `SYSUTCDATETIME()` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetimeoffset` column with `SYSDATETIMEOFFSET()` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetimeoffset` column with `SYSDATETIMEOFFSET()` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetimeoffset` column with `SYSDATETIMEOFFSET()` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `int` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `int` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `int` column with `0` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `int` column with `((0))` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `int` column with `((0))` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `int` column with `((0))` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `decimal(18,2)` column with `-1.5` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `decimal(18,2)` column with `-1.5` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `decimal(18,2)` column with `-1.5` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `varchar(20)` column with `'new'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `varchar(20)` column with `'new'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `varchar(20)` column with `'new'` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `nvarchar(20)` column with `N'new'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `nvarchar(20)` column with `N'new'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `nvarchar(20)` column with `N'new'` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `uniqueidentifier` column with `NEWID()` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `uniqueidentifier` column with `NEWSEQUENTIALID()` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `int` column with `NEXT VALUE FOR order_numbers` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `bit` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `bit` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `bit` column with `0` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `tinyint` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `tinyint` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `tinyint` column with `0` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `smallint` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `smallint` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `smallint` column with `0` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `bigint` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `bigint` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `bigint` column with `0` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `decimal(18,2)` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `decimal(18,2)` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `decimal(18,2)` column with `0` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `numeric(18,2)` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `numeric(18,2)` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `numeric(18,2)` column with `0` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `money` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `money` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `money` column with `0` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `smallmoney` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `smallmoney` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `smallmoney` column with `0` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `float` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `float` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `float` column with `0` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `real` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `real` column with `0` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `real` column with `0` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `date` column with `'2026-01-02'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `date` column with `'2026-01-02'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `date` column with `'2026-01-02'` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `time` column with `'03:04:05'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `time` column with `'03:04:05'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `time` column with `'03:04:05'` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `smalldatetime` column with `'2026-01-02'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `smalldatetime` column with `'2026-01-02'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `smalldatetime` column with `'2026-01-02'` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime` column with `'2026-01-02'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime` column with `'2026-01-02'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime` column with `'2026-01-02'` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `'2026-01-02'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `'2026-01-02'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetime2` column with `'2026-01-02'` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetimeoffset` column with `'2026-01-02'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetimeoffset` column with `'2026-01-02'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `datetimeoffset` column with `'2026-01-02'` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `char(10)` column with `'new'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `char(10)` column with `'new'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `char(10)` column with `'new'` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `varchar(100)` column with `'new'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `varchar(100)` column with `'new'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `varchar(100)` column with `'new'` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `nchar(10)` column with `N'new'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `nchar(10)` column with `N'new'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `nchar(10)` column with `N'new'` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `nvarchar(100)` column with `N'new'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `nvarchar(100)` column with `N'new'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `nvarchar(100)` column with `N'new'` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `binary(10)` column with `0x01` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `binary(10)` column with `0x01` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `binary(10)` column with `0x01` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `varbinary(100)` column with `0x01` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `varbinary(100)` column with `0x01` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `varbinary(100)` column with `0x01` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL `uniqueidentifier` column with `'00000000-0000-0000-0000-000000000000'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | Warning | **false alarm** |
+| [MC0011](../rules/MC0011.md) | Add a NOT NULL `uniqueidentifier` column with `'00000000-0000-0000-0000-000000000000'` | 2017–2025 Enterprise | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `uniqueidentifier` column with `'00000000-0000-0000-0000-000000000000'` | 2017–2025 Standard | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `nvarchar(max)` column with `N'new'` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL `varchar(max)` column with `'new'` | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Warning | confirmed |
@@ -636,6 +637,14 @@ step; a later one pays, when you choose to run it. *Organizational* is a way of 
 | [MC0003](../rules/MC0003.md) | An index configured with `IsCreatedOnline()`, alone in its migration | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
 | [MC0003](../rules/MC0003.md) | `CREATE INDEX … WITH (ONLINE = ON)` as raw SQL outside of the transaction | 2017–2025 Enterprise | released when done | run | run | reads every row | avoids | works |
 | [MC0003](../rules/MC0003.md) | `CREATE INDEX … WITH (ONLINE = ON)` as raw SQL outside of the transaction | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0003](../rules/MC0003.md) | The same with `UNIQUE` | 2017–2025 Enterprise | released when done | run | run | reads every row | avoids | works |
+| [MC0003](../rules/MC0003.md) | The same with `UNIQUE` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0003](../rules/MC0003.md) | The same with `UNIQUE` and `WHERE … IS NOT NULL` | 2017–2025 Enterprise | released when done | run | run | reads every row | avoids | works |
+| [MC0003](../rules/MC0003.md) | The same with `UNIQUE` and `WHERE … IS NOT NULL` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0003](../rules/MC0003.md) | The same with `NONCLUSTERED` and `INCLUDE` | 2017–2025 Enterprise | released when done | run | run | reads every row | avoids | works |
+| [MC0003](../rules/MC0003.md) | The same with `NONCLUSTERED` and `INCLUDE` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0003](../rules/MC0003.md) | The same as `CREATE INDEX`, alone in its migration | 2017–2025 Enterprise | S | run | run | reads every row | avoids | works |
+| [MC0003](../rules/MC0003.md) | The same as `CREATE INDEX`, alone in its migration | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
 | [MC0003](../rules/MC0003.md) | A maintenance window in the other editions | 2017–2025 | – | – | – | – | organizational | – |
 | [MC0004](../rules/MC0004.md) | `ALTER COLUMN … NOT NULL WITH (ONLINE = ON)`, alone in its migration | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
 | [MC0004](../rules/MC0004.md) | `ALTER COLUMN … NOT NULL WITH (ONLINE = ON)`, alone in its migration | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
@@ -872,6 +881,8 @@ step; a later one pays, when you choose to run it. *Organizational* is a way of 
 | [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `datetime2` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
 | [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
 | [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `datetimeoffset` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
+| [MC0005](../rules/MC0005.md) | Change a nullable column from `nvarchar(100)` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Enterprise | Sch-M | run | run | rewrites the table | avoids | works |
+| [MC0005](../rules/MC0005.md) | Change a nullable column from `nvarchar(100)` to `nvarchar(max)` with `ONLINE = ON` | 2017–2025 Standard | – | – | – | error 1712: not in this edition | avoids | fails, and the rule says so |
 | [MC0005](../rules/MC0005.md) | Add a column of the new type, drop the old one later<br>*step 1* | 2017–2025 | Sch-M | **wait** | **wait** | constant | avoids | works |
 | | *step 2* | | Sch-M | **wait** | **wait** | constant | | |
 | [MC0006](../rules/MC0006.md) | `WITH NOCHECK`, then `WITH CHECK CHECK CONSTRAINT` in the next migration<br>*step 1* | 2017–2025 | `orders`: Sch-M<br>`customers`: Sch-M | **wait** | **wait** | constant | moves the cost | works |
@@ -906,9 +917,7 @@ Where a rule or an advice above is wrong, and what happens next. The stages are 
 
 | Rule | Operations and advices | What is wrong | Stage |
 |---|---|---|---|
-| [MC0003](../rules/MC0003.md) | Create an index configured with `IsCreatedOnline()` Standard<br>Create an online index on a table from the same migration Standard<br>Create two online indexes in one migration Standard<br>Add a nullable column, then create an online index on the same table Standard<br>Add a nullable column to another table, then create an online index Standard<br>Create an online index, then add a nullable column to the same table Standard<br>Create a table, then an online index on an existing one Standard<br>Create a table with a foreign key to an existing one, then an online index on that one Standard<br>Set a lock timeout, then create an online index Standard<br>Insert a row into another table, then create an online index Standard<br>Update every row, then create an online index on the same table Standard | The rule does not know the edition. | e6 |
 | [MC0006](../rules/MC0006.md) | Create a table with a foreign key to an existing one | The rule looks only at foreign keys added by an operation of their own. Whether to report this one is decided together with the numbers from real projects. | c4 |
-| [MC0011](../rules/MC0011.md) | Add a NOT NULL column with a constant Enterprise<br>Add a NOT NULL `datetime2` column with `GETUTCDATE()` Enterprise<br>Add a NOT NULL `datetime2` column with `GETDATE()` Enterprise<br>Add a NOT NULL `datetime2` column with `(getdate())` Enterprise<br>Add a NOT NULL `datetime2` column with `CURRENT_TIMESTAMP` Enterprise<br>Add a NOT NULL `datetime2` column with `SYSDATETIME()` Enterprise<br>Add a NOT NULL `datetime2` column with `SYSUTCDATETIME()` Enterprise<br>Add a NOT NULL `datetimeoffset` column with `SYSDATETIMEOFFSET()` Enterprise<br>Add a NOT NULL `int` column with `0` Enterprise<br>Add a NOT NULL `int` column with `((0))` Enterprise<br>Add a NOT NULL `decimal(18,2)` column with `-1.5` Enterprise<br>Add a NOT NULL `varchar(20)` column with `'new'` Enterprise<br>Add a NOT NULL `nvarchar(20)` column with `N'new'` Enterprise<br>Add a NOT NULL `bit` column with `0` Enterprise<br>Add a NOT NULL `tinyint` column with `0` Enterprise<br>Add a NOT NULL `smallint` column with `0` Enterprise<br>Add a NOT NULL `bigint` column with `0` Enterprise<br>Add a NOT NULL `decimal(18,2)` column with `0` Enterprise<br>Add a NOT NULL `numeric(18,2)` column with `0` Enterprise<br>Add a NOT NULL `money` column with `0` Enterprise<br>Add a NOT NULL `smallmoney` column with `0` Enterprise<br>Add a NOT NULL `float` column with `0` Enterprise<br>Add a NOT NULL `real` column with `0` Enterprise<br>Add a NOT NULL `date` column with `'2026-01-02'` Enterprise<br>Add a NOT NULL `time` column with `'03:04:05'` Enterprise<br>Add a NOT NULL `smalldatetime` column with `'2026-01-02'` Enterprise<br>Add a NOT NULL `datetime` column with `'2026-01-02'` Enterprise<br>Add a NOT NULL `datetime2` column with `'2026-01-02'` Enterprise<br>Add a NOT NULL `datetimeoffset` column with `'2026-01-02'` Enterprise<br>Add a NOT NULL `char(10)` column with `'new'` Enterprise<br>Add a NOT NULL `varchar(100)` column with `'new'` Enterprise<br>Add a NOT NULL `nchar(10)` column with `N'new'` Enterprise<br>Add a NOT NULL `nvarchar(100)` column with `N'new'` Enterprise<br>Add a NOT NULL `binary(10)` column with `0x01` Enterprise<br>Add a NOT NULL `varbinary(100)` column with `0x01` Enterprise<br>Add a NOT NULL `uniqueidentifier` column with `'00000000-0000-0000-0000-000000000000'` Enterprise | The rule does not know the edition. | e6 |
 
 ## Transactions
 

@@ -12,7 +12,7 @@ public static partial class SqlServerCases
     /// <summary>"Online index operations can only be performed in Enterprise edition of SQL Server."</summary>
     internal const string NotInThisEditionError = "1712";
 
-    private const string Window = "in a maintenance window";
+    internal const string Window = "in a maintenance window";
 
     /// <summary>Changes of a type that SQL Server makes without looking at the rows.</summary>
     internal static readonly (string From, string To)[] LightTypeChanges =
@@ -187,6 +187,14 @@ public static partial class SqlServerCases
             b => CreateIndexOnline(b, "orders", "note")),
         Online("mc0003-advice-raw", "`CREATE INDEX … WITH (ONLINE = ON)` as raw SQL outside of the transaction", "or use raw SQL with suppressTransaction: true",
             b => b.Sql("CREATE INDEX ix_orders_note ON orders (note) WITH (ONLINE = ON)", suppressTransaction: true)),
+        Online("mc0003-advice-raw-unique", "The same with `UNIQUE`", "or use raw SQL with suppressTransaction: true",
+            b => b.Sql("CREATE UNIQUE INDEX ix_orders_note ON orders (note) WITH (ONLINE = ON)", suppressTransaction: true)),
+        Online("mc0003-advice-raw-filtered", "The same with `UNIQUE` and `WHERE … IS NOT NULL`", "or use raw SQL with suppressTransaction: true",
+            b => b.Sql("CREATE UNIQUE INDEX ix_orders_note ON orders (note) WHERE note IS NOT NULL WITH (ONLINE = ON)", suppressTransaction: true)),
+        Online("mc0003-advice-raw-include", "The same with `NONCLUSTERED` and `INCLUDE`", "or use raw SQL with suppressTransaction: true",
+            b => b.Sql("CREATE NONCLUSTERED INDEX ix_orders_note ON orders (note) INCLUDE (code) WITH (ONLINE = ON)", suppressTransaction: true)),
+        Online("mc0003-advice-raw-in-transaction", "The same as `CREATE INDEX`, alone in its migration", "leave it alone in its migration",
+            b => b.Sql("CREATE INDEX ix_orders_note ON orders (note) WITH (ONLINE = ON)")),
         Organizational("mc0003-advice-window", "A maintenance window in the other editions", Window),
 
         // MC0004
@@ -217,6 +225,8 @@ public static partial class SqlServerCases
             b.AlterColumn<long>("order_id", "order_notes", "bigint", nullable: false, oldClrType: typeof(int), oldType: "int");
         }),
         .. HeavyTypeChanges.Select(change => ChangeTypeOnline(change.From, change.To)),
+        Online("mc0005-online-nullable", "Change a nullable column from `nvarchar(100)` to `nvarchar(max)` with `ONLINE = ON`", "ALTER COLUMN ... WITH (ONLINE = ON)",
+            b => b.Sql("ALTER TABLE orders ALTER COLUMN note nvarchar(max) NULL WITH (ONLINE = ON)")),
         Avoids("mc0005-new-column", "Add a column of the new type, drop the old one later", "Add a new column of the target type",
             b => b.AddColumn<long>("extra", "orders", "bigint", nullable: true),
             b => b.DropColumn("code", "orders")),
@@ -348,11 +358,6 @@ public static partial class SqlServerCases
     ];
 
     internal static string ChangeTypeId(string from, string to) => $"mc0005-{Slug(from)}-to-{Slug(to)}";
-
-    /// <summary>The cases of MC0011 with a value SQL Server evaluates once and a type that can be added with it by changing
-    /// only metadata.</summary>
-    internal static IEnumerable<string> RuntimeConstantIds =>
-        ["mc0011-constant", .. RuntimeConstants.Select(c => $"mc0011-{c.Slug}"), .. ConstantsByType.Select(c => $"mc0011-type-{Slug(c.Type)}")];
 
     /// <summary>An advice for the editions with online operations; the rule says how it fails in the others.</summary>
     private static LabCase Online(string id, string title, string quote, Action<MigrationBuilder> up) =>

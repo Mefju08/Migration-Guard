@@ -199,7 +199,9 @@ public class SqlServerLockRulesTests
     [InlineData("CREATE INDEX ix ON dbo.t (c)", true)]
     [InlineData("CREATE INDEX ix ON online (c)", true)]
     public void RawSql_HintAboutConcurrently_IsNotForAnOnlineIndex(string sql, bool hint) =>
-        Assert.Equal(hint, Assert.Single(Analyze(RuleIds.MC0010, Build.Sql(sql, suppressTransaction: true))).Message.Contains("CONCURRENTLY", StringComparison.Ordinal));
+        Assert.Equal(hint, Assert.Single(Analyze(
+            RuleIds.MC0010, new AnalysisContext(DbProvider.SqlServer(2022, SqlServerEdition.Standard)), Build.Sql(sql, suppressTransaction: true)))
+            .Message.Contains("CONCURRENTLY", StringComparison.Ordinal));
 
     private static string Advice(string ruleId, int efCoreMajor)
     {
