@@ -31,3 +31,4 @@
   - `SAFE`: reguły blokad milczą dla nowych tabel, MC0005 i MC0011 w zmierzonych przypadkach; nowe teksty rad. MC0003 zgłasza dodatkowo indeks na tabeli o tej samej nazwie w innym schemacie, co wcześniej pomijał błędnie;
   - `SAFE`: konfiguracja, format wyjścia, SARIF i `[SafeToRun]` bez zmian.
 - 2026-12-22, `verify`: build Release bez ostrzeżeń, 954 testy zielone w 8 przebiegach (0 pominiętych) z niedostępnym Dockerem, cztery paczki. Ostatni pomiar na siedmiu wersjach w obu budowach; macierz wygenerowana z niego. Test „`now()` jest zgłaszane” zastąpiony testem „`now()` milczy”, bo tak każe plan. `dotnet format` na Windows zgłasza w `Ops.cs` trzy linie sprzed e2: chce w nich końca CRLF wbrew `.gitattributes`, więc zostają.
+- 2026-12-22: PR https://github.com/Mefju08/Migration-Guard/pull/13, CI zielone (10 sprawdzeń, w tym laboratorium na siedmiu wersjach).
