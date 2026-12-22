@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace MigrationGuard.Tool.Tests;
 
@@ -7,7 +8,7 @@ namespace MigrationGuard.Tool.Tests;
 internal static class ToolProcess
 {
     public static async Task<(int Exit, string Output, string Error)> RunAsync(
-        string toolFramework, string[] arguments, string? workingDirectory = null)
+        string toolFramework, string[] arguments, string? workingDirectory = null, int? codePage = null)
     {
         string testDir = Path.GetDirectoryName(typeof(ToolProcess).Assembly.Location)!;
         string configuration = Directory.GetParent(testDir)!.Name; // Debug / Release
@@ -22,8 +23,15 @@ internal static class ToolProcess
             runtimeDir, "..", "..", "..", OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet"));
         Assert.True(File.Exists(muxer), $"dotnet host not found at {muxer}");
 
-        var startInfo = new ProcessStartInfo(muxer, [toolDll, .. arguments])
+        string[] command = [muxer, toolDll, .. arguments];
+        if (codePage is { } page)
+            command = ["cmd.exe", "/d", "/c", "chcp", $"{page}", ">nul", "&", .. command];
+        Encoding? encoding = codePage is { } number ? CodePagesEncodingProvider.Instance.GetEncoding(number) : null;
+        var startInfo = new ProcessStartInfo(command[0], command[1..])
         {
+            CreateNoWindow = codePage is not null, // a console of its own, because the code page belongs to the console
+            StandardOutputEncoding = encoding,
+            StandardErrorEncoding = encoding,
             WorkingDirectory = workingDirectory ?? string.Empty,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
