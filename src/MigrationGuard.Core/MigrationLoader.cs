@@ -100,9 +100,9 @@ public static class MigrationLoader
 
     /// <summary>
     /// The <c>Down</c> operations, or none when the migration declares itself irreversible: the base
-    /// <c>Migration.Down</c> throws <see cref="NotSupportedException"/> when it is not overridden, and
-    /// throwing that or <see cref="NotImplementedException"/> by hand says the same. Any other exception
-    /// means the migration could not be read and must surface (ADR-002).
+    /// <c>Migration.Down</c> throws <see cref="NotSupportedException"/> when it is not overridden, and an exception
+    /// that the migration throws by hand says the same. Any other exception means the migration could not be read
+    /// and must surface (ADR-002).
     /// </summary>
     private static IReadOnlyList<MigrationOperation> ReadDownOperations(Migration migration)
     {
@@ -110,11 +110,19 @@ public static class MigrationLoader
         {
             return migration.DownOperations;
         }
-        catch (Exception ex) when (ex is NotSupportedException or NotImplementedException)
+        catch (Exception ex) when (ex is NotSupportedException or NotImplementedException || IsThrownBy(migration, ex))
         {
             return [];
         }
     }
+
+    /// <summary>
+    /// True when the code of the user threw the exception, and not a library it called. A type, member or assembly that
+    /// cannot be loaded is left out, because the runtime reports it from the method that needed it.
+    /// </summary>
+    private static bool IsThrownBy(Migration migration, Exception ex) =>
+        ex is not (TypeLoadException or MissingMemberException or IOException or BadImageFormatException or TypeInitializationException)
+        && ex.TargetSite?.Module.Assembly == migration.GetType().Assembly;
 
     private static Version? ReferencedVersion(AssemblyName[] references, string name) =>
         references
