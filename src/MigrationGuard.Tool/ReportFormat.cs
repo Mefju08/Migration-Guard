@@ -18,14 +18,14 @@ internal static class ReportFormat
         string report = format switch
         {
             "sarif" => SarifReport.Render(result, failures) + Environment.NewLine,
-            "markdown" => MarkdownReport.Render(result, failures),
+            "markdown" => MarkdownReport.Render(result, failures, output.Encoding),
             _ => Text(result, failures, useColor),
         };
-        output.Write(LogWriter.Escape(report));
+        output.Write(LogWriter.Escape(report, output.Encoding));
         output.Write(format switch
         {
-            "github" => GitHubReport.Render(result, failures),
-            "azure" => AzureReport.Render(result, failures),
+            "github" => GitHubReport.Render(result, failures, output.Encoding),
+            "azure" => AzureReport.Render(result, failures, output.Encoding),
             _ => "",
         });
     }

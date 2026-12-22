@@ -26,11 +26,12 @@ internal static class ToolProcess
         string[] command = [muxer, toolDll, .. arguments];
         if (codePage is { } page)
             command = ["cmd.exe", "/d", "/c", "chcp", $"{page}", ">nul", "&", .. command];
+        Encoding? encoding = codePage is { } number ? CodePagesEncodingProvider.Instance.GetEncoding(number) : null;
         var startInfo = new ProcessStartInfo(command[0], command[1..])
         {
             CreateNoWindow = codePage is not null, // a console of its own, because the code page belongs to the console
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
+            StandardOutputEncoding = encoding,
+            StandardErrorEncoding = encoding,
             WorkingDirectory = workingDirectory ?? string.Empty,
             RedirectStandardOutput = true,
             RedirectStandardError = true,

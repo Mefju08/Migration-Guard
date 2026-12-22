@@ -7,7 +7,7 @@
 
 - 2026-12-22: `--report` przyjmuje te same formaty co `--format`, także `text`. Jedna lista jest prostsza niż dwie, a plik `text` ma pełną listę znalezisk, gdy podsumowanie zostało przycięte.
 - 2026-12-22: tekst z zestawu, który agent wziąłby za polecenie, dostaje widoczny zapis `\u0023` albo `\u003A`, na stdout i na stderr. Niewidoczny znak zmieniłby nazwę bez śladu. W SARIF `#` jest zapisany jako `\u0023`, więc odczytany tekst się nie zmienia; dlatego zmienia się też `SarifReport.cs`, którego plan przy r2 nie wymienia.
-- 2026-12-22: przekierowane wyjście jest zawsze w UTF-8. Przegląd wykazał, że strona kodowa konsoli Windows (sprawdzone 437, 852 i 1252) zamienia znaki `＃` i `：` na `#` i `:` już po zakodowaniu poleceń. Skutek uboczny: `>` w Windows PowerShell 5.1 czyta wyjście stroną kodową konsoli; `docs/ci.md` podaje wtedy `--report text=<plik>`.
+- 2026-12-22: tekst jest zabezpieczany w tej postaci, w jakiej wyjdzie ze strumienia. Strona kodowa konsoli Windows (sprawdzone 437, 852 i 1252) zamienia znaki `＃`, `：` i `＜` na `#`, `:` i `<`, już po zakodowaniu poleceń. Pierwsza wersja wymuszała UTF-8 na przekierowanym wyjściu, ale test runnera korpusu wykazał, że program czytający wyjście kodowaniem konsoli dostaje wtedy zniekształcone litery, więc kodowanie wyjścia zostało bez zmian.
 - 2026-12-22: nieodczytane migracje dają jedną adnotację `error` z liczbą i pierwszą przyczyną. Bez niej krok kończy się kodem 2, a w pull requeście nie widać dlaczego.
 - 2026-12-22: znalezisko bez pliku w repozytorium ma adnotację bez miejsca, a ścieżka jest w treści. Azure nie ma typu dla Info, więc te znaleziska są tylko w logu i w podsumowaniu.
 - 2026-12-22: limit podsumowania to 1 000 000 bajtów, żeby zmieściło się zdanie o przycięciu.

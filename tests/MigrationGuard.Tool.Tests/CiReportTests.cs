@@ -17,10 +17,10 @@ public class CiReportTests
     private static AnalysisResult Result(params Diagnostic[] diagnostics) => new(diagnostics);
 
     private static AgentLog.Command[] GitHub(AnalysisResult result, params string[] failures) =>
-        AgentLog.GitHub(GitHubReport.Render(result, failures));
+        AgentLog.GitHub(GitHubReport.Render(result, failures, Encoding.UTF8));
 
     private static AgentLog.Command[] Azure(AnalysisResult result, params string[] failures) =>
-        AgentLog.Azure(AzureReport.Render(result, failures));
+        AgentLog.Azure(AzureReport.Render(result, failures, Encoding.UTF8));
 
     [Fact]
     public void GitHub_AFinding_IsAnAnnotationOnItsLine()
@@ -150,6 +150,23 @@ public class CiReportTests
     }
 
     [Fact]
+    public void CharactersThatTheCodePageTurnsIntoSeparators_StayInTheirPlace()
+    {
+        AnalysisResult result = Result(Finding(
+            message: "\uFF1A\uFF1Awarning\uFF1A\uFF1A\uFF3Dx", location: new SourceLocation("src/a\uFF0Cline=7\uFF1Btype=warning\uFF3D\uFF05.cs", 1)));
+        Encoding encoding = EncodedWriter.CodePage437;
+        string Read(string log) => encoding.GetString(encoding.GetBytes(log));
+
+        AgentLog.Command gitHub = Assert.Single(AgentLog.GitHub(Read(GitHubReport.Render(result, [], encoding))));
+        Assert.Equal("src/a,line=7;type=warning]%.cs", gitHub["file"]);
+        Assert.Equal("1", gitHub["line"]);
+
+        AgentLog.Command azure = Assert.Single(AgentLog.Azure(Read(AzureReport.Render(result, [], encoding))));
+        Assert.Equal("src/a,line=7;type=warning]%.cs", azure["sourcepath"]);
+        Assert.Equal("error", azure["type"]);
+    }
+
+    [Fact]
     public void Markdown_HasEverythingTheTextReportHas()
     {
         var result = new AnalysisResult(
@@ -161,7 +178,7 @@ public class CiReportTests
             operationCount: 8,
             unanalyzedSqlCount: 1);
 
-        string page = MarkdownReport.Render(result, ["App.Broken: boom"]);
+        string page = MarkdownReport.Render(result, ["App.Broken: boom"], Encoding.UTF8);
 
         Assert.StartsWith("## MigrationGuard\n", page);
         Assert.Contains("1 error(s), 1 warning(s), 0 info, 1 not analyzed, 1 acknowledged, 3 baselined", page);
@@ -178,15 +195,15 @@ public class CiReportTests
     [Fact]
     public void Markdown_WithoutFindings_SaysSo()
     {
-        Assert.Contains("No issues found.", MarkdownReport.Render(Result(), []));
-        Assert.DoesNotContain("No issues found.", MarkdownReport.Render(Result(), ["App.Broken: boom"]));
+        Assert.Contains("No issues found.", MarkdownReport.Render(Result(), [], Encoding.UTF8));
+        Assert.DoesNotContain("No issues found.", MarkdownReport.Render(Result(), ["App.Broken: boom"], Encoding.UTF8));
     }
 
     [Fact]
     public void Markdown_NamesFromTheAssembly_AreText()
     {
         string page = MarkdownReport.Render(
-            Result(Finding(message: "<img src=x> [a](http://b) `c` |d| **e**\n## f")), []);
+            Result(Finding(message: "<img src=x> [a](http://b) `c` |d| **e**\n## f")), [], Encoding.UTF8);
 
         Assert.Contains(@"\<img src=x\> \[a\](http\://b) \`c\` \|d\| \*\*e\*\* \#\# f", page);
     }
@@ -197,7 +214,17 @@ public class CiReportTests
     public void Markdown_AddressesThatGitHubLinksByThemselves_AreText(string name, string expected)
     {
         // Checked with the Markdown API of GitHub.
-        Assert.Contains($": {expected}<br>", MarkdownReport.Render(Result(Finding(message: name)), []));
+        Assert.Contains($": {expected}<br>", MarkdownReport.Render(Result(Finding(message: name)), [], Encoding.UTF8));
+    }
+
+    [Fact]
+    public void Markdown_CharactersThatTheCodePageTurnsIntoMarkup_AreText()
+    {
+        Encoding encoding = EncodedWriter.CodePage437;
+
+        string page = MarkdownReport.Render(Result(Finding(message: "\uFF1Cimg src=x\uFF1E")), [], encoding);
+
+        Assert.Contains(@"\<img src=x\>", encoding.GetString(encoding.GetBytes(page)));
     }
 
     [Fact]
@@ -206,7 +233,7 @@ public class CiReportTests
         // "ż" is two bytes, and the limit is in bytes.
         Diagnostic[] many = [.. Enumerable.Range(1, 900).Select(i => Finding(message: $"[{i}]" + new string('ż', 1000)))];
 
-        string page = MarkdownReport.Render(Result(many), []);
+        string page = MarkdownReport.Render(Result(many), [], Encoding.UTF8);
 
         Assert.InRange(Encoding.UTF8.GetByteCount(page), 900_000, 1024 * 1024);
         int shown = page.Split("[MC0001]").Length - 1;

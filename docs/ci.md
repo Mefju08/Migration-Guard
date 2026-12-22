@@ -126,9 +126,9 @@ writes such text so that it is not a command: `##[` and `##vso` with `\u0023` in
 start of a line with `\u003A` in place of the second colon. This applies to every format and to error messages. Tools that
 read SARIF get the original text back.
 
-Redirected output is UTF-8, also on Windows, where the code page of the console could turn other characters into `#` or
-`:`. In Windows PowerShell 5.1, `>` reads the output with the code page of the console; `--report text=<file>` writes the
-file directly.
+The output has the encoding of the console, and the files of `--report` are always UTF-8. On Windows the console often has
+an older code page, which cannot show every character. If a name in an annotation looks wrong there, run `chcp 65001`
+before the tool.
 
 It does not make an assembly you do not trust safe. The tool runs the code of the migrations, and that code can print
 commands itself. See the [security policy](../SECURITY.md).

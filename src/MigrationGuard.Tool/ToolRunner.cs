@@ -113,7 +113,7 @@ internal static class ToolRunner
             {
                 IReadOnlyList<string> ids = MigrationLoader.DiscoverMigrationIds(targetAssembly, contextType);
                 File.WriteAllText(Path.GetFullPath(baselineOut), BaselineWriter.Render(ids));
-                output.WriteLine(LogWriter.Escape($"wrote {ids.Count} migration id(s) to {baselineOut}"));
+                output.WriteLine(LogWriter.Escape($"wrote {ids.Count} migration id(s) to {baselineOut}", output.Encoding));
                 return 0;
             }
             catch (Exception ex)

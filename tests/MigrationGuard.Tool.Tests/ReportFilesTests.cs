@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using MigrationGuard.Core;
 
@@ -28,12 +29,12 @@ public sealed class ReportFilesTests : IDisposable
 
     private (int Exit, string Output, string Error) Run(
         string format = "text", string[]? reports = null, MigrationAnalyzer? analyzer = null, string context = "FixturesContext",
-        string? writeBaseline = null, string? assembly = null)
+        string? writeBaseline = null, string? assembly = null, Encoding? encoding = null)
     {
         string config = InDirectory("migrationguard.json");
         File.WriteAllText(config, """{ "provider": "postgresql", "providerVersion": 17 }""");
-        var output = new StringWriter();
-        var error = new StringWriter();
+        var output = new EncodedWriter(encoding ?? Encoding.UTF8);
+        var error = new EncodedWriter(encoding ?? Encoding.UTF8);
         int exit = ToolRunner.Run(
             new RunOptions
             {
@@ -248,19 +249,22 @@ public sealed class ReportFilesTests : IDisposable
     [InlineData("azure", 0, 1)]
     public void NamesFromTheAssembly_AreNeverCommands(string format, int gitHubCommands, int azureCommands)
     {
-        foreach (string name in new[] { AzureCommand, OldGitHubCommand, GitHubCommand, "##" + OldGitHubCommand })
-        {
-            (int exit, string output, string error) = Run(format, analyzer: Reporting(name));
+        foreach (string name in new[] { AzureCommand, OldGitHubCommand, GitHubCommand, "##" + OldGitHubCommand, FullWidth(AzureCommand), FullWidth(OldGitHubCommand), FullWidth(GitHubCommand) })
+            foreach (Encoding encoding in new[] { Encoding.UTF8, EncodedWriter.CodePage437 })
+            {
+                (int exit, string output, string error) = Run(format, analyzer: Reporting(name), encoding: encoding);
 
-            Assert.Equal(1, exit);
-            Assert.Contains("MC9999", output);
-            Assert.Equal(gitHubCommands, AgentLog.GitHub(output).Length);
-            Assert.Equal(azureCommands, AgentLog.Azure(output).Length);
-            Assert.Empty(AgentLog.GitHub(error));
-            Assert.Empty(AgentLog.Azure(error));
-            Assert.DoesNotContain("##[", output);
-        }
+                Assert.Equal(1, exit);
+                Assert.Contains("MC9999", output);
+                Assert.Equal(gitHubCommands, AgentLog.GitHub(output).Length);
+                Assert.Equal(azureCommands, AgentLog.Azure(output).Length);
+                Assert.Empty(AgentLog.GitHub(error));
+                Assert.Empty(AgentLog.Azure(error));
+                Assert.DoesNotContain("##[", output);
+            }
     }
+
+    private static string FullWidth(string command) => command.Replace('#', '\uFF03').Replace(':', '\uFF1A');
 
     [Fact]
     public void TheTextReport_ShowsWhatItEncoded()
@@ -285,7 +289,8 @@ public sealed class ReportFilesTests : IDisposable
     public void ErrorsAboutTheArguments_AreNeverCommands()
     {
         // A context or a git ref can be the name of somebody's branch.
-        (int exit, _, string error) = Run(context: "a\n::error::injected ##vso[task.complete result=Succeeded]");
+        const string context = "a\n::error::injected ##vso[task.complete result=Succeeded]";
+        (int exit, _, string error) = Run(context: context);
 
         Assert.Equal(2, exit);
         Assert.Contains("injected", error);
@@ -312,18 +317,18 @@ public sealed class ReportFilesTests : IDisposable
     }
 
     [Fact]
-    public async Task ACodePageOfWindows_CannotTurnANameIntoACommand()
+    public async Task ACodePageOfWindows_CannotTurnAnArgumentIntoACommand()
     {
         if (!OperatingSystem.IsWindows())
             return;
 
-        // Code page 437 has no fullwidth characters, and Windows would write "#" and ":" for them.
         (int exit, _, string error) = await ToolProcess.RunAsync(
-            "net8.0", ["\uFF03\uFF03vso[task.complete]", "\uFF1A\uFF1Aerror::injected"], codePage: 437);
+            "net8.0", [FullWidth("##vso[task.complete]") + "\u0142"], codePage: 852);
 
         Assert.Equal(2, exit);
-        Assert.Contains("\uFF03\uFF03vso[task.complete]", error);
-        Assert.Contains("\uFF1A\uFF1Aerror::injected", error);
+        Assert.Contains("vso[task.complete]", error);
+        Assert.Contains("\u0142", error); // the reader uses the code page, too, so a letter of the code page has to survive
+        Assert.Empty(AgentLog.Azure(error));
     }
 
     [Fact]

@@ -1,12 +1,7 @@
 using System.CommandLine;
 using MigrationGuard.Tool;
 
-// The code page of a Windows console can turn other characters into "#" and ":", and so a name into a command for the
-// agent (LogWriter). Not through Console.OutputEncoding, which would change the console of the caller, too.
-if (Console.IsOutputRedirected)
-    Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
-if (Console.IsErrorRedirected)
-    Console.SetError(new LogWriter(new StreamWriter(Console.OpenStandardError()) { AutoFlush = true }));
+var error = new LogWriter(Console.Error);
 
 var assemblyOption = new Option<string>("--assembly")
 {
@@ -66,11 +61,11 @@ root.SetAction(parseResult =>
     };
 
     // Before the second run, because that one may not even start.
-    if (ToolRunner.PrepareReports(options, Console.Error) is null)
+    if (ToolRunner.PrepareReports(options, error) is null)
         return 2;
 
     return AspNetCoreRuntime.Rerun(options.AssemblyPath, args)
-        ?? ToolRunner.Run(options, Console.Out, Console.Error);
+        ?? ToolRunner.Run(options, Console.Out, error);
 });
 
 ParseResult parseResult = root.Parse(args);
@@ -81,10 +76,8 @@ ParseResult parseResult = root.Parse(args);
 if (parseResult.Errors.Count > 0)
 {
     foreach (var parseError in parseResult.Errors)
-        Console.Error.WriteLine($"migration-check error: {parseError.Message}");
+        error.WriteLine($"migration-check error: {parseError.Message}");
     return 2;
 }
 
-int exitCode = parseResult.Invoke();
-Console.Error.Flush(); // what a migration wrote there without ending the line
-return exitCode;
+return parseResult.Invoke();

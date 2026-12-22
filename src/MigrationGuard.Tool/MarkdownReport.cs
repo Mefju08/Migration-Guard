@@ -10,7 +10,7 @@ internal static partial class MarkdownReport
     /// <summary>GitHub does not show a summary above 1 MiB at all.</summary>
     private const int MaxBytes = 1_000_000;
 
-    public static string Render(AnalysisResult result, IReadOnlyList<string> failures)
+    public static string Render(AnalysisResult result, IReadOnlyList<string> failures, Encoding encoding)
     {
         var page = new StringBuilder("## MigrationGuard\n\n");
         page.Append(ConsoleReport.Summary(result, failures)).Append("\n\n");
@@ -19,10 +19,10 @@ internal static partial class MarkdownReport
 
         IEnumerable<(string Section, string Item, bool IsFinding)> items =
         [
-            .. failures.Select(failure => ("Not analyzed", Text(failure), false)),
-            .. Notes(result).Select(note => ("Notes", Text(note), false)),
-            .. result.Diagnostics.OrderByDescending(d => d.Severity).Select(d => (SectionOf(d.Severity), Finding(d), true)),
-            .. result.Suppressed.Select(s => ("Acknowledged by \\[SafeToRun\\]", Acknowledged(s), false)),
+            .. failures.Select(failure => ("Not analyzed", Text(failure, encoding), false)),
+            .. Notes(result).Select(note => ("Notes", Text(note, encoding), false)),
+            .. result.Diagnostics.OrderByDescending(d => d.Severity).Select(d => (SectionOf(d.Severity), Finding(d, encoding), true)),
+            .. result.Suppressed.Select(s => ("Acknowledged by \\[SafeToRun\\]", Acknowledged(s, encoding), false)),
         ];
 
         int bytes = Encoding.UTF8.GetByteCount(page.ToString());
@@ -58,25 +58,25 @@ internal static partial class MarkdownReport
         _ => "Info",
     };
 
-    private static string Finding(Diagnostic d)
+    private static string Finding(Diagnostic d, Encoding encoding)
     {
         string rule = d.DocsLink is null ? d.RuleId : $"[{d.RuleId}]({d.DocsLink})";
-        string text = $"{rule} **{Text(d.MigrationId)}**: {Text(d.Message)}";
+        string text = $"{rule} **{Text(d.MigrationId, encoding)}**: {Text(d.Message, encoding)}";
         if (d.Location is { } location)
-            text += $"<br>at: {Text($"{location.FilePath}:{location.Line}")}";
+            text += $"<br>at: {Text($"{location.FilePath}:{location.Line}", encoding)}";
         if (d.SafeAlternative is not null)
-            text += $"<br>safe: {Text(d.SafeAlternative)}";
+            text += $"<br>safe: {Text(d.SafeAlternative, encoding)}";
         return text;
     }
 
-    private static string Acknowledged(SuppressedDiagnostic s) =>
-        $"{s.Diagnostic.RuleId} **{Text(s.Diagnostic.MigrationId)}**: {Text(s.Reason)}";
+    private static string Acknowledged(SuppressedDiagnostic s, Encoding encoding) =>
+        $"{s.Diagnostic.RuleId} **{Text(s.Diagnostic.MigrationId, encoding)}**: {Text(s.Reason, encoding)}";
 
     /// <summary>Text that comes from the assembly, so that it cannot add HTML, a new paragraph, or a link or an image from
     /// another site. GitHub still links what looks like one of its own issues, commits or users.</summary>
-    private static string Text(string text) =>
+    private static string Text(string text, Encoding encoding) =>
         // GitHub makes a link of an e-mail address even when the "@" is escaped.
-        Special().Replace(Breaks().Replace(text, " "), @"\$0").Replace("@", "@<wbr>", StringComparison.Ordinal);
+        Special().Replace(Breaks().Replace(LogWriter.AsRead(text, encoding), " "), @"\$0").Replace("@", "@<wbr>", StringComparison.Ordinal);
 
     [GeneratedRegex(@"[\p{Cc}]+", RegexOptions.CultureInvariant)]
     private static partial Regex Breaks();

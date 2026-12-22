@@ -37,13 +37,18 @@ internal sealed partial class LogWriter(TextWriter inner) : TextWriter
 
     private void WriteBuffered()
     {
-        inner.Write(Escape(_line.ToString()));
+        inner.Write(Escape(_line.ToString(), inner.Encoding));
         _line.Clear();
     }
 
     /// <summary>The escapes are the ones JSON has for the same characters, so they stay readable.</summary>
-    public static string Escape(string text) =>
-        LineStart().Replace(BracketedCommand().Replace(text, @"\u0023"), @"$1\u003A");
+    /// <param name="encoding">Of the stream that the text goes to.</param>
+    public static string Escape(string text, Encoding encoding) =>
+        LineStart().Replace(BracketedCommand().Replace(AsRead(text, encoding), @"\u0023"), @"$1\u003A");
+
+    /// <summary>The text as it comes out of a stream with this encoding. The code page of a Windows console has no
+    /// fullwidth characters, for example, and .NET writes "#", ":" or "&lt;" for them.</summary>
+    public static string AsRead(string text, Encoding encoding) => encoding.GetString(encoding.GetBytes(text));
 
     /// <summary>The second <c>#</c> of <c>##[</c> or <c>##vso</c>, which both agents find anywhere in a line.</summary>
     [GeneratedRegex(@"(?<=#)#(?=\[|vso)", RegexOptions.CultureInvariant)]
