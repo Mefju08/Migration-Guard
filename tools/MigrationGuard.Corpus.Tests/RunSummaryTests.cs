@@ -24,6 +24,7 @@ public sealed class RunSummaryTests : IDisposable
 
         // 3 migrations and 1 unreadable; 5 operations; 2 migrations and 2 operations are raw SQL, 1 of them analyzed.
         Assert.Contains("| `owner/first` | `AppDb` | postgresql | 10.0.16.0 | 3 | 1 | 5 | 66.7% | 40.0% | 20.0% | 1 | 0 |", summary);
+        Assert.Contains("| MC0010 | postgresql | - | Info | 1 | 1 | 1 | 1 |", summary);
         Assert.DoesNotContain("not-run", summary);
     }
 
@@ -103,7 +104,7 @@ public sealed class RunSummaryTests : IDisposable
     {
         JsonNode result = ResultCheckTests.Valid();
         result["contexts"]![0]!["migrations"]!.AsArray().Clear();
-        result["contexts"]![0]!["findings"]!.AsArray().Clear();
+        result["contexts"]![0]!["runs"]![0]!["findings"]!.AsArray().Clear();
         Write("owner_first", Run("owner/first", "done", "exited 0"), result);
 
         Assert.False(RunSummary.IsAnalyzed(Manifest, _results, "owner/first"));

@@ -17,10 +17,9 @@ public class AnalysisTests
     {
         ContextResult result = Assert.Single(Analyze(Built.Fixtures, (context, engine)).Contexts);
 
-        Assert.Equal(FindingsOfTheTool(context, engine), result.Findings.Select(f => (f.Rule, f.Migration, f.File, f.Line)));
+        Assert.Equal(FindingsOfTheTool(context, engine), result.Runs[0].Findings.Select(f => (f.Rule, f.Migration, f.File, f.Line)));
         Assert.Empty(result.Errors);
         Assert.Empty(result.Unreadable);
-        Assert.False(result.NeedsAspNetCore);
         Assert.StartsWith("8.0.", result.EfCore);
     }
 
@@ -29,7 +28,7 @@ public class AnalysisTests
     {
         ContextResult result = Assert.Single(Analyze(Built.Fixtures, ("FixturesContext", "postgresql")).Contexts);
 
-        Finding rawSql = Assert.Single(result.Findings, f => f.Rule == "MC0010");
+        Finding rawSql = Assert.Single(result.Runs[0].Findings, f => f.Rule == "MC0010");
         MigrationResult migration = Assert.Single(result.Migrations, m => m.Id == rawSql.Migration);
 
         Assert.Equal("20260717063332_AddOrderSummaryWithBackfill", migration.Id);
@@ -39,6 +38,7 @@ public class AnalysisTests
         Assert.Equal(Severity.Info, rawSql.Severity);
         Assert.Equal("tests/MigrationGuard.Fixtures/Migrations/20260717063332_AddOrderSummaryWithBackfill.cs", migration.File);
         Assert.Equal(21, rawSql.Line);
+        Assert.Matches("^SqlOperation; creates-index=no; message=[0-9a-f]{8}$", rawSql.Shape);
     }
 
     [Fact]
@@ -46,18 +46,20 @@ public class AnalysisTests
     {
         ContextResult result = Assert.Single(Analyze(Built.Fixtures, ("SqlServerFixturesContext", "sqlserver")).Contexts);
 
-        string[] extra = [.. result.FindingsWithLargeTables.Except(result.Findings).Select(f => f.Rule).Distinct().Order()];
+        Assert.Equal([false, true], result.Runs.Select(run => run.LargeTables));
+        string[] extra = [.. result.Runs[1].Findings.Except(result.Runs[0].Findings).Select(f => f.Rule).Distinct().Order()];
 
         Assert.Equal(["MC0008", "MC0011"], extra);
-        Assert.Empty(result.Findings.Except(result.FindingsWithLargeTables));
+        Assert.Empty(result.Runs[0].Findings.Except(result.Runs[1].Findings));
     }
 
     [Fact]
-    public void AWebApplication_IsReadWithTheAspNetCoreRuntime_AndMarked()
+    public void AWebApplication_IsRead_AsTheReleasedToolReadsIt()
     {
         ContextResult result = Assert.Single(WebApplication.Value.Contexts);
 
-        Assert.True(result.NeedsAspNetCore);
+        Assert.DoesNotContain(result.Errors, error => error.StartsWith(ContextAnalysis.AnalysisFailed));
+        Assert.Contains(result.Runs[0].Findings, f => f is { Rule: "MC0001", Migration: "20261222120000_DropLegacy" });
         Assert.Equal(["20261222120000_DropLegacy", "20261222120200_Prints"], result.Migrations.Select(m => m.Id));
         Assert.Equal(["AddColumnOperation", "SqlOperation", "SqlOperation"], result.Migrations[1].Operations);
         Assert.Equal(1, result.Migrations[1].UnanalyzedSql);
@@ -72,6 +74,15 @@ public class AnalysisTests
         // The second one is a generic type with letters that ResultCheck does not accept.
         Assert.Equal(["could not analyze: InvalidOperationException", "could not analyze: B__d_1"], result.Errors);
         Assert.DoesNotContain("secret", JsonSerializer.Serialize(result, CorpusJson.Options));
+    }
+
+    /// <summary>The numbers of the corpus must be the ones a user would see.</summary>
+    [Fact]
+    public void AContextThatTheReleasedToolReadsInAnotherWay_IsAnError()
+    {
+        ContextResult result = Assert.Single(Analyze(Built.WebFixture, ("SplitContext", "postgresql")).Contexts);
+
+        Assert.Equal(["analysis failed: the released tool reports something else"], result.Errors);
     }
 
     [Fact]
