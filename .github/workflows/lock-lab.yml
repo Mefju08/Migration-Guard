@@ -52,6 +52,7 @@ jobs:
         with:
           dotnet-version: |
             8.0.x
+            10.0.x
             11.0.x
 
       # Without the image there is no measurement, so this fails the job instead of leaving a gap.
@@ -85,6 +86,13 @@ jobs:
         run: |
           dotnet tests/MigrationGuard.LockLab/bin/Release/net11.0/MigrationGuard.LockLab.dll \
             measure "$ENGINE" "$VERSION" --check --output lab-output
+
+      # EF Core decides about the transactions, not the server, so one job is enough. The command starts postgres:17.
+      - name: Measure which migrations share a transaction
+        if: (success() || failure()) && matrix.image == 'postgres:17'
+        run: |
+          dotnet tests/MigrationGuard.LockLab/bin/Release/net8.0/MigrationGuard.LockLab.dll \
+            transactions --check --output lab-output
 
       - name: Upload the new results
         if: failure()
