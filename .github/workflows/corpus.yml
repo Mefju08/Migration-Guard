@@ -1,22 +1,28 @@
 name: Corpus
 
-# Runs the corpus of public EF Core projects in the sandbox. For now it runs only our own ordinary project: the
-# list of projects and the runner that reads migrations come with the next stage of docs/plans/evidence/PLAN.md.
+# Builds the public EF Core projects of corpus/manifest.json in the sandbox and analyzes their migrations with the
+# tool from this commit. See corpus/README.md.
 #
 # Started by hand only, never by a pull request: a restore and a build execute the code of the project. The jobs
 # have no secrets, no cache and a token that can only read this public repository.
 on:
   workflow_dispatch:
+    inputs:
+      projects:
+        description: Names from corpus/manifest.json, separated by spaces. Empty means every included project.
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
-  analyze:
+  # Everything that can fail without other people's code fails here.
+  prepare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      IMAGE: mcr.microsoft.com/dotnet/sdk@sha256:75e4e163eab3277548a21815b44d3ac4aef3ecfd86150ab7543ba9074555dc2e
+    timeout-minutes: 20
+    outputs:
+      projects: ${{ steps.select.outputs.projects }}
 
     steps:
       - name: Checkout
@@ -24,61 +30,141 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Select the projects
+        id: select
+        env:
+          NAMES: ${{ inputs.projects }}
+        run: |
+          set -euo pipefail
+          projects=$(jq --compact-output --arg names "$NAMES" '
+            ($names | split(" ") | map(select(. != ""))) as $names
+            | [.projects[] | select(if $names == [] then .status == "included" else IN(.name; $names[]) end) | .name]
+            | if length == 0 or ($names != [] and ($names - . != [])) then error("not a project of the manifest") else . end
+          ' corpus/manifest.json)
+          echo "projects=$projects" >> "$GITHUB_OUTPUT"
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Test the runner
+        run: dotnet test tools/MigrationGuard.Corpus.Tests --configuration Release
+
+      - name: Publish the runner
+        run: bash corpus/run/publish-runner.sh "$RUNNER_TEMP/runner"
+
       # sandbox.sh refuses to work on a machine that has one.
       - name: Turn off the crash handler of the machine
         run: cat /proc/sys/kernel/core_pattern && sudo sysctl --write kernel.core_pattern=core
 
-      # On this machine and before anything else runs on it: the image of the runner changes without a commit here.
+      - name: Analyze our own test projects the same way
+        run: |
+          set -euo pipefail
+          jq --arg name "$GITHUB_REPOSITORY" --arg commit "$GITHUB_SHA" '.projects = [{
+            name: $name, commit: $commit, license: "MIT", status: "included", note: null, sdk: "11.0", hosts: {},
+            targets: [
+              { project: "tests/MigrationGuard.Fixtures/MigrationGuard.Fixtures.csproj", framework: "net8.0",
+                contexts: [{ name: "FixturesContext", engine: "postgresql" }, { name: "MySqlFixturesContext", engine: "mysql" }] },
+              { project: "tools/MigrationGuard.Corpus.WebFixture/MigrationGuard.Corpus.WebFixture.csproj", framework: "net10.0",
+                contexts: [{ name: "WebContext", engine: "postgresql" }] }
+            ]
+          }]' corpus/manifest.json > "$RUNNER_TEMP/own.json"
+          bash corpus/run/project.sh "$RUNNER_TEMP/own.json" "$GITHUB_REPOSITORY" "$RUNNER_TEMP/runner" results
+          dotnet "$RUNNER_TEMP/runner/net11.0/MigrationGuard.Corpus.dll" summary "$RUNNER_TEMP/own.json" results "$GITHUB_REPOSITORY"
+          dotnet "$RUNNER_TEMP/runner/net11.0/MigrationGuard.Corpus.dll" analyzed "$RUNNER_TEMP/own.json" results "$GITHUB_REPOSITORY"
+
+  analyze:
+    needs: prepare
+    name: ${{ matrix.project }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.prepare.outputs.projects) }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Publish the runner
+        run: bash corpus/run/publish-runner.sh "$RUNNER_TEMP/runner"
+
+      # sandbox.sh refuses to work on a machine that has one.
+      - name: Turn off the crash handler of the machine
+        run: cat /proc/sys/kernel/core_pattern && sudo sysctl --write kernel.core_pattern=core
+
+      # On this machine and before other people's code runs on it: the image of the runner changes without a commit here.
       - name: Check the sandbox
         run: bash corpus/hostile/test.sh
 
-      - name: Fetch, restore and build in the sandbox
+      - name: Build and analyze the project in the sandbox
         env:
-          REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+          PROJECT: ${{ matrix.project }}
         run: |
-          sandbox="bash corpus/run/sandbox.sh"
-          workspace="$RUNNER_TEMP/ordinary"
-          mkdir -p "$RUNNER_TEMP/runner" results
+          bash corpus/run/project.sh corpus/manifest.json "$PROJECT" "$RUNNER_TEMP/runner" results
+          echo "directory=${PROJECT//\//_}" >> "$GITHUB_ENV"
 
-          $sandbox create "$workspace"
-          $sandbox fetch-source "$workspace" "$IMAGE" "$REPOSITORY" "$GITHUB_SHA"
-          $sandbox online "$workspace" "$IMAGE" 600 api.nuget.org \
-            "cd source/corpus/hostile/ordinary && dotnet restore"
-          $sandbox offline "$workspace" "$IMAGE" 600 "$RUNNER_TEMP/runner" \
-            "cd source/corpus/hostile/ordinary && dotnet build --no-restore && dotnet run --no-build -- /work/out/result.json"
-          $sandbox collect "$workspace" "$IMAGE" results/ordinary.json
-          $sandbox destroy "$workspace"
-
-      - name: Upload the results
+      - name: Upload the result
         uses: actions/upload-artifact@v4
         with:
-          name: corpus-results
-          path: results/*.json
+          name: ${{ env.directory }}
+          path: results/${{ env.directory }}/
+
+      # Last, so that the artifact says why.
+      - name: The project was analyzed
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: dotnet "$RUNNER_TEMP/runner/net11.0/MigrationGuard.Corpus.dll" analyzed corpus/manifest.json results "$PROJECT"
 
   # The results come from code we do not trust. This job runs none of it and treats the files as data.
   report:
-    needs: analyze
+    needs: [prepare, analyze]
+    if: ${{ !cancelled() && needs.analyze.result != 'skipped' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
 
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      # Built again instead of taken from a job that ran other people's code.
+      - name: Publish the runner
+        run: bash corpus/run/publish-runner.sh "$RUNNER_TEMP/runner"
+
+      # Every artifact goes to a directory with its own name, so the files of one project cannot replace those of another.
       - name: Download the results
         uses: actions/download-artifact@v4
         with:
-          name: corpus-results
+          pattern: '*'
           path: results
 
       - name: Check the results and write the summary
+        env:
+          PROJECTS: ${{ needs.prepare.outputs.projects }}
         run: |
           set -euo pipefail
-          echo '| Project | Package |' >> "$GITHUB_STEP_SUMMARY"
-          echo '|---|---|' >> "$GITHUB_STEP_SUMMARY"
-          for file in results/*.json; do
-            # sandbox.sh checked the size too, but on the machine that ran the code.
-            test "$(stat --format %s "$file")" -le 20000000 || { echo "::error::a result is too large"; exit 1; }
-            jq --exit-status --slurp 'length == 1 and (.[0] | keys == ["package", "project"]
-              and all(.[]; type == "string" and test("\\A[A-Za-z0-9.-]{1,100}\\z")))' \
-              "$file" > /dev/null || { echo "::error::a result does not match the schema"; exit 1; }
-            # As code, because GitHub turns even a bare host name into a link.
-            jq --raw-output '"| `\(.project)` | `\(.package)` |"' "$file" >> "$GITHUB_STEP_SUMMARY"
-          done
+          mapfile -t projects < <(jq --raw-output '.[]' <<< "$PROJECTS")
+          dotnet "$RUNNER_TEMP/runner/net11.0/MigrationGuard.Corpus.dll" summary corpus/manifest.json results "${projects[@]}" > summary.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
