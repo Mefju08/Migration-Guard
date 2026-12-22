@@ -9,7 +9,8 @@ namespace MigrationGuard.Core;
 /// EF Core itself has no "concurrent" index, but the providers express one as an annotation on the
 /// operation (<see cref="ProviderProfile.NonBlockingIndexAnnotation"/>); when it is <c>true</c>, the
 /// provider generates the non-blocking build and the rule stays silent, unless that build shares a transaction with an
-/// earlier operation that keeps a lock. Default severity: Error.
+/// earlier operation that keeps a lock, or the server rejects it
+/// (<see cref="ProviderProfile.NonBlockingIndexFailure"/>). Default severity: Error.
 /// </summary>
 internal sealed class CreateIndexRule : IMigrationRule
 {
@@ -20,29 +21,36 @@ internal sealed class CreateIndexRule : IMigrationRule
         if (!ctx.Provider.IndexCreationBlocksWrites)
             yield break;
 
-        foreach (MigrationOperation op in Ops.OnExistingTables(migration.UpOperations))
+        // An index the server rejects stops the migration on a new table, too.
+        HashSet<MigrationOperation> onExistingTables =
+            Ops.OnExistingTables(migration.UpOperations).ToHashSet<MigrationOperation>(ReferenceEqualityComparer.Instance);
+        foreach (CreateIndexOperation index in migration.UpOperations.OfType<CreateIndexOperation>())
         {
-            if (op is not CreateIndexOperation index || RiskOf(index, migration, ctx) is not { } risk)
+            string? failure = IsBuiltOnline(index, ctx) ? ctx.Provider.NonBlockingIndexFailure : null;
+            if ((failure ?? (onExistingTables.Contains(index) ? RiskOf(index, migration, ctx) : null)) is not { } risk)
                 continue;
 
             yield return new Diagnostic(
                 Id,
-                ctx.Provider.IndexCreationSeverity,
+                failure is null ? ctx.Provider.IndexCreationSeverity : Severity.Error,
                 migration.Id,
                 $"Creates index \"{index.Name}\" on \"{index.Table}\". {risk}",
                 ctx.Provider.ConcurrentIndexSafeAlternative,
                 RuleDocs.Link(Id),
-                migration.LocationOf(op));
+                migration.LocationOf(index));
         }
     }
+
+    private static bool IsBuiltOnline(CreateIndexOperation index, AnalysisContext ctx) =>
+        Ops.HasTrueAnnotation(index, ctx.Provider.NonBlockingIndexAnnotation);
 
     /// <summary>Why the build blocks others, or null when it does not.</summary>
     private static string? RiskOf(CreateIndexOperation index, MigrationInfo migration, AnalysisContext ctx)
     {
-        if (!Ops.HasTrueAnnotation(index, ctx.Provider.NonBlockingIndexAnnotation))
+        if (!IsBuiltOnline(index, ctx))
             return $"On {ctx.Provider.DisplayName} a plain index build holds table locks for the duration of the build.";
 
-        if (LockBefore(index, migration, ctx) is not { } earlier)
+        if (Ops.LockBefore(index, migration, ctx) is not { } earlier)
             return null;
 
         string locks = earlier.Operation is SqlOperation or UpdateDataOperation or DeleteDataOperation
@@ -50,16 +58,6 @@ internal sealed class CreateIndexRule : IMigrationRule
             : "locks a table";
         return $"It is built online, but an earlier operation of the same transaction {locks} until the transaction ends, " +
             $"so others wait for the whole build: {Describe(earlier, migration)}.";
-    }
-
-    /// <summary>The first operation of the index's transaction that keeps others out of an existing table while the
-    /// index is built. What follows the index does not matter: the build itself lets others in.</summary>
-    private static TransactionOperation? LockBefore(CreateIndexOperation index, MigrationInfo migration, AnalysisContext ctx)
-    {
-        TransactionOperation[] before =
-            [.. ctx.TransactionOf(migration, index).TakeWhile(o => !ReferenceEquals(o.Operation, index))];
-        MigrationOperation? locks = Ops.OnExistingTables(before.Select(o => o.Operation)).FirstOrDefault(Ops.KeepsTableLock);
-        return locks is null ? null : before.First(o => ReferenceEquals(o.Operation, locks));
     }
 
     /// <summary>E.g. <c>AddColumn on "Orders" in migration "20260101_AddNote"</c>.</summary>

@@ -83,6 +83,12 @@ public static class ProviderDetector
         ProviderProfile provider = match.Create(match.ReferenceName);
         if (provider is MySqlProfile)
             note += " The rules describe MySQL, not MariaDB; the migrations do not say which of them they run on.";
+        if (provider is SqlServerProfile)
+        {
+            note += " The migrations do not say the edition either; with \"edition\" (SqlServerEdition.Standard or Enterprise) the " +
+                "rules know whether online operations work.";
+        }
+
         return new Detection(provider, note);
     }
 

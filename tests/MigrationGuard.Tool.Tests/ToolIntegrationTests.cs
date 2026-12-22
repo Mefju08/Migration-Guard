@@ -27,10 +27,10 @@ public class ToolIntegrationTests
         return path;
     }
 
-    private static string WriteSqlServerConfig()
+    private static string WriteSqlServerConfig(string json = """{ "provider": "sqlserver", "providerVersion": 2022 }""")
     {
         string path = Path.Combine(Path.GetTempPath(), $"mg-{Guid.NewGuid():N}.json");
-        File.WriteAllText(path, """{ "provider": "sqlserver", "providerVersion": 2022 }""");
+        File.WriteAllText(path, json);
         return path;
     }
 
@@ -111,6 +111,39 @@ public class ToolIntegrationTests
         Assert.Contains("0 not analyzed", output);
         Assert.Contains("MC0003 warning:", output);  // SQL Server index build -> Warning, not Error
     }
+
+    [Theory]
+    [InlineData("standard", true)]
+    [InlineData("enterprise", false)]
+    public void Run_WithAnEdition_KnowsWhetherTheOnlineIndexFails(string edition, bool fails)
+    {
+        (int exit, string output, _) = RunOnSqlServer($$"""{ "provider": "sqlserver", "providerVersion": 2022, "edition": "{{edition}}" }""");
+
+        Assert.Equal(1, exit);
+        Assert.Equal(fails, output.Contains("Creates index \"IX_Products_Code\" on \"Products\". The migration fails with error 1712", StringComparison.Ordinal));
+        Assert.Equal(fails, output.Contains("MC0003 error:", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("""{ "edition": "standard" }""", "requires \"provider\": \"sqlserver\"")]
+    [InlineData("""{ "provider": "postgresql", "edition": "standard" }""", "requires \"provider\": \"sqlserver\"")]
+    [InlineData("""{ "provider": "sqlserver", "edition": "developer" }""", "Unknown edition \"developer\"")]
+    public void Run_WithAnEditionThatCannotApply_IsAConfigurationError(string json, string message)
+    {
+        (int exit, string output, string error) = RunOnSqlServer(json);
+
+        Assert.Equal(2, exit);
+        Assert.Contains(message, error);
+        Assert.Empty(output);
+    }
+
+    private static (int Exit, string Output, string Error) RunOnSqlServer(string config) =>
+        Run(new RunOptions
+        {
+            AssemblyPath = FixturesAssemblyPath(),
+            ContextName = "SqlServerFixturesContext",
+            ConfigPath = WriteSqlServerConfig(config),
+        });
 
     [Fact]
     public void Run_AgainstMySqlContext_LoadsPomeloAndAnalyzesEveryMigration()

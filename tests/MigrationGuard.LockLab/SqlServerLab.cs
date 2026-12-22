@@ -440,8 +440,8 @@ internal sealed partial class SqlServerLab : Lab
     }
 
     /// <summary>Statements whose lock after they finished is not the one others met during the work.</summary>
-    [GeneratedRegex(@"\ACREATE (UNIQUE )?INDEX .* ON \[?orders\]? |\AALTER TABLE \[?orders\]? .*ONLINE = ON")]
-    private static partial Regex LetsOthersInMeanwhile();
+    [GeneratedRegex(@"\ACREATE (UNIQUE )?(NONCLUSTERED )?INDEX .* ON \[?orders\]? |\AALTER TABLE \[?orders\]? .*ONLINE = ON")]
+    internal static partial Regex LetsOthersInMeanwhile();
 
     [GeneratedRegex("Table 'orders'\\. Scan count \\d+, logical reads (\\d+)")]
     private static partial Regex PagesReadFromOrders();

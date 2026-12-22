@@ -484,6 +484,105 @@
       ]
     },
     {
+      "id": "mc0003-advice-raw-unique",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE UNIQUE INDEX ix_orders_note ON orders (note) WITH (ONLINE = ON)",
+              "handWritten": true,
+              "outsideTransaction": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "released when done",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0003-advice-raw-filtered",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE UNIQUE INDEX ix_orders_note ON orders (note) WHERE note IS NOT NULL WITH (ONLINE = ON)",
+              "handWritten": true,
+              "outsideTransaction": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "released when done",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0003-advice-raw-include",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE NONCLUSTERED INDEX ix_orders_note ON orders (note) INCLUDE (code) WITH (ONLINE = ON)",
+              "handWritten": true,
+              "outsideTransaction": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "released when done",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0003-advice-raw-in-transaction",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE INDEX ix_orders_note ON orders (note) WITH (ONLINE = ON)",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "S",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
       "id": "mc0004-set-not-null",
       "steps": [
         {
@@ -6372,6 +6471,30 @@
           "sql": [
             {
               "text": "ALTER TABLE orders ALTER COLUMN value datetimeoffset NOT NULL WITH (ONLINE = ON)",
+              "handWritten": true
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "Sch-M",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0005-online-nullable",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN note nvarchar(max) NULL WITH (ONLINE = ON)",
               "handWritten": true
             }
           ],

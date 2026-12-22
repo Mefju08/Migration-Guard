@@ -96,6 +96,24 @@ public sealed class LabTests
     public void Only_an_error_about_the_operation_itself_is_a_result_on_SqlServer(int number, byte errorClass, bool rejection) =>
         Assert.Equal(rejection, SqlServerLab.IsRejection(number, errorClass));
 
+    /// <summary>Otherwise the lock it ends with would pass for the one others meet all the time.</summary>
+    [Fact]
+    public void Every_online_operation_of_a_case_is_watched_while_it_runs()
+    {
+        string[] online =
+        [
+            .. EvidenceFiles.ReadAll()
+                .Where(evidence => evidence.Engine == LabEngine.SqlServer.Name)
+                .SelectMany(evidence => evidence.Cases).SelectMany(result => result.Steps).SelectMany(step => step.Sql)
+                .Select(statement => statement.Text)
+                .Where(text => text.Contains("ONLINE = ON", StringComparison.Ordinal) && !text.Contains("ON [order_notes]", StringComparison.Ordinal)) // a new table
+                .Distinct(),
+        ];
+
+        Assert.NotEmpty(online);
+        Assert.All(online, text => Assert.Matches(SqlServerLab.LetsOthersInMeanwhile(), text));
+    }
+
     [Fact]
     public void The_strongest_lock_on_SqlServer_is_the_one_that_blocks_most()
     {

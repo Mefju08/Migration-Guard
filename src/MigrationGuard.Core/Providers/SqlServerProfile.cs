@@ -22,12 +22,11 @@ public sealed class SqlServerProfile : ProviderProfile
     // Measured: the lock an online operation ends with stays until the transaction ends, and so does every earlier one.
     private const string OutsideOtherWork = "as raw SQL with suppressTransaction: true, or alone in its migration";
 
-    private const string OnlyWithEnterpriseFeatures =
-        "Only an edition with the features of Enterprise can do that; any other one fails with error 1712, so there ";
+    private const string StandardHasNoOnline = "Standard edition has no online operations.";
 
     // Tried on SQL Server 2025. EF Core drops and creates the indexes and the default itself, raw SQL does not.
     private const string RefusedForDependents =
-        " It ends with error 5074 while an index, a key or a default uses the column: drop these first and create them again.";
+        " The statement ends with error 5074 while an index, a key or a default uses the column: drop these first and create them again.";
 
     private const string ValidatesUnderLock =
         "New constraints are validated against existing data (WITH CHECK is the default) under " + SchemaLock + ".";
@@ -42,9 +41,12 @@ public sealed class SqlServerProfile : ProviderProfile
         "Add a new column of the target type, backfill in batches, switch reads/writes, then drop the old column across " +
         "separate releases";
 
-    public SqlServerProfile(int version) => Version = version;
+    public SqlServerProfile(int version, SqlServerEdition? edition = null) => (Version, Edition) = (version, edition);
 
     public int Version { get; }
+
+    /// <summary>Null when nobody configured it: a migration does not tell the edition it runs on.</summary>
+    public SqlServerEdition? Edition { get; }
 
     public override string DisplayName => "SQL Server";
 
@@ -52,11 +54,20 @@ public sealed class SqlServerProfile : ProviderProfile
 
     public override bool SchemaChangesAreTransactional => true;
 
-    private bool AltersColumnsOnline => Version >= OnlineAlterColumnVersion;
+    private bool HasNoOnlineOperations => Edition == SqlServerEdition.Standard;
+
+    private bool AltersColumnsOnline => Version >= OnlineAlterColumnVersion && !HasNoOnlineOperations;
+
+    /// <summary>Completes an advice with ONLINE = ON for a reader whose edition is not configured.</summary>
+    private string UnlessEnterprise(string otherwise) => Edition == SqlServerEdition.Enterprise
+        ? ""
+        : " Only an edition with the features of Enterprise has online operations; any other one fails with error 1712, so " +
+          $"there {otherwise}.";
 
     // "Alone in its migration" is not enough where several migrations share a transaction.
     public override string? AdviceStatementForOwnTransaction(string ruleId) => ruleId switch
     {
+        _ when HasNoOnlineOperations => null,
         RuleIds.MC0004 or RuleIds.MC0005 when !AltersColumnsOnline => null,
         RuleIds.MC0003 or RuleIds.MC0004 or RuleIds.MC0005 or RuleIds.MC0015 => "the raw SQL with ONLINE = ON",
         _ => null,
@@ -69,12 +80,18 @@ public sealed class SqlServerProfile : ProviderProfile
 
     public override Severity IndexCreationSeverity => Severity.Warning;
 
-    public override string? ConcurrentIndexSafeAlternative =>
-        "Create the index WITH (ONLINE = ON): configure it with IsCreatedOnline() in the model and leave it alone in its " +
-        "migration, or use raw SQL with suppressTransaction: true. " + OnlyWithEnterpriseFeatures +
-        "create the index in a maintenance window.";
+    public override string? ConcurrentIndexSafeAlternative => HasNoOnlineOperations
+        ? "Create the index in a maintenance window and without IsCreatedOnline(): " + StandardHasNoOnline
+        : "Create the index WITH (ONLINE = ON): configure it with IsCreatedOnline() in the model and leave it alone in its " +
+          "migration, or use raw SQL with suppressTransaction: true." + UnlessEnterprise("create the index in a maintenance window");
 
     public override string? NonBlockingIndexAnnotation => "SqlServer:Online";
+
+    // Measured on every version, in Express and, on SQL Server 2025, in Standard Developer.
+    public override string? NonBlockingIndexFailure => HasNoOnlineOperations
+        ? "The migration fails with error 1712: the index is configured with IsCreatedOnline(), and Standard, the configured " +
+          "edition, has no online operations."
+        : null;
 
     // MC0004 — tightening nullability reads every row, or rewrites it, under Sch-M. Warning for the same reason as MC0003.
     public override bool AnalyzesSetNotNull => true;
@@ -85,9 +102,10 @@ public sealed class SqlServerProfile : ProviderProfile
 
     public override string? SetNotNullSafeAlternative =>
         "Backfill NULLs in batches first. " + (AltersColumnsOnline
-            ? $"Then use ALTER TABLE ... ALTER COLUMN ... WITH (ONLINE = ON) (SQL Server 2016+) {OutsideOtherWork}. " +
-              OnlyWithEnterpriseFeatures + "make the change in a maintenance window." + RefusedForDependents
-            : "Then make the change in a maintenance window; ONLINE = ON for ALTER COLUMN requires SQL Server 2016+.");
+            ? $"Then use ALTER TABLE ... ALTER COLUMN ... WITH (ONLINE = ON) (SQL Server 2016+) {OutsideOtherWork}." +
+              RefusedForDependents + UnlessEnterprise("make the change in a maintenance window")
+            : "Then make the change in a maintenance window; ONLINE = ON for ALTER COLUMN requires SQL Server 2016+ and an " +
+              "edition with the features of Enterprise.");
 
     // MC0005 — the documentation does not say which changes are free, so the classes come from the lock lab.
     public override bool AnalyzesColumnTypeChange => true;
@@ -100,8 +118,8 @@ public sealed class SqlServerProfile : ProviderProfile
         : $"This change was not measured, so it may read or rewrite the whole table under {SchemaLock}.";
 
     public override string? ColumnTypeChangeSafeAlternative => AltersColumnsOnline
-        ? $"Use ALTER TABLE ... ALTER COLUMN ... WITH (ONLINE = ON) (SQL Server 2016+) {OutsideOtherWork}. " +
-          OnlyWithEnterpriseFeatures + $"use a maintenance window.{RefusedForDependents} Or, in every edition: {NewColumnInBatches}."
+        ? $"Use ALTER TABLE ... ALTER COLUMN ... WITH (ONLINE = ON) (SQL Server 2016+) {OutsideOtherWork}." +
+          RefusedForDependents + UnlessEnterprise("use a maintenance window") + $" Or, without ONLINE = ON: {NewColumnInBatches}."
         : $"{NewColumnInBatches}, or make the change in a maintenance window.";
 
     // Measured with the SQL generators of the provider 8 and 11 (DefaultColumnTypeTests). Text or binary without a length
@@ -162,15 +180,28 @@ public sealed class SqlServerProfile : ProviderProfile
     public override string? LockTimeoutRecommendation =>
         "Set a lock timeout early in the migration: migrationBuilder.Sql(\"SET LOCK_TIMEOUT 5000\") (milliseconds).";
 
-    // MC0011 — from SQL Server 2012 Enterprise, adding a NOT NULL column with a runtime-constant default is an online,
-    // metadata-only operation. The profile does not know the edition, so the operation is still flagged (Warning).
+    // MC0010 — see SqlServerOnlineStatement.
+    internal override bool IsAdvisedOnlineStatement(string statement) =>
+        (!HasNoOnlineOperations && SqlServerOnlineStatement.BuildsIndex(statement))
+        || (AltersColumnsOnline && SqlServerOnlineStatement.AltersColumn(statement));
+
+    // MC0011 — from SQL Server 2012 Enterprise, adding a NOT NULL column with a runtime-constant default changes only
+    // metadata. Measured: without the features of Enterprise every such column rewrites the table.
     public override bool AnalyzesAddNotNullColumnWithDefault => true;
 
+    private bool KeepsDefaultInMetadata => Version >= MetadataOnlyDefaultVersion && !HasNoOnlineOperations;
+
+    public override RewriteRisk AddNotNullColumnWithDefaultRewrites(string? columnType, string? defaultValueSql) =>
+        !KeepsDefaultInMetadata ? RewriteRisk.Certain
+        : Edition == SqlServerEdition.Enterprise && SqlServerNewColumn.ChangesOnlyMetadata(columnType, defaultValueSql) ? RewriteRisk.None
+        : RewriteRisk.Possible;
+
     public override string? AddNotNullColumnWithDefaultSafeAlternative =>
-        (Version >= MetadataOnlyDefaultVersion
-            ? "On SQL Server 2012+ with the features of Enterprise edition, adding a NOT NULL column with a runtime-constant " +
-              "default is an online, metadata-only operation — verify your edition. Otherwise add"
-            : "Add") +
+        (!KeepsDefaultInMetadata
+            ? "Add"
+            : "On SQL Server 2012+ with the features of Enterprise edition, a constant default, or an expression evaluated once " +
+              "such as GETUTCDATE(), changes only metadata, except for (max) types, xml and other types without a size limit" +
+              (Edition is null ? "; set \"edition\" in the configuration to have it checked" : "") + ". Otherwise add") +
         " the column as nullable, backfill in batches, then add the NOT NULL constraint separately in a maintenance window: " +
         $"that last step reads every row under {SchemaLock} (see MC0004).";
 
@@ -208,7 +239,8 @@ public sealed class SqlServerProfile : ProviderProfile
     public override string? AddUniqueConstraintRisk =>
         $"SQL Server builds the unique index behind it under {SchemaLock} until the build is done.";
 
-    public override string? AddUniqueConstraintSafeAlternative =>
-        $"Use ALTER TABLE ... ADD CONSTRAINT ... UNIQUE (...) WITH (ONLINE = ON) {OutsideOtherWork}. " +
-        OnlyWithEnterpriseFeatures + "add the constraint in a maintenance window.";
+    public override string? AddUniqueConstraintSafeAlternative => HasNoOnlineOperations
+        ? "Add the constraint in a maintenance window: " + StandardHasNoOnline
+        : $"Use ALTER TABLE ... ADD CONSTRAINT ... UNIQUE (...) WITH (ONLINE = ON) {OutsideOtherWork}." +
+          UnlessEnterprise("add the constraint in a maintenance window");
 }

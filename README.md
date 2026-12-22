@@ -420,6 +420,7 @@ Everything is available both in code and in `migrationguard.json`:
 |---|---|---|
 | `provider` | `o.Provider = DbProvider.PostgreSql(16)` | `postgresql` \| `sqlserver` \| `mysql`; anything else = unknown provider |
 | `providerVersion` | argument to `DbProvider.*` | Drives version-dependent rules; defaults to 16 / 2022 / 8 |
+| `edition` | `DbProvider.SqlServer(2022, SqlServerEdition.Standard)` | SQL Server only: `enterprise` \| `standard`; decides whether [online operations](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0003.md#the-edition-sql-server) are advised or reported |
 | `largeTables` | `o.LargeTables = ["users"]` | Enables MC0008 and MC0011, which only matter at size |
 | `severity` | `o.Severity(id, Severity.Warning)` | `error` \| `warning` \| `info` \| `none` |
 | — | `o.AddRule(new NoTruncateRule())` | [Your own rule](#writing-your-own-rule), next to the built-in ones |

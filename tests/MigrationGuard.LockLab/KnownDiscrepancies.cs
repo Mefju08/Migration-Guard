@@ -51,19 +51,11 @@ public static class KnownDiscrepancies
         "The rule looks only at foreign keys added by an operation of their own. Whether to report this one is decided "
         + "together with the numbers from real projects.");
 
-    private static readonly Resolution UnknownEdition = new("e6", "The rule does not know the edition.");
-
     public static IReadOnlyDictionary<Discrepancy, Resolution> All { get; } = new Dictionary<Discrepancy, Resolution>(
     [
         new(new(LabEngine.PostgreSql.Name, "mc0006-inline", DiscrepancyKind.MissedRisk), InlineForeignKey),
 
         .. OnSqlServer(InlineForeignKey, DiscrepancyKind.MissedRisk, SqlServerLab.Editions, "mc0006-inline"),
-        .. OnSqlServer(UnknownEdition, DiscrepancyKind.FalseAlarm, [SqlServerLab.Enterprise], [.. SqlServerCases.RuntimeConstantIds]),
-        .. OnSqlServer(UnknownEdition, DiscrepancyKind.MissedRisk, [SqlServerLab.Standard],
-            "mc0003-online", "mc0003-online-new-table", "mc0003-online-twice", "mc0003-online-after-add-column",
-            "mc0003-online-after-other-table", "mc0003-online-before-add-column", "mc0003-online-after-new-table",
-            "mc0003-online-after-new-child", "mc0003-online-after-lock-timeout", "mc0003-online-after-insert",
-            "mc0003-online-after-update"),
     ]);
 
     private static IEnumerable<KeyValuePair<Discrepancy, Resolution>> OnSqlServer(

@@ -62,7 +62,7 @@ public sealed class MigrationAnalyzer
         foreach (MigrationInfo migration in pending)
         {
             operations += migration.UpOperations.Count;
-            unanalyzedSql += migration.UpOperations.Count(Ops.IsUnanalyzedSql);
+            unanalyzedSql += migration.UpOperations.Count(op => Ops.IsUnanalyzedSql(op, migration, ctx));
             notes.AddRange(BlankReasonNotes(migration));
 
             foreach (IMigrationRule rule in _rules)
