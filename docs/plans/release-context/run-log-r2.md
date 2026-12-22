@@ -20,3 +20,10 @@
 
 - Ścieżka względna zapisana przez `PathMap`, której nie ma w repozytorium, trafia do adnotacji jako plik. Tak samo działa SARIF. Poprawka wymaga nowego pola przy lokalizacji w Core, a skutkiem jest tylko adnotacja bez podglądu kodu.
 - W podsumowaniu Markdown GitHub sam robi odnośniki z tekstu, który wygląda jak jego zgłoszenie, commit albo użytkownik (`#1`, `@nazwa`), także po użyciu znaków ucieczki (sprawdzone w Markdown API). Prowadzą tylko do github.com. Usunąłby je znacznik `<code>` wokół całych opisów, co pogorszyłoby czytelność.
+
+## Sprawdzenia
+
+- 2026-12-22: 1469 testów zielonych, 4 paczki. Na lokalnym połączeniu z częścią c3a (PR nr 20) zielone są też wszystkie testy runnera korpusu (141).
+- 2026-12-22: prawdziwy przebieg GitHub Actions na Linuksie i Windows: <https://github.com/Mefju08/Migration-Guard/actions/runs/51073521917>. Na obu adnotacje mają plik, linię i tytuł, a 15 błędów dało 9 adnotacji i dziesiątą „6 more findings”. Kolumny nazwane `::error::…`, `##[error]…` i ich odpowiedniki pełnej szerokości nie dodały żadnej adnotacji. Runner Windows ma stronę kodową 65001. Tymczasowy workflow usunięty po sprawdzeniu, bo adnotacje celowo złych migracji zaśmiecałyby każdy PR.
+- 2026-12-22: stronę podsumowania w GitHub widać dopiero po zalogowaniu, więc obejrzana nie była. Plik podsumowania powstał w obu zadaniach, a ta sama treść w Markdown API GitHuba ma wszystkie sekcje i ani jednego odnośnika czy obrazka z nazw.
+- Azure DevOps: tylko testy, które czytają polecenia tak jak kod agenta. Prawdziwego pipeline nie było.
