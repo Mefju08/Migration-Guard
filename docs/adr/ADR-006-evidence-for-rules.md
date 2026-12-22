@@ -32,7 +32,8 @@ repeats the measurement and fails when a result changes; it does not commit anyt
 
 The versions their vendor supports when the tool is released; for MySQL, only the LTS releases. Rules keep working on older
 versions from the documentation, and the matrix says what was measured. EF Core 8, the lowest supported version, is the
-reference. An operation that EF Core 11 translates into other SQL is measured with it as well.
+reference. An operation that EF Core 11 translates into other SQL is measured with it as well. Which migrations share a
+transaction is measured with every supported EF Core, because the version alone decides it.
 
 ### Severities
 

@@ -173,7 +173,8 @@ internal static class ToolRunner
                 .Analyze(
                     migrations,
                     config.CreateContext(),
-                    config.CreateOptions(baseline, notes));
+                    // What the ref does not have is what this change deploys.
+                    config.CreateOptions(baseline, notes, deployedTogether: options.BaselineRef is not null));
             result = new RepositoryPaths(options.WorkingDirectory).Map(result);
 
             if (format == "sarif")

@@ -18,12 +18,6 @@ internal sealed class PostgreSqlLab : Lab
         while it waits. A rewrite shows as a new file of the table and as a `table_rewrite` event; both have to agree.
         """;
 
-    private static readonly string[] ModesByStrength =
-    [
-        "AccessShareLock", "RowShareLock", "RowExclusiveLock", "ShareUpdateExclusiveLock",
-        "ShareLock", "ShareRowExclusiveLock", "ExclusiveLock", "AccessExclusiveLock",
-    ];
-
     private const int ProbedRowsBelow = 100;
 
     private static readonly string[] Tables = ["orders", "customers"];
@@ -39,6 +33,22 @@ internal sealed class PostgreSqlLab : Lab
 
     public static async Task<PostgreSqlLab> StartAsync(string version)
     {
+        (IContainer container, string connectionString) = await StartServerAsync(version);
+        var observer = new NpgsqlConnection(connectionString);
+        await observer.OpenAsync();
+        await ExecuteAsync(observer, """
+            CREATE SCHEMA lab;
+            CREATE FUNCTION lab.note_rewrite() RETURNS event_trigger LANGUAGE plpgsql AS $$
+            BEGIN
+              PERFORM set_config('lab.rewritten', pg_event_trigger_table_rewrite_oid()::text, true);
+            END $$;
+            CREATE EVENT TRIGGER note_rewrite ON table_rewrite EXECUTE FUNCTION lab.note_rewrite();
+            """);
+        return new PostgreSqlLab(container, connectionString, observer);
+    }
+
+    public static async Task<(IContainer Container, string ConnectionString)> StartServerAsync(string version)
+    {
         IContainer container = await LabContainer.StartAsync(
             $"postgres:{version}", 5432, "/labdata",
             new Dictionary<string, string> { ["POSTGRES_PASSWORD"] = LabContainer.Password, ["PGDATA"] = "/labdata/pg" },
@@ -49,17 +59,12 @@ internal sealed class PostgreSqlLab : Lab
         string connectionString =
             $"Host={container.Hostname};Port={container.GetMappedPublicPort(5432)};Username=postgres;" +
             $"Password={LabContainer.Password};Database=postgres;Pooling=false";
-        var observer = new NpgsqlConnection(connectionString);
-        await LabContainer.WaitForAsync(() => observer.OpenAsync());
-        await ExecuteAsync(observer, """
-            CREATE SCHEMA lab;
-            CREATE FUNCTION lab.note_rewrite() RETURNS event_trigger LANGUAGE plpgsql AS $$
-            BEGIN
-              PERFORM set_config('lab.rewritten', pg_event_trigger_table_rewrite_oid()::text, true);
-            END $$;
-            CREATE EVENT TRIGGER note_rewrite ON table_rewrite EXECUTE FUNCTION lab.note_rewrite();
-            """);
-        return new PostgreSqlLab(container, connectionString, observer);
+        await LabContainer.WaitForAsync(async () =>
+        {
+            await using var connection = new NpgsqlConnection(connectionString);
+            await connection.OpenAsync();
+        });
+        return (container, connectionString);
     }
 
     public override async ValueTask DisposeAsync()
@@ -175,23 +180,18 @@ internal sealed class PostgreSqlLab : Lab
         {
             List<string> modes = await ColumnAsync(_observer,
                 $"SELECT mode FROM pg_locks WHERE pid = {processId} AND granted AND locktype = 'relation' AND relation = {oid}");
-            if (modes.Count == 0)
+            if (PostgreSqlLocks.Strongest(modes) is not { } strongest)
                 continue;
 
-            string strongest = modes.MaxBy(mode => Array.IndexOf(ModesByStrength, mode))!;
             locks.Add(new TableLock(
                 table,
-                DisplayName(strongest),
+                strongest,
                 await IsBlockedAsync($"SELECT 1 FROM {table} LIMIT 1"),
                 await IsBlockedAsync($"UPDATE {table} SET id = id WHERE id = 1")));
         }
 
         return locks;
     }
-
-    /// <summary><c>ShareRowExclusiveLock</c> → <c>SHARE ROW EXCLUSIVE</c>, as in the documentation.</summary>
-    private static string DisplayName(string mode) =>
-        string.Concat(mode[..^"Lock".Length].Select((c, i) => i > 0 && char.IsUpper(c) ? $" {c}" : $"{c}")).ToUpperInvariant();
 
     private async Task<bool> IsBlockedAsync(string sql)
     {

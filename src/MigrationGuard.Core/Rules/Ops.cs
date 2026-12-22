@@ -105,6 +105,12 @@ internal static partial class Ops
     public static bool HasTrueAnnotation(MigrationOperation op, string? annotationName) =>
         annotationName is not null && op.FindAnnotation(annotationName)?.Value is true;
 
+    /// <summary>True when the provider the migrations were compiled against turns the operation into a non-blocking
+    /// drop. Older versions ignore the annotation.</summary>
+    public static bool DropsIndexWithoutBlocking(DropIndexOperation op, MigrationInfo migration, ProviderProfile provider) =>
+        migration.ProviderPackageVersion?.Major >= provider.NonBlockingDropIndexProviderMajorVersion
+        && HasTrueAnnotation(op, provider.NonBlockingIndexAnnotation);
+
     /// <summary>
     /// True when any statement in <paramref name="sql"/> begins with <paramref name="keyword"/>, after
     /// skipping leading <c>--</c> line comments and <c>/* ... */</c> block comments. Statements are

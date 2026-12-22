@@ -9,12 +9,12 @@ public sealed class LockMatrixTests
 
     [Fact]
     public void Versions_with_the_same_result_share_a_row() =>
-        Assert.Contains("| Create an index | 15–19 | SHARE | run | **wait** |", LockMatrix.Render(Recorded));
+        Assert.Contains("| Create an index | 15–19 | SHARE | run | **wait** |", Render(Recorded));
 
     [Fact]
     public void A_version_with_another_result_gets_its_own_row()
     {
-        string page = LockMatrix.Render(WithCreateIndex("17", result => result with
+        string page = Render(WithCreateIndex("17", result => result with
         {
             Steps = [result.Steps[0] with { Locks = [new TableLock("orders", "EXCLUSIVE", false, true)] }],
         }));
@@ -27,7 +27,9 @@ public sealed class LockMatrixTests
     public void A_missing_result_is_visible() =>
         Assert.Contains(
             "| Create an index | 19 | – | – | – | – | Error | **not measured** |",
-            LockMatrix.Render(WithCreateIndex("19", _ => null)));
+            Render(WithCreateIndex("19", _ => null)));
+
+    private static string Render(IReadOnlyList<LockLab.Evidence> evidence) => LockMatrix.Render(evidence, EvidenceFiles.ReadTransactions());
 
     private static IReadOnlyList<LockLab.Evidence> WithCreateIndex(string version, Func<CaseResult, CaseResult?> change) =>
     [

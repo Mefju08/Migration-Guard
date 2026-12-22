@@ -64,12 +64,12 @@ public sealed record LabEngine(
     private IReadOnlyList<SqlStep> GenerateSql(LabMigration migration, DbContext context)
     {
         IReadOnlyList<MigrationOperation> operations = migration.Operations(context.Database.ProviderName);
-        var handWritten = operations.OfType<SqlOperation>().Select(o => OneLine(o.Sql)).ToHashSet();
+        var handWritten = operations.OfType<SqlOperation>().Select(o => SqlText.OneLine(o.Sql)).ToHashSet();
 
         var steps = new List<SqlStep>();
         foreach (MigrationCommand command in context.GetService<IMigrationsSqlGenerator>().Generate(operations, TargetModel(migration, context)))
         {
-            string text = OneLine(command.CommandText);
+            string text = SqlText.OneLine(command.CommandText);
             var statement = new LabStatement(text, handWritten.Contains(text), command.TransactionSuppressed);
 
             bool ownStep = command.TransactionSuppressed || CommitsEachStatement;
@@ -91,9 +91,6 @@ public sealed record LabEngine(
         migration.TargetModel(builder);
         return context.GetService<IModelRuntimeInitializer>().Initialize((IModel)builder.Model, designTime: true);
     }
-
-    private static string OneLine(string sql) =>
-        string.Join(' ', sql.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).TrimEnd(';', ' ');
 }
 
 /// <param name="Statements">Run in one transaction, unless the only one is outside of it.</param>

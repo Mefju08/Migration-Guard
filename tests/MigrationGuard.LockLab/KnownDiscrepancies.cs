@@ -46,18 +46,11 @@ public sealed record Resolution(string Stage, string Note);
 /// </summary>
 public static class KnownDiscrepancies
 {
-    private static readonly Resolution OneTransaction = new("e3",
-        "Statements of one migration share a transaction, so the strong lock of `NOT VALID` is held through the validation. "
-        + "The steps work when they are in separate transactions.");
-
     public static IReadOnlyDictionary<Discrepancy, Resolution> All { get; } = new Dictionary<Discrepancy, Resolution>
     {
-        [PostgreSql("mc0004-advice-one-migration", DiscrepancyKind.AdviceFails)] = OneTransaction,
         [PostgreSql("mc0006-inline", DiscrepancyKind.MissedRisk)] = new("c4",
             "The rule looks only at foreign keys added by an operation of their own. Whether to report this one is decided "
             + "together with the numbers from real projects."),
-        [PostgreSql("mc0006-advice-one-migration", DiscrepancyKind.AdviceFails)] = OneTransaction,
-        [PostgreSql("mc0012-advice-one-migration", DiscrepancyKind.AdviceFails)] = OneTransaction,
     };
 
     private static Discrepancy PostgreSql(string caseId, DiscrepancyKind kind) => new(LabEngine.PostgreSql.Name, caseId, kind);

@@ -149,15 +149,19 @@ step; a later one pays, when you choose to run it. *Organizational* is a way of 
 | [MC0001](../rules/MC0001.md) | Two releases | 15–19 | – | – | – | – | organizational | – |
 | [MC0002](../rules/MC0002.md) | Two releases | 15–19 | – | – | – | – | organizational | – |
 | [MC0003](../rules/MC0003.md) | `CREATE INDEX CONCURRENTLY` as raw SQL | 15–19 | SHARE UPDATE EXCLUSIVE | run | run | reads every row | avoids | works |
-| [MC0004](../rules/MC0004.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in one migration | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | reads every row | avoids | **does not work** |
+| [MC0004](../rules/MC0004.md) | `NOT VALID`, `VALIDATE CONSTRAINT` and `SET NOT NULL` in three migrations<br>*step 1* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | avoids | works |
+| | *step 2* | | SHARE UPDATE EXCLUSIVE | run | run | reads every row | | |
+| | *step 3* | | ACCESS EXCLUSIVE | **wait** | **wait** | constant | | |
 | [MC0005](../rules/MC0005.md) | Add a column of the new type, drop the old one later<br>*step 1* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | avoids | works |
 | | *step 2* | | ACCESS EXCLUSIVE | **wait** | **wait** | constant | | |
-| [MC0006](../rules/MC0006.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in one migration | 15–19 | `orders`: SHARE ROW EXCLUSIVE<br>`customers`: SHARE ROW EXCLUSIVE | run | **wait** | reads every row | avoids | **does not work** |
+| [MC0006](../rules/MC0006.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in two migrations<br>*step 1* | 15–19 | `orders`: SHARE ROW EXCLUSIVE<br>`customers`: SHARE ROW EXCLUSIVE | run | **wait** | constant | avoids | works |
+| | *step 2* | | `orders`: SHARE UPDATE EXCLUSIVE<br>`customers`: ROW SHARE | run | run | reads every row | | |
 | [MC0011](../rules/MC0011.md) | Add the column nullable, set the default, backfill, then make it NOT NULL with a validated check<br>*step 1* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | avoids | works |
 | | *step 2* | | ACCESS EXCLUSIVE | **wait** | **wait** | constant | | |
 | | *step 3* | | SHARE UPDATE EXCLUSIVE | run | run | reads every row | | |
 | | *step 4* | | ACCESS EXCLUSIVE | **wait** | **wait** | constant | | |
-| [MC0012](../rules/MC0012.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in one migration | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | reads every row | avoids | **does not work** |
+| [MC0012](../rules/MC0012.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in two migrations<br>*step 1* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | avoids | works |
+| | *step 2* | | SHARE UPDATE EXCLUSIVE | run | run | reads every row | | |
 | [MC0013](../rules/MC0013.md) | Add a virtual generated column | 18, 19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | avoids | works |
 | [MC0013](../rules/MC0013.md) | Add a plain column and backfill it | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | avoids | works |
 | [MC0014](../rules/MC0014.md) | Add a nullable column, attach a sequence, then backfill | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | avoids | works |
@@ -176,18 +180,14 @@ Measured to explain a rule or an advice.
 
 | Rule | Operation | Versions | Lock | Reads | Writes | Work |
 |---|---|---|---|---|---|---|
-| [MC0004](../rules/MC0004.md) | `NOT VALID`, `VALIDATE CONSTRAINT` and `SET NOT NULL` in three migrations<br>*step 1* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant |
-| | *step 2* | | SHARE UPDATE EXCLUSIVE | run | run | reads every row |
-| | *step 3* | | ACCESS EXCLUSIVE | **wait** | **wait** | constant |
+| [MC0004](../rules/MC0004.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in one migration | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | reads every row |
 | [MC0005](../rules/MC0005.md) | Set the time zone to UTC in the migration, then change `timestamp with time zone` to `timestamp without time zone`<br>*TimeZone=UTC* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant |
 | | *TimeZone=Europe/Warsaw* | | ACCESS EXCLUSIVE | **wait** | **wait** | constant |
-| [MC0006](../rules/MC0006.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in two migrations<br>*step 1* | 15–19 | `orders`: SHARE ROW EXCLUSIVE<br>`customers`: SHARE ROW EXCLUSIVE | run | **wait** | constant |
-| | *step 2* | | `orders`: SHARE UPDATE EXCLUSIVE<br>`customers`: ROW SHARE | run | run | reads every row |
+| [MC0006](../rules/MC0006.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in one migration | 15–19 | `orders`: SHARE ROW EXCLUSIVE<br>`customers`: SHARE ROW EXCLUSIVE | run | **wait** | reads every row |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `now() + interval '1 day'` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant |
 | [MC0011](../rules/MC0011.md) | Add the column nullable, backfill it, then a plain `SET NOT NULL`<br>*step 1* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant |
 | | *step 2* | | ACCESS EXCLUSIVE | **wait** | **wait** | reads every row |
-| [MC0012](../rules/MC0012.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in two migrations<br>*step 1* | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant |
-| | *step 2* | | SHARE UPDATE EXCLUSIVE | run | run | reads every row |
+| [MC0012](../rules/MC0012.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in one migration | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | reads every row |
 
 ### Known disagreements
 
@@ -196,10 +196,7 @@ Where a rule or an advice above is wrong, and what happens next. The stages are 
 
 | Rule | Operations and advices | What is wrong | Stage |
 |---|---|---|---|
-| [MC0004](../rules/MC0004.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in one migration | Statements of one migration share a transaction, so the strong lock of `NOT VALID` is held through the validation. The steps work when they are in separate transactions. | e3 |
 | [MC0006](../rules/MC0006.md) | Create a table with a foreign key to an existing one | The rule looks only at foreign keys added by an operation of their own. Whether to report this one is decided together with the numbers from real projects. | c4 |
-| [MC0006](../rules/MC0006.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in one migration | Statements of one migration share a transaction, so the strong lock of `NOT VALID` is held through the validation. The steps work when they are in separate transactions. | e3 |
-| [MC0012](../rules/MC0012.md) | `NOT VALID` and `VALIDATE CONSTRAINT` in one migration | Statements of one migration share a transaction, so the strong lock of `NOT VALID` is held through the validation. The steps work when they are in separate transactions. | e3 |
 
 ## MySQL
 
@@ -304,6 +301,23 @@ Measured to explain a rule or an advice.
 | Rule | Operation | Versions | Lock | Reads | Writes | Work |
 |---|---|---|---|---|---|---|
 | [MC0014](../rules/MC0014.md) | Add an AUTO_INCREMENT column and its key in one statement | 8.4, 9.7 | ALGORITHM=INPLACE, LOCK=SHARED | run | **wait** | rewrites the table |
+
+## Transactions
+
+PostgreSQL keeps a lock until the transaction ends, so an advice with two steps depends on what EF Core puts into one
+transaction. Real migrations were deployed with `Migrate()` on PostgreSQL 17.12, while a second connection read
+`pg_locks` before and after every statement ([data](data/transactions/postgresql.json)). The first migration adds
+constraints with `NOT VALID`, the next one validates them.
+
+| EF Core | Npgsql provider | Pending migrations | Lock still held when the next migration validates | The same with `suppressTransaction: true` |
+|---|---|---|---|---|
+| 8.0.34 | 8.0.11 | a transaction each | none | none |
+| 9.0.23 | 9.0.4 | **one transaction** | **ACCESS EXCLUSIVE** | none |
+| 10.0.16 | 10.0.4 | a transaction each | none | none |
+| 11.0.1 | 11.0.0 | a transaction each | none | none |
+
+A statement with `suppressTransaction: true`, an index built with `IsCreatedConcurrently()` and, since version 11 of the
+provider, one that is dropped that way commit what was before them. What follows gets a new transaction.
 
 ## Rules without a row
 

@@ -85,14 +85,17 @@ public static class MigrationLoader
         (IReadOnlyList<MigrationOperation> upOperations, IReadOnlyDictionary<MigrationOperation, SourceLocation> locations) =
             UpMethod.Run(migration);
 
+        // A provider package's assembly is named after its ActiveProvider string.
+        AssemblyName[] references = migrationType.Assembly.GetReferencedAssemblies();
         return new MigrationInfo(
             MigrationIdOf(migrationType),
             upOperations,
             ReadDownOperations(migration),
             SafeToRunReader.Read(migrationType),
-            ProviderPackageVersion(migrationType.Assembly, activeProvider),
+            ReferencedVersion(references, activeProvider),
             UpMethod.FirstLine(migrationType),
-            locations);
+            locations,
+            ReferencedVersion(references, "Microsoft.EntityFrameworkCore.Relational"));
     }
 
     /// <summary>
@@ -113,9 +116,8 @@ public static class MigrationLoader
         }
     }
 
-    /// <summary>A provider package's assembly is named after its <c>ActiveProvider</c> string.</summary>
-    private static Version? ProviderPackageVersion(Assembly migrationsAssembly, string activeProvider) =>
-        migrationsAssembly.GetReferencedAssemblies()
-            .FirstOrDefault(reference => string.Equals(reference.Name, activeProvider, StringComparison.OrdinalIgnoreCase))
+    private static Version? ReferencedVersion(AssemblyName[] references, string name) =>
+        references
+            .FirstOrDefault(reference => string.Equals(reference.Name, name, StringComparison.OrdinalIgnoreCase))
             ?.Version;
 }

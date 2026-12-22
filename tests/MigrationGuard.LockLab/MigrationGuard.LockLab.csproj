@@ -30,6 +30,14 @@
     <ProjectReference Include="..\..\src\MigrationGuard.Core\MigrationGuard.Core.csproj" />
   </ItemGroup>
 
+  <!-- The other programs of the 'transactions' command: built with the lab, started as processes. -->
+  <ItemGroup>
+    <ProjectReference Include="..\MigrationGuard.LockLab.Ef9\MigrationGuard.LockLab.Ef9.csproj"
+                      ReferenceOutputAssembly="false" Private="false" SkipGetTargetFrameworkProperties="true" UndefineProperties="TargetFramework" />
+    <ProjectReference Include="..\MigrationGuard.LockLab.Ef10\MigrationGuard.LockLab.Ef10.csproj"
+                      ReferenceOutputAssembly="false" Private="false" SkipGetTargetFrameworkProperties="true" UndefineProperties="TargetFramework" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="MigrationGuard.Evidence.Tests" />
   </ItemGroup>

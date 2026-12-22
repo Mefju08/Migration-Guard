@@ -53,7 +53,7 @@ public static class LockMatrix
         ("MC0017", "Points at an index with many columns. A question of design, not a lock."),
     ];
 
-    public static string Render(IReadOnlyList<Evidence> evidence)
+    public static string Render(IReadOnlyList<Evidence> evidence, TransactionEvidence transactions)
     {
         var page = new StringBuilder(Intro);
         foreach (LabEngine engine in LabEngine.All)
@@ -63,10 +63,42 @@ public static class LockMatrix
             Section(page, engine, measured);
         }
 
+        Transactions(page, transactions);
         page.Append("## Rules without a row\n\n| Rule | Why |\n|---|---|\n");
         foreach ((string rule, string reason) in NotInTheLab)
             page.Append($"| {RuleLink(rule)} | {reason} |\n");
         return page.ToString().ReplaceLineEndings("\n");
+    }
+
+    private static void Transactions(StringBuilder page, TransactionEvidence evidence)
+    {
+        page.Append($"""
+            ## Transactions
+
+            PostgreSQL keeps a lock until the transaction ends, so an advice with two steps depends on what EF Core puts into one
+            transaction. Real migrations were deployed with `Migrate()` on PostgreSQL {evidence.ServerVersion}, while a second connection read
+            `pg_locks` before and after every statement ([data](data/transactions/postgresql.json)). The first migration adds
+            constraints with `NOT VALID`, the next one validates them.
+
+            | EF Core | Npgsql provider | Pending migrations | Lock still held when the next migration validates | The same with `suppressTransaction: true` |
+            |---|---|---|---|---|
+
+            """);
+        foreach (TransactionRun run in evidence.Runs)
+        {
+            page.Append($"| {run.EfCore} | {run.ProviderVersion} | {(run.SharesTransactions ? "**one transaction**" : "a transaction each")} | ")
+                .Append($"{Held(run, TransactionRun.NextMigration)} | {Held(run, TransactionRun.SuppressTransaction)} |\n");
+        }
+
+        page.Append("""
+
+            A statement with `suppressTransaction: true`, an index built with `IsCreatedConcurrently()` and, since version 11 of the
+            provider, one that is dropped that way commit what was before them. What follows gets a new transaction.
+
+            """).Append('\n');
+
+        static string Held(TransactionRun run, string scenario) =>
+            run.LockHeldWhenValidating(scenario) is { } mode ? $"**{mode}**" : "none";
     }
 
     private static void Section(StringBuilder page, LabEngine engine, Evidence[] evidence)

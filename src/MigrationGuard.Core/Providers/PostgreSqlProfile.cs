@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
+
 namespace MigrationGuard.Core;
 
 /// <summary>
@@ -26,6 +28,21 @@ public sealed class PostgreSqlProfile : ProviderProfile
     public override string DisplayName => "PostgreSQL";
 
     public override string ActiveProvider => "Npgsql.EntityFrameworkCore.PostgreSQL";
+
+    public override bool SchemaChangesAreTransactional => true;
+
+    // PostgreSQL rejects CONCURRENTLY in a transaction.
+    public override bool RunsOutsideTransaction(MigrationOperation operation, MigrationInfo migration) => operation switch
+    {
+        CreateIndexOperation => Ops.HasTrueAnnotation(operation, NonBlockingIndexAnnotation),
+        DropIndexOperation drop => Ops.DropsIndexWithoutBlocking(drop, migration, this),
+        _ => base.RunsOutsideTransaction(operation, migration),
+    };
+
+    // Measured: in one transaction, the ACCESS EXCLUSIVE or SHARE ROW EXCLUSIVE lock of ADD CONSTRAINT ... NOT VALID is
+    // held through VALIDATE CONSTRAINT.
+    public override string? AdviceStatementForOwnTransaction(string ruleId) =>
+        ruleId is RuleIds.MC0004 or RuleIds.MC0006 or RuleIds.MC0012 ? "VALIDATE CONSTRAINT" : null;
 
     // MC0003 — a plain CREATE INDEX locks the table against writes for the whole build.
     // https://www.postgresql.org/docs/current/sql-createindex.html
@@ -69,8 +86,9 @@ public sealed class PostgreSqlProfile : ProviderProfile
         "On PostgreSQL this scans the whole table under an ACCESS EXCLUSIVE lock.";
 
     public override string? SetNotNullSafeAlternative =>
-        "ADD CONSTRAINT ... CHECK (col IS NOT NULL) NOT VALID, then VALIDATE CONSTRAINT (weaker lock), " +
-        "then SET NOT NULL (skips the scan when a valid CHECK exists), then drop the CHECK.";
+        "ADD CONSTRAINT ... CHECK (col IS NOT NULL) NOT VALID, then VALIDATE CONSTRAINT in the next migration " +
+        "(weaker lock), then SET NOT NULL and drop the CHECK in the one after it (a valid CHECK saves the scan). " +
+        "In one migration, the lock of the first step would be held through the validation.";
 
     // MC0005 — changing a column type rewrites the table unless the change is binary-coercible.
     public override bool AnalyzesColumnTypeChange => true;
@@ -162,8 +180,8 @@ public sealed class PostgreSqlProfile : ProviderProfile
         "Validating existing rows takes a SHARE ROW EXCLUSIVE lock that blocks writes on both tables.";
 
     public override string? AddForeignKeySafeAlternative =>
-        "Add the foreign key with NOT VALID, then run VALIDATE CONSTRAINT (SHARE UPDATE EXCLUSIVE) as a " +
-        "separate step so writers are not blocked during validation.";
+        "Add the foreign key with NOT VALID, then run VALIDATE CONSTRAINT (SHARE UPDATE EXCLUSIVE) in the next " +
+        "migration. In the same one, the lock of the first step would block writers through the validation.";
 
     // MC0008 — recommended first statement when touching a large table.
     public override string? LockTimeoutRecommendation =>
@@ -191,8 +209,8 @@ public sealed class PostgreSqlProfile : ProviderProfile
         "Validating existing rows scans the table under an ACCESS EXCLUSIVE lock.";
 
     public override string? AddCheckConstraintSafeAlternative =>
-        "Add the constraint with NOT VALID (the scan is skipped and it commits immediately), then run " +
-        "VALIDATE CONSTRAINT separately — validation takes only a SHARE UPDATE EXCLUSIVE lock.";
+        "Add the constraint with NOT VALID (the scan is skipped), then run VALIDATE CONSTRAINT (SHARE UPDATE " +
+        "EXCLUSIVE) in the next migration. In the same one, the lock of the first step would be held through the validation.";
 
     // MC0013 / MC0014 — "Adding a column with a volatile DEFAULT ..., a stored generated column, an
     // identity column, or a column with a domain data type that has constraints will cause the entire

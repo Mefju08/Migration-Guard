@@ -128,7 +128,7 @@ public sealed class RulesAgainstEvidenceTests
 
     [Fact]
     public void The_page_shows_what_the_files_say() =>
-        Assert.Equal(LockMatrix.Render(All), File.ReadAllText(EvidenceFiles.MatrixPage));
+        Assert.Equal(LockMatrix.Render(All, EvidenceFiles.ReadTransactions()), File.ReadAllText(EvidenceFiles.MatrixPage));
 
     private static LockLab.Evidence Find(string file) => EvidenceFiles.Read(Path.Combine(EvidenceFiles.DataDirectory, file));
 }

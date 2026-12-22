@@ -224,6 +224,15 @@ public class MigrationCheckEndToEndTests
         Assert.All(migrations, m => Assert.Equal(expected, m.ProviderPackageVersion?.ToString()));
     }
 
+    [Fact]
+    public void Loader_ReadsTheEfCoreVersionTheMigrationsWereCompiledAgainst()
+    {
+        IReadOnlyList<MigrationInfo> migrations = MigrationLoader.Load(
+            typeof(FixturesContext).Assembly, typeof(FixturesContext), "Contoso.EntityFrameworkCore.Unknown");
+
+        Assert.All(migrations, m => Assert.Equal(8, m.EfCoreVersion?.Major));
+    }
+
     // Large-table rules (MC0008 / MC0011) -------------------------------------
 
     [Fact]

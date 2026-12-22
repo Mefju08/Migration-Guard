@@ -38,7 +38,7 @@ public sealed record Evidence
 
     public const int ReferenceEfCoreMajor = 8;
 
-    private static readonly JsonSerializerOptions Json = new()
+    internal static readonly JsonSerializerOptions Json = new()
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -46,7 +46,9 @@ public sealed record Evidence
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    public string ToJson() => JsonSerializer.Serialize(this, Json).ReplaceLineEndings("\n") + "\n";
+    public string ToJson() => ToJson(this);
+
+    internal static string ToJson<T>(T file) => JsonSerializer.Serialize(file, Json).ReplaceLineEndings("\n") + "\n";
 
     public static string CasesToJson(IEnumerable<CaseResult> cases) => JsonSerializer.Serialize(cases, Json);
 

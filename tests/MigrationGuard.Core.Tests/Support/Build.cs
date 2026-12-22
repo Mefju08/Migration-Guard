@@ -98,6 +98,10 @@ internal static class Build
     public static AddForeignKeyOperation AddForeignKey(string table, string name, string principalTable = "Customers") =>
         new() { Table = table, Name = name, PrincipalTable = principalTable };
 
+    /// <param name="efCoreMajor">The EF Core the migration was compiled against; null when unknown.</param>
+    public static MigrationInfo MigrationOnEfCore(int? efCoreMajor, string id, params MigrationOperation[] up) =>
+        new(id, up, [], efCoreVersion: efCoreMajor is { } major ? new Version(major, 0, 0, 0) : null);
+
     public static UpdateDataOperation UpdateData(string table) => new() { Table = table };
 
     public static DeleteDataOperation DeleteData(string table) => new() { Table = table };

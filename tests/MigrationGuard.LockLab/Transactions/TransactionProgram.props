@@ -1,0 +1,18 @@
+<Project>
+
+  <!-- What the programs that run the transaction scenarios with another EF Core share. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>MigrationGuard.LockLab</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)TransactionScenarios.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)TransactionProbe.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\PostgreSqlLocks.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\PackageVersion.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\SqlText.cs" />
+  </ItemGroup>
+
+</Project>

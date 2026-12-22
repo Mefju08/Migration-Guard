@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MigrationGuard.LockLab;
 
 const string Usage = """
@@ -7,6 +8,8 @@ const string Usage = """
       measure <engine> <version>          measure and write docs/evidence/data
               [--check --output <dir>]    compare with docs/evidence/data instead; on a difference
                                           write the new file to <dir> and exit with 1
+      transactions                        run migrations with EF Core 8, 9, 10 and 11 and write which
+              [--check --output <dir>]    statements shared a transaction; net8.0 build only
       matrix                              write docs/evidence/lock-matrix.md from docs/evidence/data
 
     The net8.0 build measures every case with EF Core 8, the net11.0 build only those EF Core 11 translates
@@ -25,8 +28,17 @@ switch (args)
     case ["measure", var engine, var version, "--check", "--output", var directory]:
         return await MeasureAsync(LabEngine.Find(engine), version, check: true, directory);
 
+    case ["transactions", .. var options] when LabRun.EfCoreMajor == Evidence.ReferenceEfCoreMajor
+        && options is [] or ["--check", "--output", _]:
+        return await MeasureTransactionsAsync(options is [_, _, var output] ? output : null);
+
+    // Started by 'transactions' in the build with another EF Core.
+    case ["migrate", var connectionString]:
+        Console.WriteLine(JsonSerializer.Serialize(TransactionProbe.Run(connectionString)));
+        return 0;
+
     case ["matrix"]:
-        File.WriteAllText(EvidenceFiles.MatrixPage, LockMatrix.Render(EvidenceFiles.ReadAll()));
+        File.WriteAllText(EvidenceFiles.MatrixPage, LockMatrix.Render(EvidenceFiles.ReadAll(), EvidenceFiles.ReadTransactions()));
         return 0;
 
     default:
@@ -41,6 +53,27 @@ static void PrintSql(LabEngine engine, string version)
         foreach (SqlStep step in engine.GenerateSql(labCase, version).SelectMany(steps => steps))
             Console.WriteLine($"{labCase.Id}: {string.Join("; ", step.Statements.Select(s => s.Text))}");
     }
+}
+
+static async Task<int> MeasureTransactionsAsync(string? checkOutput)
+{
+    TransactionEvidence measured = await TransactionLab.MeasureAsync();
+    if (checkOutput is not null && measured.SaysTheSameAs(EvidenceFiles.ReadTransactions()))
+    {
+        Console.WriteLine("transactions: the same as in the repository.");
+        return 0;
+    }
+
+    string path = checkOutput is null
+        ? EvidenceFiles.TransactionsFile
+        : Path.Combine(checkOutput, "transactions", Path.GetFileName(EvidenceFiles.TransactionsFile));
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    File.WriteAllText(path, measured.ToJson());
+    if (checkOutput is null)
+        return 0;
+
+    Console.Error.WriteLine("transactions: differs from the repository.");
+    return 1;
 }
 
 static async Task<int> MeasureAsync(LabEngine engine, string version, bool check, string output)

@@ -65,6 +65,8 @@ tests/
                                  # generated with dotnet-ef, used as an end-to-end fixture.
   MigrationGuard.Tool.Tests/     # Integration: run the tool against Fixtures' compiled assembly.
   MigrationGuard.LockLab/        # Console program: measures on throwaway databases what operations lock.
+  MigrationGuard.LockLab.Ef9/    # The transaction scenarios of the lab on EF Core 9 and 10.
+  MigrationGuard.LockLab.Ef10/
   MigrationGuard.Evidence.Tests/ # Compares the rules with the recorded measurements, without Docker.
 docs/
   SPEC.md                        # this file
@@ -104,7 +106,8 @@ public interface IMigrationRule
     IEnumerable<Diagnostic> Analyze(MigrationInfo migration, AnalysisContext ctx);
 }
 // MigrationInfo: migration id, type, UpOperations, DownOperations, [SafeToRun] attributes
-// AnalysisContext: ProviderProfile, config, large-table list
+// AnalysisContext: ProviderProfile, config, large-table list, TransactionOf(migration, op) — what runs in
+//             the same transaction, each operation with its migration
 // Diagnostic: RuleId, Severity, MigrationId, Message, SafeAlternative (short text), DocsLink,
 //             Location (SourceLocation: FilePath, Line) — migration.LocationOf(op); when a rule leaves it
 //             out, the engine uses migration.Location, the first line of Up
@@ -173,14 +176,16 @@ not apply to the configured provider stays silent.
     migration. MC0006 is silent only when the principal table is new as well.
 - **MC0004** (Error, PostgreSQL) `AlterColumnOperation` making a column `NOT NULL`:
   full table scan under `ACCESS EXCLUSIVE`. Safe path: `ADD CONSTRAINT ... CHECK (col IS NOT NULL) NOT VALID`
-  → `VALIDATE CONSTRAINT` (weaker lock) → `SET NOT NULL` (PG 12+ uses the valid check
-  to skip the scan) → drop the check.
+  → `VALIDATE CONSTRAINT` in the next migration (weaker lock) → in the one after it, `SET NOT NULL` (PG 12+ uses the
+  valid check to skip the scan) and drop the check.
 - **MC0005** (Error) `AlterColumnOperation` changing the column type — table rewrite,
   except binary-compatible changes (e.g. widening `varchar` length on PostgreSQL is safe;
   `int` → `bigint` is a rewrite). Encode the known-safe list per provider conservatively. Warning when the rewrite
   depends on something the migration does not say (PostgreSQL `timestamp` ↔ `timestamptz`: the session's time zone).
 - **MC0006** (Warning, PostgreSQL) `AddForeignKeyOperation` — validation of existing
-  rows under lock. Safe path: `NOT VALID` + `VALIDATE CONSTRAINT`.
+  rows under lock. Safe path: `NOT VALID`, then `VALIDATE CONSTRAINT` in the next migration.
+  An advice that needs its own transaction (MC0004, MC0006, MC0012) also names `suppressTransaction: true` when the
+  migrations were compiled against EF Core 9, which runs all pending ones in one transaction, or the version is unknown.
 - **MC0011** (Warning) `AddColumnOperation` with `NOT NULL` + default on a large table —
   safe on PostgreSQL 11+ (non-volatile default, metadata-only), a rewrite before that. Default expressions are
   compared as a whole with two closed lists, evaluated once and volatile; anything else "may rewrite".
@@ -190,6 +195,8 @@ not apply to the configured provider stays silent.
 - **MC0007** (Warning) `UpdateDataOperation` / `DeleteDataOperation` / `SqlOperation`
   containing `UPDATE`/`DELETE` mixed with schema changes in one migration — long
   transaction holding schema locks. Safe path: separate, batched, out-of-band data migration.
+  "One migration" means one transaction: a statement outside of it splits the migration, and on EF Core 9 with
+  `--baseline-ref` it spans the pending migrations, which the message then names.
 - **MC0008** (Info) No `lock_timeout` set in a migration touching a large table
   (PostgreSQL: recommend `SET lock_timeout = '5s'` as first op; document the SQL Server
   equivalent `SET LOCK_TIMEOUT`).

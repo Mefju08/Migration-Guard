@@ -20,13 +20,9 @@ internal sealed class DropIndexRule : IMigrationRule
         if (!ctx.Provider.DropIndexLocksTable)
             yield break;
 
-        string? concurrentAnnotation = migration.ProviderPackageVersion?.Major >= ctx.Provider.NonBlockingDropIndexProviderMajorVersion
-            ? ctx.Provider.NonBlockingIndexAnnotation
-            : null;
-
         foreach (MigrationOperation op in Ops.OnExistingTables(migration.UpOperations))
         {
-            if (op is not DropIndexOperation drop || Ops.HasTrueAnnotation(drop, concurrentAnnotation))
+            if (op is not DropIndexOperation drop || Ops.DropsIndexWithoutBlocking(drop, migration, ctx.Provider))
                 continue;
 
             string target = drop.Table is null ? "" : $" on \"{drop.Table}\"";

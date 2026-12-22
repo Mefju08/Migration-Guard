@@ -259,7 +259,7 @@
       ]
     },
     {
-      "id": "mc0004-advice-one-migration",
+      "id": "mc0004-one-migration",
       "steps": [
         {
           "sql": [
@@ -295,7 +295,7 @@
       ]
     },
     {
-      "id": "mc0004-separate-migrations",
+      "id": "mc0004-advice",
       "steps": [
         {
           "sql": [
@@ -1022,7 +1022,7 @@
       ]
     },
     {
-      "id": "mc0006-advice-one-migration",
+      "id": "mc0006-one-migration",
       "steps": [
         {
           "sql": [
@@ -1056,7 +1056,7 @@
       ]
     },
     {
-      "id": "mc0006-separate-migrations",
+      "id": "mc0006-advice",
       "steps": [
         {
           "sql": [
@@ -2090,7 +2090,7 @@
       ]
     },
     {
-      "id": "mc0012-advice-one-migration",
+      "id": "mc0012-one-migration",
       "steps": [
         {
           "sql": [
@@ -2118,7 +2118,7 @@
       ]
     },
     {
-      "id": "mc0012-separate-migrations",
+      "id": "mc0012-advice",
       "steps": [
         {
           "sql": [

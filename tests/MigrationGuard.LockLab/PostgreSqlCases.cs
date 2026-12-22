@@ -101,16 +101,19 @@ public static class PostgreSqlCases
         }),
         Operation("mc0004-drop-not-null", "Make a column nullable", b => b.AlterColumn<int>(
             "quantity", "orders", "integer", nullable: true, oldClrType: typeof(int), oldType: "integer")),
-        Avoids("mc0004-advice-one-migration", "`NOT VALID` and `VALIDATE CONSTRAINT` in one migration",
-            "then VALIDATE CONSTRAINT", b =>
+        Reference("mc0004-one-migration", "`NOT VALID` and `VALIDATE CONSTRAINT` in one migration", b =>
             {
                 b.Sql("ALTER TABLE orders ADD CONSTRAINT ck_orders_note CHECK (note IS NOT NULL) NOT VALID");
                 b.Sql("ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_note");
                 b.Sql("ALTER TABLE orders ALTER COLUMN note SET NOT NULL");
                 b.Sql("ALTER TABLE orders DROP CONSTRAINT ck_orders_note");
             }),
-        new LabCase("mc0004-separate-migrations", "`NOT VALID`, `VALIDATE CONSTRAINT` and `SET NOT NULL` in three migrations",
-            CaseRole.Reference, MakeNotNull("note")),
+        new LabCase("mc0004-advice", "`NOT VALID`, `VALIDATE CONSTRAINT` and `SET NOT NULL` in three migrations",
+            CaseRole.Advice, MakeNotNull("note"))
+        {
+            Advice = AdviceKind.Avoids,
+            AdviceQuote = "VALIDATE CONSTRAINT in the next migration (weaker lock), then SET NOT NULL and drop the CHECK in the one after it",
+        },
 
         // MC0005
         ChangeType<int, long>("int-to-bigint", "quantity", "integer", "bigint"),
@@ -164,13 +167,13 @@ public static class PostgreSqlCases
         }),
         Operation("mc0006-inline", "Create a table with a foreign key to an existing one",
             b => CreateOrderNotes(b, t => t.ForeignKey("fk_order_notes_customers", x => x.order_id, "customers", "id"))),
-        Avoids("mc0006-advice-one-migration", "`NOT VALID` and `VALIDATE CONSTRAINT` in one migration",
-            "VALIDATE CONSTRAINT", b =>
+        Reference("mc0006-one-migration", "`NOT VALID` and `VALIDATE CONSTRAINT` in one migration", b =>
             {
                 b.Sql(ForeignKeyNotValid);
                 b.Sql("ALTER TABLE orders VALIDATE CONSTRAINT fk_orders_customers");
             }),
-        Reference("mc0006-separate-migrations", "`NOT VALID` and `VALIDATE CONSTRAINT` in two migrations",
+        Avoids("mc0006-advice", "`NOT VALID` and `VALIDATE CONSTRAINT` in two migrations",
+            "VALIDATE CONSTRAINT (SHARE UPDATE EXCLUSIVE) in the next migration",
             b => b.Sql(ForeignKeyNotValid),
             b => b.Sql("ALTER TABLE orders VALIDATE CONSTRAINT fk_orders_customers")),
 
@@ -224,13 +227,13 @@ public static class PostgreSqlCases
         }),
         Operation("mc0012-inline", "Create a table with a check constraint",
             b => CreateOrderNotes(b, t => t.CheckConstraint("ck_order_notes_order_id", "order_id > 0"))),
-        Avoids("mc0012-advice-one-migration", "`NOT VALID` and `VALIDATE CONSTRAINT` in one migration",
-            "VALIDATE CONSTRAINT separately", b =>
+        Reference("mc0012-one-migration", "`NOT VALID` and `VALIDATE CONSTRAINT` in one migration", b =>
             {
                 b.Sql(CheckNotValid);
                 b.Sql("ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_quantity");
             }),
-        Reference("mc0012-separate-migrations", "`NOT VALID` and `VALIDATE CONSTRAINT` in two migrations",
+        Avoids("mc0012-advice", "`NOT VALID` and `VALIDATE CONSTRAINT` in two migrations",
+            "VALIDATE CONSTRAINT (SHARE UPDATE EXCLUSIVE) in the next migration",
             b => b.Sql(CheckNotValid),
             b => b.Sql("ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_quantity")),
 

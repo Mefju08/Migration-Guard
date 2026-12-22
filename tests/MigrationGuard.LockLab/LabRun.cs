@@ -7,7 +7,7 @@ namespace MigrationGuard.LockLab;
 /// <summary>One run of the lab: all cases of one engine version, with the EF Core of this build.</summary>
 public static class LabRun
 {
-    public static int EfCoreMajor => Version.Parse(VersionOf(typeof(Migration).Assembly)).Major;
+    public static int EfCoreMajor => Version.Parse(PackageVersion.Of(typeof(Migration).Assembly)).Major;
 
     /// <summary>Null when this EF Core generates the same SQL as the reference for every case.</summary>
     public static async Task<Evidence?> MeasureAsync(LabEngine engine, string version)
@@ -27,9 +27,9 @@ public static class LabRun
             Engine = engine.Name,
             Version = version,
             ServerVersion = lab.ServerVersion,
-            EfCore = VersionOf(typeof(Migration).Assembly),
+            EfCore = PackageVersion.Of(typeof(Migration).Assembly),
             Provider = provider.GetName().Name!,
-            ProviderVersion = VersionOf(provider),
+            ProviderVersion = PackageVersion.Of(provider),
             Cases = results,
         };
     }
@@ -93,7 +93,4 @@ public static class LabRun
 
     private static string OnlyCase(Evidence evidence, string id) =>
         Evidence.CasesToJson(evidence.Cases.Where(result => result.Id == id));
-
-    private static string VersionOf(Assembly assembly) =>
-        assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
 }

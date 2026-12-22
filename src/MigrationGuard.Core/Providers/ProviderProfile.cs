@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
+
 namespace MigrationGuard.Core;
 
 /// <summary>
@@ -13,6 +15,19 @@ public abstract class ProviderProfile
 
     /// <summary>The EF Core <c>Migration.ActiveProvider</c> string used to build the operation model.</summary>
     public abstract string ActiveProvider { get; }
+
+    /// <summary>True when schema changes are part of the migration's transaction, which then keeps their locks until
+    /// it commits. MySQL commits every one of them on its own.</summary>
+    public virtual bool SchemaChangesAreTransactional => false;
+
+    /// <summary>True when EF Core runs the operation outside of the migration's transaction. It commits what was before
+    /// the operation, and what follows gets a new transaction.</summary>
+    public virtual bool RunsOutsideTransaction(MigrationOperation operation, MigrationInfo migration) =>
+        operation is SqlOperation { SuppressTransaction: true };
+
+    /// <summary>The statement in the rule's safe alternative that works only in another transaction than the steps
+    /// before it, or null when there is none. The report then says how to get one on EF Core 9.</summary>
+    public virtual string? AdviceStatementForOwnTransaction(string ruleId) => null;
 
     // MC0003 — CREATE INDEX ------------------------------------------------
     public virtual bool IndexCreationBlocksWrites => false;

@@ -23,6 +23,8 @@ public sealed class SqlServerProfile : ProviderProfile
 
     public override string ActiveProvider => "Microsoft.EntityFrameworkCore.SqlServer";
 
+    public override bool SchemaChangesAreTransactional => true;
+
     // MC0003 — an offline index build (ONLINE = OFF, the default) applies table locks for its duration.
     // Downgraded to Warning: the docs note online index operations are edition-limited, and the exact
     // write-blocking for nonclustered indexes is nuanced. https://learn.microsoft.com/sql/t-sql/statements/create-index-transact-sql

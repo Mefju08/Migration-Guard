@@ -128,7 +128,8 @@ public static class Verdicts
                 $"{labCase.Id}-{i + 1}",
                 migration.Operations(profile.ActiveProvider),
                 downOperations: [],
-                providerPackageVersion: Version.Parse(evidence.ProviderVersion))),
+                providerPackageVersion: Version.Parse(evidence.ProviderVersion),
+                efCoreVersion: Version.Parse(evidence.EfCore))),
         ];
         return
         [
