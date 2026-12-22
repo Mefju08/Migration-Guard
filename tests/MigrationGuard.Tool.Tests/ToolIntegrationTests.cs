@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using MigrationGuard.Core;
 using MigrationGuard.Tool;
 
@@ -178,6 +179,30 @@ public class ToolIntegrationTests
         Assert.Contains("0 not analyzed", output);
         Assert.Contains("note: [SafeToRun] for MC0001 on 20261221224140_DropOrderPayloadBlankReason has no reason", output);
         Assert.Contains("Coverage: rules ran on 32 of 33 operations; 1 raw SQL operation(s) were not analyzed.", output);
+    }
+
+    /// <summary>The README shows abridged reports of these fixtures: "…" stands for what is left out, and the folder of a file is
+    /// shortened. A new fixture, another severity or another version changes them.</summary>
+    [Fact]
+    public void Run_AgainstFixtures_PrintsWhatTheReadmeShows()
+    {
+        (_, string output, _) = Run(new RunOptions
+        {
+            AssemblyPath = FixturesAssemblyPath(),
+            ContextName = "FixturesContext",
+            ConfigPath = WritePostgresConfig(),
+        });
+        // MigrationCheck throws when a migration cannot be read, so its summary has no such number.
+        string reports = output + output.Replace(" 0 not analyzed,", "", StringComparison.Ordinal);
+        string readme = Path.Combine(Path.GetDirectoryName(FixturesAssemblyPath())!, "..", "..", "..", "..", "..", "README.md");
+
+        string[] shown = [.. File.ReadLines(readme)
+            .Select(line => line.Trim().TrimEnd('…').TrimEnd())
+            .Where(line => Regex.IsMatch(line, @"^(MigrationGuard found|Summary:|Coverage:|MC\d{4} (error|warning|info):|at:|safe:|docs:) "))
+            .Select(line => line.StartsWith("at:", StringComparison.Ordinal) ? line[(line.LastIndexOf('/') + 1)..] : line)];
+
+        Assert.Equal(17, shown.Length);
+        Assert.All(shown, line => Assert.Contains(line, reports, StringComparison.Ordinal));
     }
 
     [Fact]

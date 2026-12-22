@@ -20,7 +20,7 @@ Two consumption modes:
    existing test project: `MigrationGuard.Assert<AppDbContext>()`. This is the
    **primary, guaranteed-to-work path**, because the migrations assembly is already
    loaded in the test process.
-2. **Global tool** (`dotnet migration-check`) — standalone CLI for CI pipelines.
+2. **Global tool** (`migration-check`; as a local tool `dotnet migration-check`) — standalone CLI for CI pipelines.
    Loads the user's compiled migrations assembly via `AssemblyLoadContext`.
    This is the risky path — hence Phase 0.
 
@@ -93,7 +93,7 @@ MigrationGuard.Assert<AppDbContext>(o =>
 });
 
 // CLI
-// dotnet migration-check --assembly bin/Debug/net8.0/MyApp.dll \
+// migration-check --assembly bin/Debug/net8.0/MyApp.dll \
 //     --context AppDbContext --config migrationguard.json
 ```
 

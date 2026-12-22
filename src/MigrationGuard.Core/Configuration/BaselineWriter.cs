@@ -20,7 +20,7 @@ public static class BaselineWriter
             JsonOptions);
 
         return "// Migrations that existed before MigrationGuard was adopted — every rule skips them.\n" +
-               "// Regenerate: dotnet migration-check --write-baseline <path>, or MigrationCheck.WriteBaseline<TContext>(path).\n" +
+               "// Regenerate: migration-check --write-baseline <path>, or MigrationCheck.WriteBaseline<TContext>(path).\n" +
                ids + "\n";
     }
 }
