@@ -6,89 +6,109 @@ using MigrationGuard.Tool;
 namespace MigrationGuard.Corpus;
 
 /// <summary>
-/// Reads the migrations of one DbContext with the tool's own pipeline and describes them. The tool keeps the
-/// migrations it read to itself, so a rule that reports nothing records them.
+/// Reads the migrations of one DbContext with the tool's own pipeline and describes them. The report of the tool does
+/// not say which operation a finding is about, so the findings are computed here, and then they have to be the ones of
+/// the released tool (<see cref="ReleasedTool"/>).
 /// </summary>
 internal static partial class ContextAnalysis
 {
-    /// <summary>How the error starts when a rule failed: the context then has no findings, but it is not clean.</summary>
+    /// <summary>How the error starts when the findings cannot be trusted: a rule failed, or the released tool reports
+    /// something else. The context can then have no findings, but it is not clean.</summary>
     public const string AnalysisFailed = "analysis failed";
 
     public static ContextResult Run(string assemblyPath, string context, string engine, string repository)
     {
-        var recorder = new Recorder();
-        var error = new StringWriter();
-        IReadOnlySet<string> ids;
         string scratch = Directory.CreateTempSubdirectory("corpus-").FullName;
         try
         {
-            string config = Path.Combine(scratch, "migrationguard.json");
-            string baseline = Path.Combine(scratch, "baseline.json");
-            File.WriteAllText(config, $$"""{ "provider": "{{engine}}" }""");
-
-            ToolRunner.Run(Options(baseline: null), TextWriter.Null, error, new MigrationAnalyzer([recorder]));
-            // The only command that lists the migrations that cannot be read.
-            int listed = ToolRunner.Run(Options(baseline), TextWriter.Null, TextWriter.Null);
-            ids = listed == 0 ? BaselineLoader.Load(baseline) : new HashSet<string>();
-
-            RunOptions Options(string? baseline) => new()
-            {
-                AssemblyPath = assemblyPath,
-                ContextName = context,
-                ConfigPath = config,
-                Format = "sarif", // the failures go to the error output
-                WriteBaselinePath = baseline,
-                WorkingDirectory = repository,
-            };
+            return Run(assemblyPath, context, engine, repository, scratch);
         }
         finally
         {
             Directory.Delete(scratch, recursive: true);
         }
+    }
 
-        List<string> errors = [.. Describe(error.ToString())];
+    private static ContextResult Run(string assemblyPath, string context, string engine, string repository, string scratch)
+    {
+        IReadOnlyList<RunConfiguration> configurations = RunConfiguration.Of(engine);
+        string baseline = Path.Combine(scratch, "baseline.json");
+        string config = Path.Combine(scratch, "migrationguard.json");
+        string defaults = configurations[0].ToJson([]);
+        File.WriteAllText(config, defaults);
+
+        var recorder = new Recorder();
+        var error = new StringWriter();
+        ToolRunner.Run(Options(baseline: null), TextWriter.Null, error, new MigrationAnalyzer([recorder]));
+        // The only command that lists the migrations that cannot be read.
+        int listed = ToolRunner.Run(Options(baseline), TextWriter.Null, TextWriter.Null);
+        IReadOnlySet<string> ids = listed == 0 ? BaselineLoader.Load(baseline) : new HashSet<string>();
+
+        var errors = new List<string>(Describe(error.ToString()));
         IReadOnlyList<MigrationInfo> migrations = recorder.Migrations;
+        string[] tables = [.. migrations
+            .SelectMany(migration => migration.UpOperations)
+            .Select(operation => OperationShape.TableOf(operation)?.Name)
+            .OfType<string>()];
+        string[] unreadable = [.. ids.Except(migrations.Select(migration => migration.Id)).Order(StringComparer.Ordinal)];
+        bool everythingRead = errors.Count == 0 && unreadable.Length == 0;
         var files = new RepositoryPaths(repository);
 
-        IReadOnlyList<Finding> findings = [], withLargeTables = [];
-        IReadOnlyDictionary<string, int> unanalyzedSql = new Dictionary<string, int>();
-        if (recorder.Provider is { } provider)
+        var runs = new List<RunResult>();
+        foreach (RunConfiguration configuration in configurations)
         {
-            string[] tables = [.. migrations
-                .SelectMany(migration => migration.UpOperations)
-                .OfType<ITableMigrationOperation>()
-                .Select(operation => operation.Table)
-                .Where(table => table is not null)];
+            string json = configuration.ToJson(tables);
+            File.WriteAllText(config, json);
+
+            IReadOnlyList<Finding> findings = [];
             try
             {
-                findings = Findings(migrations, new AnalysisContext(provider), files);
-                withLargeTables = Findings(migrations, new AnalysisContext(provider, tables), files);
-                unanalyzedSql = migrations.ToDictionary(
-                    migration => migration.Id,
-                    migration => new MigrationAnalyzer([]).Analyze([migration], new AnalysisContext(provider)).UnanalyzedSqlCount);
+                findings = Findings(migrations, ConfigLoader.Parse(json).CreateContext(), files);
             }
             catch (Exception ex)
             {
                 // The tool ends here too. The project stays in the corpus as one it cannot analyze.
                 errors.Insert(0, $"{AnalysisFailed}: {ex.GetType().Name}");
             }
+
+            runs.Add(new RunResult(configuration.Edition, configuration.LargeTables, findings));
+            ReleasedTool released = ReleasedTool.Run(assemblyPath, context, config, repository);
+            if (!IsSame(released, findings, everythingRead))
+                errors.Insert(0, $"{AnalysisFailed}: the released tool reports something else");
+            errors.AddRange(Describe(released.Error).Except(errors));
         }
 
+        AnalysisContext withoutRules = ConfigLoader.Parse(defaults).CreateContext();
         return new ContextResult(
             context,
             engine,
             migrations.FirstOrDefault()?.EfCoreVersion?.ToString(),
             migrations.FirstOrDefault()?.ProviderPackageVersion?.ToString(),
-            NeedsAspNetCore: false,
-            errors,
-            [.. ids.Except(migrations.Select(migration => migration.Id)).Order(StringComparer.Ordinal)],
+            [.. errors.Distinct().Take(ResultCheck.MaxErrors)],
+            unreadable,
             [.. migrations.Select(migration => new MigrationResult(
                 migration.Id,
                 migration.Location is { } location ? files.Relative(location.FilePath) : null,
                 [.. migration.UpOperations.Select(operation => operation.GetType().Name)],
-                unanalyzedSql.GetValueOrDefault(migration.Id)))],
-            findings,
-            withLargeTables);
+                new MigrationAnalyzer([]).Analyze([migration], withoutRules).UnanalyzedSqlCount))],
+            runs);
+
+        RunOptions Options(string? baseline) => new()
+        {
+            AssemblyPath = assemblyPath,
+            ContextName = context,
+            ConfigPath = config,
+            Format = "sarif", // the failures go to the error output
+            WriteBaselinePath = baseline,
+            WorkingDirectory = repository,
+        };
+    }
+
+    private static bool IsSame(ReleasedTool released, IReadOnlyList<Finding> findings, bool everythingRead)
+    {
+        int exitCode = !everythingRead ? 2 : findings.Any(finding => finding.Severity == Severity.Error) ? 1 : 0;
+        return released.ExitCode == exitCode
+            && released.Findings.SequenceEqual(findings.Select(f => (f.Rule, f.Severity, f.Migration, f.File, f.Line)));
     }
 
     /// <summary>
@@ -122,7 +142,9 @@ internal static partial class ContextAnalysis
                     (operation is { } index ? migration.LocationOf(migration.UpOperations[index]) : null) ?? migration.Location;
                 string? file = location is null ? null : files.Relative(location.FilePath);
                 return new Finding(
-                    diagnostic.RuleId, diagnostic.Severity, diagnostic.MigrationId, operation, file, file is null ? null : location!.Line);
+                    diagnostic.RuleId, diagnostic.Severity, diagnostic.MigrationId, operation,
+                    OperationShape.Of(diagnostic, migration, operation, context),
+                    file, file is null ? null : location!.Line);
             }),
         ];
     }
@@ -158,12 +180,9 @@ internal static partial class ContextAnalysis
 
         public IReadOnlyList<MigrationInfo> Migrations => _migrations;
 
-        public ProviderProfile? Provider { get; private set; }
-
         public IEnumerable<Diagnostic> Analyze(MigrationInfo migration, AnalysisContext ctx)
         {
             _migrations.Add(migration);
-            Provider = ctx.Provider;
             return [];
         }
     }

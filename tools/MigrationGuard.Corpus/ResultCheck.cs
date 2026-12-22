@@ -76,12 +76,21 @@ internal static partial class ResultCheck
             Require(migration.UnanalyzedSql >= 0 && migration.UnanalyzedSql <= migration.Operations.Count, "number of raw SQL operations");
         }
 
-        foreach (Finding? finding in context.Findings.Concat(context.FindingsWithLargeTables))
+        IReadOnlyList<RunConfiguration> configurations = RunConfiguration.Of(context.Engine);
+        Require(context.Runs.Count == configurations.Count, "number of runs");
+        foreach ((RunResult? run, RunConfiguration wanted) in context.Runs.Zip(configurations))
+        {
+            Require(run is not null, "run");
+            Require(run.Edition == wanted.Edition && run.LargeTables == wanted.LargeTables, "configuration of a run");
+        }
+
+        foreach (Finding? finding in context.Runs.SelectMany(run => run.Findings))
         {
             Require(finding is not null && RuleIds.All.Contains(finding.Rule), "rule of a finding");
             Require(Enum.IsDefined(finding.Severity), "severity of a finding");
             Require(operations.TryGetValue(finding.Migration, out int count), "migration of a finding");
             Require(finding.Operation is null || (finding.Operation >= 0 && finding.Operation < count), "operation of a finding");
+            Require(OperationShape.Form().IsMatch(finding.Shape), "shape of a finding");
             Require(IsFile(finding.File), "file of a finding");
             Require(finding.Line is null or > 0, "line of a finding");
         }

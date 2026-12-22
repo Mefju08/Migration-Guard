@@ -13,6 +13,8 @@ internal static class Program
           check <manifest.json> <project> <result.json> <checked.json>     writes the result again when it is valid
           summary <manifest.json> <directory with results> <project>...  prints Markdown
           analyzed <manifest.json> <directory with results> <project>    exit code 0 when every DbContext was analyzed
+          report <manifest.json> <directory with results> <directory with verdicts>
+                                                                         prints Markdown when every shape has a verdict
         """;
 
     private static int Main(string[] args)
@@ -39,6 +41,10 @@ internal static class Program
 
                 case ["analyzed", var manifest, var directory, var project]:
                     return RunSummary.IsAnalyzed(Manifest.Load(manifest), directory, project) ? 0 : 1;
+
+                case ["report", var manifest, var directory, var verdicts]:
+                    Console.Write(CorpusReport.Render(Manifest.Load(manifest), directory, Verdicts.Load(verdicts)));
+                    return 0;
 
                 default:
                     Console.Error.WriteLine(Usage);

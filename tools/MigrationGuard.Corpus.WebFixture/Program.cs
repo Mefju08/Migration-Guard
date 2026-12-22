@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -26,6 +27,22 @@ public sealed class Scope : IServiceScope
 public class WebContext(DbContextOptions<WebContext> options) : DbContext(options);
 
 public class ExitContext(DbContextOptions<ExitContext> options) : DbContext(options);
+
+public class SplitContext(DbContextOptions<SplitContext> options) : DbContext(options);
+
+/// <summary>Another migration for the tool than for the runner of the corpus.</summary>
+[DbContext(typeof(SplitContext))]
+[Migration("20261222120000_LooksAtItsHost")]
+public class LooksAtItsHost : Migration
+{
+    protected override void Up(MigrationBuilder migrationBuilder)
+    {
+        if (Assembly.GetEntryAssembly()?.GetName().Name == "MigrationGuard.Tool")
+            migrationBuilder.DropColumn("Legacy", "Orders");
+        else
+            migrationBuilder.AddColumn<int>("Count", "Orders", nullable: true);
+    }
+}
 
 [DbContext(typeof(ExitContext))]
 [Migration("20261222120000_Exits")]
