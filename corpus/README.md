@@ -75,7 +75,8 @@ A shape is the kind of the operation with the features that decide the verdict, 
 `AddColumnOperation; default=now(); message=5d41402a; table=existing; type=date`. A type or a default that is not a well-known one is written as
 a hash, so that it is told apart but not shown.
 [`OperationShape.cs`](../tools/MigrationGuard.Corpus/OperationShape.cs) has the features of every rule. A rule that
-depends on something new needs a new feature there. `message` is a hash of what the rule says, without the names in it:
+depends on something new needs a new feature there. The same holds when both readers say that findings of one shape differ:
+the feature is added, and new readers read the shapes that changed. When only the two readings differ, nobody reads again. `message` is a hash of what the rule says, without the names in it:
 when the text of a rule changes, its old verdicts do not fit any more and have to be given again.
 
 One migration that renames sixty columns says as much about a rule as one that renames a single column. So
