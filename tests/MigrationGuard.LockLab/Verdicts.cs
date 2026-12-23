@@ -113,7 +113,7 @@ public static class Verdicts
     private static bool IsRisk(LabCase labCase, StepResult step) => labCase.RuleId switch
     {
         _ when BreaksPreviousVersion(labCase.RuleId) => step.BreaksPreviousVersion == true,
-        RuleIds.MC0006 => step.BlocksWrites,
+        RuleIds.MC0006 when !labCase.HasNoLighterWay => step.BlocksWrites,
         RuleIds.MC0018 when !labCase.HasNoLighterWay => step.BlocksReads || step.BlocksWrites,
         _ => step.RewritesTable == true || BlocksForLong(step),
     };
@@ -152,18 +152,19 @@ public static class Verdicts
     {
         MigrationInfo[] migrations =
         [
-            .. labCase.Migrations.Where(migration => migration.Measured).Select((migration, i) => new MigrationInfo(
+            .. labCase.Migrations.Select((migration, i) => new MigrationInfo(
                 $"{labCase.Id}-{i + 1}",
                 migration.Operations(profile.ActiveProvider),
                 downOperations: [],
                 providerPackageVersion: Version.Parse(evidence.ProviderVersion),
                 efCoreVersion: Version.Parse(evidence.EfCore))),
         ];
+        HashSet<string> measured = [.. migrations.Zip(labCase.Migrations).Where(pair => pair.Second.Measured).Select(pair => pair.First.Id)];
         return
         [
             .. MigrationAnalyzer.CreateDefault()
                 .Analyze(migrations, new AnalysisContext(profile, LargeTables))
-                .Diagnostics.Where(d => d.RuleId == ruleId),
+                .Diagnostics.Where(d => d.RuleId == ruleId && measured.Contains(d.MigrationId)),
         ];
     }
 

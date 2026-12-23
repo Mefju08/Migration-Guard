@@ -70,14 +70,36 @@ public class NewTableTests
 
     [Theory]
     [InlineData("Notes", "Kinds", 0)]
-    [InlineData("Notes", "Customers", 1)] // writes to the existing parent are blocked, too
+    [InlineData("Notes", "Customers", 0)] // no rows to check, and the short lock on the parent has no lighter way (MC0008)
     [InlineData("Orders", "Kinds", 1)]
-    public void Analyze_ForeignKey_IsSilentOnlyWhenBothTablesAreNew(string table, string principalTable, int expected)
+    [InlineData("Orders", "Customers", 1)]
+    public void Analyze_ForeignKey_IsReportedWhenTheTableWithItHasRows(string table, string principalTable, int expected)
     {
         MigrationInfo migration = Build.Migration("001_Fk",
             [Build.CreateTable("Notes"), Build.CreateTable("Kinds"), Build.AddForeignKey(table, "FK_a", principalTable)]);
 
         Assert.Equal(expected, new AddForeignKeyRule().Analyze(migration, Context).Count());
+    }
+
+    [Theory]
+    [InlineData("INSERT INTO \"Notes\" SELECT * FROM \"Orders\"", Severity.Warning)] // these rows are checked, too
+    [InlineData("INSERT INTO \"Notebooks\" SELECT * FROM \"Orders\"", null)]
+    public void Analyze_ForeignKeyOfANewTableThatSqlFills_IsReported(string sql, Severity? expected)
+    {
+        MigrationInfo migration = Build.Migration("002_Fk",
+            [Build.CreateTable("Notes"), Build.Sql(sql), Build.AddForeignKey("Notes", "FK_a", "Customers")]);
+
+        Assert.Equal(expected, new AddForeignKeyRule().Analyze(migration, Context).SingleOrDefault()?.Severity);
+    }
+
+    [Fact]
+    public void Analyze_ForeignKeyOfANewTableThatSqlFilledUnderItsFirstName_IsReported()
+    {
+        MigrationInfo migration = Build.Migration("001_New",
+            [Build.CreateTable("NewNotes"), Build.Sql("INSERT INTO \"NewNotes\" SELECT * FROM \"Old\""), Build.RenameTable("NewNotes", "Notes"),
+                Build.AddForeignKey("Notes", "FK_a", "Customers")]);
+
+        Assert.Equal(Severity.Warning, Assert.Single(new AddForeignKeyRule().Analyze(migration, Context)).Severity);
     }
 
     [Fact]

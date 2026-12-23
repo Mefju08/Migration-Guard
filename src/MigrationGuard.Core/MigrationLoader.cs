@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
+using MigrationGuard.Core.Release;
 
 namespace MigrationGuard.Core;
 
@@ -75,7 +76,13 @@ public static class MigrationLoader
     }
 
     /// <summary>Instantiates one migration and reads its operation model via <paramref name="activeProvider"/>.</summary>
-    public static MigrationInfo Read(Type migrationType, string activeProvider)
+    public static MigrationInfo Read(Type migrationType, string activeProvider) =>
+        Read(migrationType, activeProvider, MigrationModelReader.Read);
+
+    /// <param name="readModel">Reads the model of a migration with the EF Core it was scaffolded with. Called only when a
+    /// rule needs what the operations do not say.</param>
+    internal static MigrationInfo Read(
+        Type migrationType, string activeProvider, Func<Type, IReadOnlyList<ModelTable>> readModel)
     {
         ArgumentNullException.ThrowIfNull(migrationType);
         ArgumentNullException.ThrowIfNull(activeProvider);
@@ -95,7 +102,10 @@ public static class MigrationLoader
             ReferencedVersion(references, activeProvider),
             UpMethod.FirstLine(migrationType),
             locations,
-            ReferencedVersion(references, "Microsoft.EntityFrameworkCore.Relational"));
+            ReferencedVersion(references, "Microsoft.EntityFrameworkCore.Relational"))
+        {
+            ReadTargetModel = () => readModel(migrationType),
+        };
     }
 
     /// <summary>

@@ -75,7 +75,7 @@ public static class MySqlCases
         {
             CreateOrderNotes(b);
             AddForeignKey(b, "order_notes", "order_id");
-        }),
+        }) with { HasNoLighterWay = true },
         Operation("mc0006-new-tables", "Add a foreign key between two tables from the same migration", b =>
         {
             CreateOrderNotes(b);
@@ -84,7 +84,7 @@ public static class MySqlCases
             b.AddForeignKey("fk_order_notes_note_kinds", "order_notes", "order_id", "note_kinds", principalColumn: "id");
         }),
         Operation("mc0006-inline", "Create a table with a foreign key to an existing one",
-            b => CreateOrderNotes(b, t => t.ForeignKey("fk_order_notes_customers", x => x.order_id, "customers", "id"))),
+            b => CreateOrderNotes(b, t => t.ForeignKey("fk_order_notes_customers", x => x.order_id, "customers", "id"))) with { HasNoLighterWay = true },
         Organizational("mc0006-advice", "A low-traffic window", "low-traffic window"),
 
         // MC0011

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
+using MigrationGuard.Core.Release;
 
 namespace MigrationGuard.Core;
 
@@ -10,6 +11,7 @@ namespace MigrationGuard.Core;
 public sealed class MigrationInfo
 {
     private readonly IReadOnlyDictionary<MigrationOperation, SourceLocation>? _operationLocations;
+    private readonly Lazy<IReadOnlyList<ModelTable>> _targetModel;
 
     public MigrationInfo(
         string id,
@@ -29,6 +31,7 @@ public sealed class MigrationInfo
         EfCoreVersion = efCoreVersion;
         Location = location;
         _operationLocations = operationLocations;
+        _targetModel = new Lazy<IReadOnlyList<ModelTable>>(TargetModelOrNothing);
     }
 
     /// <summary>Migration id, e.g. <c>"20260716152343_AddUserIndex"</c>.</summary>
@@ -58,11 +61,37 @@ public sealed class MigrationInfo
     /// without readable debug symbols).</summary>
     public SourceLocation? Location { get; }
 
+    /// <summary>Reads the tables of the model after this migration; null when there is none (hand-built migrations).</summary>
+    internal Func<IReadOnlyList<ModelTable>>? ReadTargetModel { get; init; }
+
     /// <summary>The statement in <c>Up</c> that added <paramref name="operation"/>, or null when unknown.</summary>
     public SourceLocation? LocationOf(MigrationOperation operation)
     {
         ArgumentNullException.ThrowIfNull(operation);
         return _operationLocations?.GetValueOrDefault(operation);
+    }
+
+    /// <summary>The store type of a column after this migration, or null when the model does not tell it.</summary>
+    internal string? TypeInTargetModel(string? schema, string table, string column)
+    {
+        // An operation has no schema for a table in the default one.
+        ModelTable[] tables =
+            [.. _targetModel.Value.Where(t => Ops.MayBeSameTable((t.Schema, t.Name), (schema, table)))];
+        return tables is [var only] ? only.Columns.FirstOrDefault(c => c.Name == column)?.Type : null;
+    }
+
+    /// <summary>The model only adds detail to a finding. Without it the type stays unknown, which the rules say, so a mapping
+    /// the reader does not know must not end the analysis.</summary>
+    private IReadOnlyList<ModelTable> TargetModelOrNothing()
+    {
+        try
+        {
+            return ReadTargetModel?.Invoke() ?? [];
+        }
+        catch (Exception)
+        {
+            return [];
+        }
     }
 
     /// <summary>

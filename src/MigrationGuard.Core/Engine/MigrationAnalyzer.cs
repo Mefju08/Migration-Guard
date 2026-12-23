@@ -49,6 +49,7 @@ public sealed class MigrationAnalyzer
         ArgumentNullException.ThrowIfNull(migrations);
         ArgumentNullException.ThrowIfNull(ctx);
         options ??= new AnalysisOptions();
+        ctx = ctx.WithHistory(migrations);
         MigrationInfo[] pending = [.. migrations.Where(migration => !options.Baseline.Contains(migration.Id))];
         if (options.DeployedTogether)
             ctx = ctx.ForDeploymentOf(pending);

@@ -200,8 +200,7 @@ public static partial class SqlServerCases
         // MC0004
         Operation("mc0004-set-not-null", "Make a column NOT NULL", b => SetNotNull(b, "orders", "note", "nvarchar(100)")),
         Operation("mc0004-as-scaffolded", "The same with the `defaultValue` that `migrations add` writes",
-            b => b.AlterColumn<string>("note", "orders", "nvarchar(100)", nullable: false, defaultValue: "",
-                oldClrType: typeof(string), oldType: "nvarchar(100)", oldNullable: true)),
+            b => SetNotNullWithDefault(b, "orders", "note", "nvarchar(100)")),
         Operation("mc0004-new-table", "Make a column of a table from the same migration NOT NULL", b =>
         {
             CreateOrderNotes(b);
@@ -237,7 +236,7 @@ public static partial class SqlServerCases
         {
             CreateOrderNotes(b);
             AddForeignKey(b, "order_notes", "order_id");
-        }),
+        }) with { HasNoLighterWay = true },
         Operation("mc0006-new-tables", "Add a foreign key between two tables from the same migration", b =>
         {
             CreateOrderNotes(b);
@@ -246,7 +245,7 @@ public static partial class SqlServerCases
             b.AddForeignKey("fk_order_notes_note_kinds", "order_notes", "order_id", "note_kinds", principalColumn: "id");
         }),
         Operation("mc0006-inline", "Create a table with a foreign key to an existing one",
-            b => CreateOrderNotes(b, t => t.ForeignKey("fk_order_notes_customers", x => x.order_id, "customers", "id"))),
+            b => CreateOrderNotes(b, t => t.ForeignKey("fk_order_notes_customers", x => x.order_id, "customers", "id"))) with { HasNoLighterWay = true },
         MovesCost("mc0006-advice", "`WITH NOCHECK`, then `WITH CHECK CHECK CONSTRAINT` in the next migration", "this second step takes the same lock and reads every row",
             b => b.Sql("ALTER TABLE orders WITH NOCHECK ADD CONSTRAINT fk_orders_customers FOREIGN KEY (customer_id) REFERENCES customers (id)"),
             b => b.Sql("ALTER TABLE orders WITH CHECK CHECK CONSTRAINT fk_orders_customers")),

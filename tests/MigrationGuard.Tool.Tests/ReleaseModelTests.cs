@@ -106,6 +106,18 @@ public class ReleaseModelTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Versions))]
+    public void Read_NamesTheTypeOfAColumn(string version)
+    {
+        ModelTable customers = ReadModel(ReleaseFixture.AssemblyPath(version), ReleaseFixture.Id(version, "Shop", "InitialCreate"))
+            .Single(table => table.Name == "Customers");
+
+        Assert.Equal(
+            ["Bio text", "Id integer", "Name text", "Notes text"],
+            customers.Columns.Select(column => $"{column.Name} {column.Type}").Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public void Read_TargetWithoutEfCore_FailsInsteadOfUsingTheOneOfTheTool()
     {
@@ -130,6 +142,30 @@ public class ReleaseModelTests
         InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => MigrationModelReader.Read(migration));
 
         Assert.Equal($"the model has no column for the property {property}", ex.Message);
+    }
+
+    [Fact]
+    public void Read_ModelThatNamesNoType_LeavesItOut()
+    {
+        ModelTable customers = Assert.Single(MigrationModelReader.Read(typeof(UntypedModel)));
+
+        Assert.Equal([null, null], customers.Columns.Select(column => column.Type));
+    }
+
+    /// <summary>EF Core 2 wrote only the types that the project chose.</summary>
+    private sealed class UntypedModel : Migration
+    {
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+        }
+
+        protected override void BuildTargetModel(ModelBuilder modelBuilder) => modelBuilder.Entity("Shop.Customer", customer =>
+        {
+            customer.Property<int>("Id");
+            customer.Property<string>("Bio");
+            customer.HasKey("Id");
+            customer.ToTable("Customers");
+        });
     }
 
     /// <summary>Stands for a mapping of a later EF Core: the property has no column that this version can name.</summary>

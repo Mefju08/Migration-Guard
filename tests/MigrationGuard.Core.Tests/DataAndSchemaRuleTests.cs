@@ -82,7 +82,6 @@ public class DataAndSchemaRuleTests
             [Build.AddColumn("Users", "Age"), Build.Sql("CREATE INDEX CONCURRENTLY ix ON users (age)", suppressTransaction: true), Build.UpdateData("Users")]);
 
         Assert.DoesNotContain("schema", Assert.Single(_rule.Analyze(migration, Build.PostgreSql())).Message);
-        Assert.Contains("schema locks", Assert.Single(_rule.Analyze(migration, Build.MySql())).Message);
     }
 
     [Fact]
@@ -140,7 +139,6 @@ public class DataAndSchemaRuleTests
         Assert.Equal(Severity.Warning, together.Severity);
         Assert.Contains("001_AddAge", together.Message);
         Assert.Contains("EF Core 9", together.Message);
-        // Also true when the schema change comes after the data change.
         Assert.Contains("schema locks are held until all of them are done", together.Message);
         Assert.DoesNotContain("001_AddAge", unknown.Message);
     }
@@ -183,6 +181,111 @@ public class DataAndSchemaRuleTests
             deployedTogether: true);
 
         Assert.Contains("\"001_AddAge\" and of this migration", diagnostic.Message);
+    }
+
+    [Fact]
+    public void Analyze_DataChangeBeforeTheSchemaChange_HoldsNoSchemaLock()
+    {
+        // Locks are taken one after another, so the UPDATE is done before the first schema lock.
+        MigrationInfo migration = Build.Migration("018_Before", [Build.UpdateData("Users"), Build.AddColumn("Users", "Age")]);
+
+        foreach (AnalysisContext context in new[] { Build.PostgreSql(), Build.SqlServer() })
+        {
+            string message = Assert.Single(_rule.Analyze(migration, context)).Message;
+            Assert.DoesNotContain("schema", message);
+            Assert.Contains("row locks for the whole transaction", message);
+        }
+    }
+
+    [Fact]
+    public void Analyze_PendingMigrationsOnEfCore9_SchemaChangeInTheNextOne_IsNotMentioned()
+    {
+        AnalysisResult result = new MigrationAnalyzer([_rule]).Analyze(
+            [
+                Build.MigrationOnEfCore(9, "001_Backfill", Build.UpdateData("Users")),
+                Build.MigrationOnEfCore(9, "002_AddAge", Build.AddColumn("Users", "Age")),
+            ],
+            Build.PostgreSql(),
+            new AnalysisOptions { DeployedTogether = true });
+
+        Assert.DoesNotContain("schema", Assert.Single(result.Diagnostics).Message);
+    }
+
+    [Fact]
+    public void Analyze_OnlyNewTablesChangeBefore_HoldsNoSchemaLock()
+    {
+        MigrationInfo migration = Build.Migration("019_New", [Build.CreateTable("Kinds"), Build.UpdateData("Users")]);
+
+        Assert.DoesNotContain("schema", Assert.Single(_rule.Analyze(migration, Build.PostgreSql())).Message);
+    }
+
+    [Fact]
+    public void Analyze_NewTableWithAForeignKeyToAnExistingOne_HoldsItsLock()
+    {
+        CreateTableOperation orders = Build.CreateTable("Orders");
+        orders.ForeignKeys.Add(Build.AddForeignKey("Orders", "FK_Orders_Users", "Users"));
+        MigrationInfo migration = Build.Migration("020_Parent", [orders, Build.UpdateData("Orders")]);
+
+        Assert.Contains("schema locks", Assert.Single(_rule.Analyze(migration, Build.PostgreSql())).Message);
+    }
+
+    [Fact]
+    public void Analyze_DataChangeOnATableOfTheSameMigration_IsReportedOnlyWhileItHoldsAnotherLock()
+    {
+        MigrationInfo alone = Build.Migration("021_NewTable", [Build.CreateTable("Kinds"), Build.UpdateData("Kinds")]);
+        MigrationInfo locked = Build.Migration(
+            "022_NewTable", [Build.CreateTable("Kinds"), Build.AddColumn("Users", "Age"), Build.UpdateData("Kinds")]);
+
+        Assert.All(new[] { Build.PostgreSql(), Build.SqlServer() }, context => Assert.Empty(_rule.Analyze(alone, context)));
+        Assert.Contains("schema locks", Assert.Single(_rule.Analyze(locked, Build.PostgreSql())).Message);
+    }
+
+    [Fact]
+    public void Analyze_SecondDataChangeHoldsTheSchemaLock_ReportsThatOne()
+    {
+        UpdateDataOperation first = Build.UpdateData("Users");
+        UpdateDataOperation second = Build.UpdateData("Users");
+        var location = new SourceLocation("m.cs", 20);
+        var migration = new MigrationInfo(
+            "023_Between",
+            [first, Build.AddColumn("Users", "Age"), second],
+            [],
+            operationLocations: new Dictionary<MigrationOperation, SourceLocation> { [first] = new("m.cs", 10), [second] = location });
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.SqlServer()));
+
+        Assert.Contains("schema locks", diagnostic.Message);
+        Assert.Equal(location, diagnostic.Location);
+    }
+
+    public static TheoryData<MigrationOperation[]> MixedOnMySql =>
+    [
+        [Build.AddColumn("Users", "Age"), Build.UpdateData("Users")],
+        [Build.UpdateData("Users"), Build.AddColumn("Users", "Age")],
+        [Build.CreateTable("Kinds"), Build.UpdateData("Users")],
+    ];
+
+    [Theory]
+    [MemberData(nameof(MixedOnMySql))]
+    public void Analyze_MixedOnMySql_SaysThatNothingIsRolledBack(MigrationOperation[] up)
+    {
+        // MySQL commits before and after every schema change, so no lock of one is held.
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(Build.Migration("024_MySql", up), Build.MySql()));
+
+        Assert.Equal(Severity.Warning, diagnostic.Severity);
+        Assert.DoesNotContain("schema locks", diagnostic.Message);
+        Assert.Contains("MySQL commits at every schema change", diagnostic.Message);
+        Assert.Contains("the next deployment runs them again", diagnostic.Message);
+    }
+
+    [Fact]
+    public void Analyze_DataChangeInTheBodyOfARoutine_OnSqlServer()
+    {
+        // From the corpus: creating a procedure changes no data. Its body ends with the batch.
+        const string procedure = "-- maintenance\nCREATE OR ALTER PROCEDURE dbo.Purge AS\nBEGIN\n  SET NOCOUNT ON;\n  DELETE FROM dbo.Log;\nEND";
+
+        Assert.Empty(_rule.Analyze(Build.Migration("025_Body", [Build.Sql(procedure)]), Build.SqlServer()));
+        Assert.Single(_rule.Analyze(Build.Migration("026_After", [Build.Sql(procedure + "\r\nGO\r\nUPDATE dbo.Log SET Kind = 1")]), Build.SqlServer()));
     }
 
     private Diagnostic AnalyzeAll(MigrationInfo[] migrations, bool deployedTogether) =>

@@ -142,6 +142,7 @@ public class MigrationCheckEndToEndTests
                  .Severity(RuleIds.MC0003, Severity.Warning)
                  .Severity(RuleIds.MC0004, Severity.Warning)
                  .Severity(RuleIds.MC0005, Severity.Warning)
+                 .Severity(RuleIds.MC0006, Severity.Warning)
                  .Severity(RuleIds.MC0012, Severity.Warning)
                  .Severity(RuleIds.MC0013, Severity.Warning)
                  .Severity(RuleIds.MC0014, Severity.Warning)

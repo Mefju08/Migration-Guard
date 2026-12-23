@@ -149,6 +149,7 @@ internal static class ToolRunner
         var migrations = new List<MigrationInfo>();
         var failures = new List<string>();
         string? failureHint = null;
+        var models = new ReleaseModelLoadContext(loadContext);
         foreach (Type type in migrationTypes)
         {
             if (baseline.Contains(MigrationLoader.MigrationIdOf(type)))
@@ -159,7 +160,7 @@ internal static class ToolRunner
 
             try
             {
-                migrations.Add(MigrationLoader.Read(type, config.Provider.ActiveProvider));
+                migrations.Add(MigrationLoader.Read(type, config.Provider.ActiveProvider, migration => models.Read(migration.FullName!)));
             }
             catch (Exception ex)
             {
