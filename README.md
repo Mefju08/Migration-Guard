@@ -467,11 +467,12 @@ small table their operations are harmless: MC0011 (adding a NOT NULL column with
 | [MC0015](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0015.md) | Error (PG, SQL Server) | Adding a unique constraint (index build under the strongest lock) |
 | [MC0016](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0016.md) | Warning (PG) | Adding a `json` column (docs recommend `jsonb`) |
 | [MC0017](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0017.md) | Info | Non-unique index over more than three columns |
-| [MC0018](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0018.md) | Warning (PG) | Dropping an index (a short ACCESS EXCLUSIVE lock that has to wait for running queries; also fires on the implicit drop when EF replaces an index) |
+| [MC0018](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0018.md) | Warning (PG) | Dropping an index (an ACCESS EXCLUSIVE lock that has to wait for running queries and lasts until the transaction ends; also fires on the implicit drop when EF replaces an index) |
 
 The databases in brackets are the ones a rule covers; a rule without them runs on all three, and MC0001, MC0002, MC0007,
 MC0009, MC0010 and MC0017 also without a provider. Rules about locks and rewrites are silent for a table created in the same
-migration, because nobody uses it yet; only an online index that the edition rejects is still reported.
+migration, because nobody uses it yet. Still reported are an online index that the edition rejects, and a foreign key to an
+existing table when raw SQL may have filled the new one before.
 
 Each rule's page states what EF generates, why it hurts, the safe alternative with code, and where the facts come from:
 the official documentation or our own measurement.

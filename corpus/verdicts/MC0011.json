@@ -12,24 +12,6 @@
     "rule": "MC0011",
     "engine": "sqlserver",
     "edition": "enterprise",
-    "shape": "AddColumnOperation; default=constant; message=76fd6bde; table=existing; type=bit by default",
-    "first": "False",
-    "second": "False",
-    "reason": "The column is a boolean without a named type, which the provider makes bit, and the default is a constant. For this type with a constant default the lock matrix measured constant work and no rewrite on SQL Server 2022 with the Enterprise features, so the table is not rewritten."
-  },
-  {
-    "rule": "MC0011",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AddColumnOperation; default=constant; message=76fd6bde; table=existing; type=int by default",
-    "first": "False",
-    "second": "False",
-    "reason": "The column is an integer without a named type, which the provider makes int, and the default is a constant. For this type with a constant default the lock matrix measured constant work and no rewrite on SQL Server 2022 with the Enterprise features, so the table is not rewritten."
-  },
-  {
-    "rule": "MC0011",
-    "engine": "sqlserver",
-    "edition": "enterprise",
     "shape": "AddColumnOperation; default=constant; message=76fd6bde; table=existing; type=not named, string",
     "first": "True",
     "second": "True",
@@ -39,55 +21,10 @@
     "rule": "MC0011",
     "engine": "sqlserver",
     "edition": "enterprise",
-    "shape": "AddColumnOperation; default=constant; message=76fd6bde; table=existing; type=nvarchar(10) by default",
-    "first": "False",
-    "second": "False",
-    "reason": "The column is a string with a maximum length of 10, so nvarchar(10), and the default is a constant. For nvarchar with a length with a constant default the lock matrix measured constant work and no rewrite on SQL Server 2022 with the Enterprise features, so the table is not rewritten."
-  },
-  {
-    "rule": "MC0011",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AddColumnOperation; default=constant; message=76fd6bde; table=existing; type=nvarchar(255) by default",
-    "first": "False",
-    "second": "False",
-    "reason": "The column is a string with a maximum length of 255, so nvarchar(255), and the default is a constant. For nvarchar with a length with a constant default the lock matrix measured constant work and no rewrite on SQL Server 2022 with the Enterprise features, so the table is not rewritten."
-  },
-  {
-    "rule": "MC0011",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AddColumnOperation; default=constant; message=76fd6bde; table=existing; type=nvarchar(401) by default",
-    "first": "False",
-    "second": "False",
-    "reason": "The column is a string with a maximum length of 401, so nvarchar(401), and the default is a constant. For nvarchar with a length with a constant default the lock matrix measured constant work and no rewrite on SQL Server 2022 with the Enterprise features, so the table is not rewritten."
-  },
-  {
-    "rule": "MC0011",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AddColumnOperation; default=constant; message=76fd6bde; table=existing; type=nvarchar(500) by default",
-    "first": "False",
-    "second": "False",
-    "reason": "The column is a string with a maximum length of 500, so nvarchar(500), and the default is a constant. For nvarchar with a length with a constant default the lock matrix measured constant work and no rewrite on SQL Server 2022 with the Enterprise features, so the table is not rewritten."
-  },
-  {
-    "rule": "MC0011",
-    "engine": "sqlserver",
-    "edition": "enterprise",
     "shape": "AddColumnOperation; default=constant; message=76fd6bde; table=existing; type=nvarchar(max)",
     "first": "True",
     "second": "True",
     "reason": "The column is a required nvarchar(max) with a constant default on an existing table. The lock matrix measured a rewrite of the table for this type in every edition, because it cannot be added as a metadata change."
-  },
-  {
-    "rule": "MC0011",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AddColumnOperation; default=constant; message=76fd6bde; table=existing; type=uniqueidentifier by default",
-    "first": "False",
-    "second": "False",
-    "reason": "The column is a GUID without a named type, which the provider makes uniqueidentifier, and the default is a constant. For this type with a constant default the lock matrix measured constant work and no rewrite on SQL Server 2022 with the Enterprise features, so the table is not rewritten."
   },
   {
     "rule": "MC0011",
