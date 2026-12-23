@@ -69,6 +69,26 @@ public sealed class SeveritiesAgainstCorpusTests
             Unsupported(new Dictionary<Pair, Severity>(Live) { [pair] = Severity.Warning })));
     }
 
+    /// <summary>A new run changes the report, and nobody would notice the old numbers.</summary>
+    [Fact]
+    public void The_readme_shows_the_numbers_of_the_report()
+    {
+        string root = Path.Combine(EvidenceFiles.DataDirectory, "..", "..", "..");
+        string text = File.ReadAllText(Path.Combine(root, "README.md"));
+        string[] report = File.ReadAllLines(Path.Combine(root, "docs", "evidence", "corpus-report.md"));
+        string projects = report[2].Split(" on the migrations of ")[1].Split(". ")[0];
+        string[] all = report.Single(line => line.StartsWith("| All |", StringComparison.Ordinal)).Trim('|', ' ').Split('|', StringSplitOptions.TrimEntries);
+
+        Assert.Contains($"{Number(int.Parse(all[3], CultureInfo.InvariantCulture))} migrations of {projects}.", text);
+        Assert.Contains($"{double.Parse(all[4].TrimEnd('%'), CultureInfo.InvariantCulture):0}% of the migrations contain raw SQL", text);
+        Assert.All(
+            Report.Where(row => row.Pair.Edition is null or "enterprise").GroupBy(row => row.Severity),
+            rows => Assert.Contains(
+                $"| {rows.Key} | {Number(rows.Sum(r => r.Findings))} | {Number(rows.Sum(r => r.False))} | {Number(rows.Sum(r => r.Uncertain))} |", text));
+
+        static string Number(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
+    }
+
     private static string[] Unsupported(Dictionary<Pair, Severity> severities) =>
         [.. severities.Where(live => !IsSupported(live.Key, live.Value)).Select(live => $"{live.Key}: {live.Value}")];
 
@@ -138,9 +158,14 @@ public sealed class SeveritiesAgainstCorpusTests
         return rows.Skip(1).Select(cells => new ReportRow(
             new Pair(cells[0], cells[1], cells[2] == "-" ? null : cells[2]),
             Enum.Parse<Severity>(cells[3]),
+            Number(cells[5]),
+            Number(cells[7]),
+            Number(cells[8]),
             // By findings and by independent findings, whichever is worse.
             Math.Max(Percent(cells[9]), Percent(cells[11])),
             cells[13] == "enough"));
+
+        static int Number(string cell) => int.Parse(cell, CultureInfo.InvariantCulture);
 
         static double Percent(string cell) => double.Parse(cell.TrimEnd('%'), CultureInfo.InvariantCulture);
     }
@@ -150,5 +175,6 @@ public sealed class SeveritiesAgainstCorpusTests
         public override string ToString() => string.Join(' ', new[] { Rule, Engine, Edition }.OfType<string>());
     }
 
-    private sealed record ReportRow(Pair Pair, Severity Severity, double NotTrue, bool IsEnough);
+    private sealed record ReportRow(
+        Pair Pair, Severity Severity, int Findings, int False, int Uncertain, double NotTrue, bool IsEnough);
 }

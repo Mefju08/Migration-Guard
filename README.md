@@ -8,7 +8,7 @@ migrations and fails the build when one contains an operation that is risky on a
   MC0001 error: Drops column "Bio" from "Customers". During a rolling deploy, old app instances still read/write this column.
       at: tests/MigrationGuard.Fixtures/Migrations/20260716160227_DropCustomerBio.cs:13
       safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration. For the first step remove the property, delete only DropColumn from the generated migration, and if the column is NOT NULL without a default in the database, add one there with AlterColumn: otherwise every INSERT of the new version fails.
-      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.7.0/docs/rules/MC0001.md
+      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.8.0/docs/rules/MC0001.md
 ```
 
 It catches four families of problem:
@@ -53,13 +53,13 @@ MigrationGuard found 23 issues in 17 of 25 migrations:
   MC0003 error: Creates index "IX_Customers_Email" on "Customers". On PostgreSQL a plain index build holds table locks for the duration of the build.
       at: /src/tests/MigrationGuard.Fixtures/Migrations/20260716160205_CreateCustomerEmailIndex.cs:13
       safe: Build the index without holding a write lock: configure it with IsCreatedConcurrently() in the model, or use migrationBuilder.Sql("CREATE INDEX CONCURRENTLY ...", suppressTransaction: true). …
-      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.7.0/docs/rules/MC0003.md
+      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.8.0/docs/rules/MC0003.md
 
 20260716160227_DropCustomerBio
   MC0001 error: Drops column "Bio" from "Customers". During a rolling deploy, old app instances still read/write this column.
       at: /src/tests/MigrationGuard.Fixtures/Migrations/20260716160227_DropCustomerBio.cs:13
       safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration. …
-      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.7.0/docs/rules/MC0001.md
+      docs: https://github.com/Mefju08/Migration-Guard/blob/v0.8.0/docs/rules/MC0001.md
 
 …
 
@@ -141,7 +141,7 @@ Downgrade a rule so it reports without failing the build, or turn it off complet
 MigrationCheck.Assert<AppDbContext>(o =>
 {
     o.Provider = DbProvider.PostgreSql(16);
-    o.Severity("MC0009", Severity.Warning);  // report, don't fail
+    o.Severity("MC0006", Severity.Warning);  // report, don't fail
     o.Disable("MC0017");                     // off entirely
 });
 ```
@@ -253,7 +253,8 @@ Installed as a local tool, from a `dotnet-tools.json` manifest, the command is `
 | `--assembly` | yes | Path to the compiled assembly containing the migrations |
 | `--context` | yes | DbContext name — simple (`AppDbContext`) or full |
 | `--config` | no | Path to `migrationguard.json`; without it the provider is auto-detected from the assembly's references (a default version is assumed — a `note:` says so), falling back to provider-agnostic rules only |
-| `--format` | no | `text` (default) or `sarif` |
+| `--format` | no | `text` (default), `sarif`, `github`, `azure` or `markdown` |
+| `--report` | no | Also write a report to a file, as `<format>=<file>`. Can be repeated |
 | `--write-baseline` | no | Write every discovered migration id to this file and exit — adoption in an existing project |
 | `--baseline-ref` | no | Skip migrations already present on this git ref, e.g. `origin/main`. Runs `git` in the current directory, so run the tool inside the repository, with the ref fetched (`fetch-depth: 0` in GitHub Actions). Cannot be combined with `--write-baseline` |
 
@@ -315,7 +316,11 @@ itself again with ASP.NET Core. Other assemblies need only the .NET runtime.
 - run: dotnet test              # if you use the Testing package, you are already done
 ```
 
-**Or run the CLI and get PR annotations on the migration's own line via SARIF:**
+**Or run the CLI with `--format github` or `--format azure`** and get annotations without any extra permission.
+[Reports for CI](https://github.com/Mefju08/Migration-Guard/blob/master/docs/ci.md) has complete examples for GitHub Actions and Azure
+Pipelines, with a summary page and several reports from one run.
+
+**Or upload SARIF to GitHub code scanning:**
 
 ```yaml
 jobs:
@@ -415,7 +420,7 @@ Everything is available both in code and in `migrationguard.json`:
   "provider": "postgresql",
   "providerVersion": 16,
   "largeTables": ["users", "events"],
-  "severity": { "MC0009": "warning", "MC0017": "none" },
+  "severity": { "MC0006": "warning", "MC0017": "none" },
   "baseline": "migrationguard.baseline.json"
 }
 ```
@@ -486,6 +491,26 @@ table. It covers PostgreSQL 15 to 19, SQL Server 2017 to 2025 in both kinds of e
 that EF Core generates. The advice of the rules is measured there, too, and so are the known cases where a rule and the
 measurement disagree. The tests of this repository compare the rules with it. What an Error has to prove is in
 [ADR-006](https://github.com/Mefju08/Migration-Guard/blob/master/docs/adr/ADR-006-evidence-for-rules.md).
+
+### Checked on real projects
+
+The [corpus report](https://github.com/Mefju08/Migration-Guard/blob/master/docs/evidence/corpus-report.md) shows how often the rules
+are wrong. It covers 1,818 migrations of 13 public projects. With SQL Server counted as Enterprise, and
+every table as large for MC0008 and MC0011:
+
+| Severity | Findings | False | Uncertain |
+|---|---|---|---|
+| Error | 1,673 | 0 | 0 |
+| Warning | 674 | 1 | 1 |
+| Info | 1,861 | 8 | 78 |
+
+What these numbers do not say:
+
+- **They describe these projects, not yours.** The projects were chosen on purpose, not at random. The rules were corrected with
+  them, so another project can bring a case that none of them has.
+- **A language model judged the findings**, in two independent readings. No person has checked the verdicts yet.
+- **They do not count what the rules miss.** 24% of the migrations contain raw SQL, which MigrationGuard does not understand.
+- **Some samples are small**, and MC0013, MC0015 and MC0016 had no finding at all. The report marks every small sample.
 
 ### Providers
 
