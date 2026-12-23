@@ -13,7 +13,7 @@
 - 2026-12-23: **odczyty razem**: 391 kształtów, 378 zgodnych (285 `True`, 93 `False`), 13 rozbieżnych. Każdy kształt czytało dwóch agentów tego samego modelu, więc mogą się mylić tak samo.
 - 2026-12-23: **co zmieniło rozdzielenie kształtów.** Udział zgłoszeń niepotwierdzonych przed i po: MC0007 na PostgreSQL 43,1% → 9,5%, na SQL Server 46,6% → 6,8%, na MySQL bez zmian (36,2%); MC0008 na MySQL 14,2% → 3,5%, na PostgreSQL 27,2% → 18,4%, na SQL Server 22,7% → 18,1%; MC0009 na MySQL 43,8% → 31,3%, na PostgreSQL 53,7% → 51,2%, na SQL Server 42,9% → 38,1%; MC0005 na SQL Server 41,7% → 38,9%. MC0004 na PostgreSQL poszło w drugą stronę: 0% → 100%. MC0007 na PostgreSQL jest tuż pod progiem: 11 z 116, a jedno zgłoszenie więcej daje 10,3%.
 - 2026-12-23: **próbka** ma 30 z 391 kształtów i ziarno 20261223. Edycje SQL Server z tym samym werdyktem są jednym wierszem, bo oceniający widzieli je razem, a właściciel sprawdzałby dwa razy to samo.
-- 2026-12-23: **stan `master`**: PR nr 20 i nr 25 są już scalone, a tag `v0.7.0` istnieje, więc ten PR nie czeka na żaden inny. Reguły i profile silników na `master` (2529e63) są takie same jak na tym branchu, więc werdykty ich dotyczą. `master` nie jest włączony do brancha: konfliktów nie ma, a połączony kod buduje CI tego PR.
+- 2026-12-23: **stan `master`**: PR nr 20 i nr 25 są już scalone, a tag `v0.7.0` istnieje, więc ten PR nie czeka na żaden inny. Reguły i profile silników na `master` (2529e63) są takie same jak na tym branchu, więc werdykty ich dotyczą. `master` jest włączony do brancha zwykłym merge, razem z r1 i r2, bo zakaz obowiązywał do tagu. Bez tego GitHub zgłaszał konflikt: branch i `master` miały dwóch wspólnych przodków. Sam `git merge` konfliktu nie miał.
 
 ## Dla c4
 
