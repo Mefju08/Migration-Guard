@@ -92,9 +92,16 @@ migrations that are not released yet are undone first. Names are compared ignori
 
 ### Git in the test package
 
-`MigrationGuard.Testing` gets the same comparison as an option, together with the rule that `Assert` also fails on an unconfirmed
-verdict, because a passing test shows no warnings. This changes the sentence of ADR-004 that the package has no equivalent of the git
-options; `--baseline-ref` still has none.
+`MigrationGuard.Testing` has the same comparison as `o.ReleaseRef`. This changes the sentence of ADR-004 that the package has no
+equivalent of the git options; `--baseline-ref` still has none.
+
+- A passing test shows neither warnings nor the section of the release. `Assert` therefore also throws on an unconfirmed verdict,
+  unless the user lowered the severity of the rule below Error, and `o.Report` receives the full report of every run.
+- The repository is the one around `AppContext.BaseDirectory`, i.e. the output directory of the test. The current directory depends on
+  the test runner. A test that was copied out of the repository fails with the message of git.
+- The models are read in the process of the test, which already runs on the EF Core of the user.
+- The package uses internal types of `MigrationGuard.Core`, so it depends on exactly its own version of it (`[x.y.z]`).
+- The report is not encoded for the logs of CI platforms, unlike that of the CLI: a test runs code of the analyzed project anyway.
 
 ## Consequences
 
@@ -102,10 +109,12 @@ options; `--baseline-ref` still has none.
 - One release is compared. When several versions run at the same time, run the tool once for each of them.
 - Code that stopped using a column without a migration still has it in its model, so the drop stays an Error. The advice says how to take
   the column out of the model.
+- The ref has to be the running version. With an older one, an object that only the newer version uses looks as if it had been added
+  after the release, and nothing contradicts it. A ref from the deployment is safer than one written into the code.
 - After two branches were merged, releases stay uncertain until one contains an empty migration, which brings model and snapshot
   together again.
 - Not searched: submodules, the content behind Git LFS pointers, and names outside ASCII in files with a legacy code page. The report says so.
 - SQL that a released migration runs under another condition, such as an environment variable, is seen only when the condition holds
   during the analysis.
-- Paths of the release appear in findings. They come from a commit that can be somebody else's, so every report encodes them like the
-  names from the assembly.
+- Paths of the release appear in findings. They come from a commit that can be somebody else's, so every report of the CLI encodes
+  them like the names from the assembly.

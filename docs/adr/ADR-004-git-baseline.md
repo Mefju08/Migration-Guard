@@ -23,7 +23,7 @@ so that an uncertain answer ends in analysis or in exit 2, never in a skipped mi
 ## Decision
 
 Option A, as the CLI flag `--baseline-ref <ref>`. There is no `migrationguard.json` key and no equivalent
-in `MigrationGuard.Testing`. (ADR-007 adds a second git option, `--release-ref`, and plans that one for the package.)
+in `MigrationGuard.Testing`. (ADR-007 adds a second git option, `--release-ref`, and that one is in the package too.)
 
 - **What is new**: a migration whose id is in no `[Migration("...")]` attribute of any `.cs` file in the
   ref's tree. The whole tree is searched, wherever in the repository the tool runs.

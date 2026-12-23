@@ -90,6 +90,8 @@ MigrationGuard.Assert<AppDbContext>(o =>
     o.LargeTables    = ["users", "events"];                // stricter rules apply
     o.Baseline       = "migrationguard.baseline.json";
     o.Severity("MC0009", Severity.Warning);
+    o.ReleaseRef     = Environment.GetEnvironmentVariable("RELEASE_REF"); // the version that runs on the database
+    o.Report         = output.WriteLine;                   // the full report of every run, also a passing one
 });
 
 // CLI
@@ -161,6 +163,12 @@ the findings stay as they are without it, and a note gives the reason.
 Operations on objects the release does not use are not findings. Each report lists them under
 `Checked against release <ref> (<sha>)`, followed by what was not checked; in SARIF they are `note` notifications. In code this is
 `AnalysisResult.Release`, and `Diagnostic.Release` has the verdict of a finding.
+
+`o.ReleaseRef` is the same comparison in the test package. The repository is the one around the output directory of the test. Null
+compares with nothing; where the CLI ends with exit code 2, it throws, and it cannot be combined with `WriteBaseline`. `Assert` also
+throws when a finding is a Warning only because of the comparison (`ReleaseVerdict.Unconfirmed`), unless the severity of its rule was
+set below Error. `o.Report` receives the text report of every `Assert` and `Analyze`. The package depends on exactly its own version
+of `MigrationGuard.Core`.
 
 Every report over at least one operation states its coverage, also when there are no findings:
 `Coverage: rules ran on <N> of <M> operations; <K> raw SQL operation(s) were not analyzed.` — M is the number of
