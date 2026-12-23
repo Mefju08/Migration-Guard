@@ -1,3 +1,5 @@
+using MigrationGuard.Core.Release;
+
 namespace MigrationGuard.Core;
 
 /// <summary>
@@ -49,13 +51,19 @@ public sealed class MigrationAnalyzer
         ArgumentNullException.ThrowIfNull(migrations);
         ArgumentNullException.ThrowIfNull(ctx);
         options ??= new AnalysisOptions();
-        MigrationInfo[] pending = [.. migrations.Where(migration => !options.Baseline.Contains(migration.Id))];
-        if (options.DeployedTogether)
+        ReleaseContext? release = ctx.Release;
+        MigrationInfo[] unreleased = [.. migrations.Where(migration => release?.MigrationIds.Contains(migration.Id) != true)];
+        MigrationInfo[] pending = [.. unreleased.Where(migration => !options.Baseline.Contains(migration.Id))];
+        // What the release does not have is deployed with the next one, also when the baseline skips it.
+        if (release is not null)
+            ctx = ctx.ForDeploymentOf(unreleased);
+        else if (options.DeployedTogether)
             ctx = ctx.ForDeploymentOf(pending);
 
         var diagnostics = new List<Diagnostic>();
         var suppressed = new List<SuppressedDiagnostic>();
-        var notes = new List<string>(options.Notes);
+        var unused = new List<Diagnostic>();
+        var notes = new List<string>([.. options.Notes, .. release?.Notes ?? []]);
         int operations = 0;
         int unanalyzedSql = 0;
 
@@ -77,6 +85,12 @@ public sealed class MigrationAnalyzer
                         Location = found.Location ?? migration.Location,
                         SafeAlternative = MigrationTransactions.CompleteAdvice(found.SafeAlternative, found.RuleId, migration, ctx.Provider),
                     };
+                    if (diagnostic.Release == ReleaseVerdict.NotUsed)
+                    {
+                        unused.Add(diagnostic);
+                        continue;
+                    }
+
                     if (migration.FindSuppression(diagnostic.RuleId) is { } suppression)
                     {
                         suppressed.Add(new SuppressedDiagnostic(diagnostic, suppression.Reason));
@@ -97,7 +111,10 @@ public sealed class MigrationAnalyzer
                 "provider not configured — provider-specific rules did not run. Set it to enable them: " +
                 "o.Provider = DbProvider.PostgreSql(17) / DbProvider.SqlServer(2022), or \"provider\" in migrationguard.json.");
 
-        return new AnalysisResult(diagnostics, suppressed, pending.Length, migrations.Count - pending.Length, notes, operations, unanalyzedSql);
+        return new AnalysisResult(diagnostics, suppressed, pending.Length, migrations.Count - pending.Length, notes, operations, unanalyzedSql)
+        {
+            Release = release is null ? null : new ReleaseComparison(release.Ref, release.ShortSha, unused),
+        };
     }
 
     /// <summary>One note per rule whose <c>[SafeToRun]</c> has no reason — also when the rule found nothing,
@@ -117,8 +134,14 @@ public sealed class MigrationAnalyzer
 
     private static Diagnostic ApplySeverityOverride(
         Diagnostic diagnostic,
-        IReadOnlyDictionary<string, Severity> overrides) =>
-        overrides.TryGetValue(diagnostic.RuleId, out Severity severity) && severity != diagnostic.Severity
-            ? diagnostic with { Severity = severity }
-            : diagnostic;
+        IReadOnlyDictionary<string, Severity> overrides)
+    {
+        if (!overrides.TryGetValue(diagnostic.RuleId, out Severity severity))
+            return diagnostic;
+
+        // The setting is for the rule; a doubt about one operation can only lower it (ADR-007).
+        return diagnostic.Release == ReleaseVerdict.Unconfirmed && severity > diagnostic.Severity
+            ? diagnostic
+            : diagnostic with { Severity = severity };
+    }
 }

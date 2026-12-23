@@ -10,9 +10,9 @@ namespace MigrationGuard.Tool;
 /// Renders an analysis result as SARIF 2.1.0 (drives GitHub PR annotations). Beyond the findings, it
 /// carries the same signals the text report shows so nothing goes silently missing in SARIF mode:
 /// per-migration read failures become an unsuccessful invocation with error notifications, while the
-/// coverage line, notes (e.g. "provider not configured") and <c>[SafeToRun]</c> acknowledgements become note
-/// notifications. Acknowledgements are not results with <c>suppressions</c>, because GitHub opens an alert for
-/// those too (ADR-005). stdout stays pure JSON.
+/// coverage line, notes (e.g. "provider not configured"), <c>[SafeToRun]</c> acknowledgements and operations on
+/// objects that the release does not use become note notifications. Acknowledgements are not results with
+/// <c>suppressions</c>, because GitHub opens an alert for those too (ADR-005). stdout stays pure JSON.
 /// </summary>
 internal static class SarifReport
 {
@@ -99,6 +99,13 @@ internal static class SarifReport
             yield return ("note", coverage);
         foreach (SuppressedDiagnostic s in result.Suppressed)
             yield return ("note", $"acknowledged by [SafeToRun]: {s.Diagnostic.RuleId} {s.Diagnostic.MigrationId} — {s.Reason}");
+        if (result.Release is { Unused.Count: > 0 } release)
+        {
+            foreach (Diagnostic d in release.Unused)
+                yield return ("note", $"{release.Title}: {d.RuleId} {d.MigrationId}: {d.Message}");
+            yield return ("note", $"{release.Title}. {ReleaseComparison.Limits}");
+        }
+
         foreach (string note in result.Notes)
             yield return ("note", note);
     }

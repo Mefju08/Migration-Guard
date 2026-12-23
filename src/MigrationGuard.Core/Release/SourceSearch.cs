@@ -26,11 +26,14 @@ internal static class SourceSearch
     /// <param name="objects">For each object the names it goes by: column and property, table and entity.</param>
     /// <param name="excludedFiles">Paths not to search.</param>
     /// <param name="maxFileSize">In bytes.</param>
+    /// <param name="timeout">Two minutes by default.</param>
+    /// <exception cref="TimeoutException">The search took longer.</exception>
     public static SourceSearchResult Find(
         GitCommit commit,
         IReadOnlyList<IReadOnlyCollection<string>> objects,
         IReadOnlySet<string> excludedFiles,
-        int maxFileSize = MaxFileSize)
+        int maxFileSize = MaxFileSize,
+        TimeSpan? timeout = null)
     {
         var places = objects.Select(_ => new List<SourceLocation>()).ToArray();
         var counts = new int[objects.Count];
@@ -61,7 +64,8 @@ internal static class SourceSearch
                         places[i].AddRange(lines.Take(MaxPlaces - places[i].Count).Select(line => new SourceLocation(file.Path, line)));
                     }
                 }
-            });
+            },
+            timeout);
 
         return new SourceSearchResult([.. places.Zip(counts, (first, count) => new SourceMentions(first, count))], unread);
     }

@@ -31,6 +31,7 @@ public static class DiagnosticFormatter
                   .Append(result.BaselinedMigrationCount).Append(" baselined)");
             AppendCoverage(sb, result);
             AppendSuppressed(sb, result);
+            AppendUnused(sb, result);
             AppendNotes(sb, result);
             return sb.ToString();
         }
@@ -56,6 +57,7 @@ public static class DiagnosticFormatter
         }
 
         AppendSuppressed(sb, result);
+        AppendUnused(sb, result);
         AppendSummary(sb, result);
         AppendCoverage(sb, result);
         AppendNotes(sb, result);
@@ -121,6 +123,25 @@ public static class DiagnosticFormatter
               .Append(suppressed.Diagnostic.MigrationId).Append(" — ")
               .Append(suppressed.Reason).Append('\n');
     }
+
+    private static void AppendUnused(StringBuilder sb, AnalysisResult result)
+    {
+        if (result.Release is not { Unused.Count: > 0 } release)
+            return;
+
+        StartBlock(sb);
+        foreach (string line in ReleaseLines(release))
+            sb.Append(line).Append('\n');
+    }
+
+    /// <summary>The operations that are not findings because the release does not use their object, for the text
+    /// reports.</summary>
+    internal static IEnumerable<string> ReleaseLines(ReleaseComparison release) =>
+    [
+        $"{release.Title}:",
+        .. release.Unused.Select(d => $"  {d.RuleId} {d.MigrationId}: {d.Message}"),
+        $"  {ReleaseComparison.Limits}",
+    ];
 
     private static void AppendSummary(StringBuilder sb, AnalysisResult result)
     {
