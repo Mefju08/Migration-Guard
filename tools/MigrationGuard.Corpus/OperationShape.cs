@@ -385,7 +385,8 @@ internal static partial class OperationShape
 
         public bool HasExistingParent(MigrationOperation operation) => operation switch
         {
-            CreateTableOperation create => create.ForeignKeys.Any(HasExistingParent),
+            CreateTableOperation create => create.ForeignKeys.Any(key =>
+                (key.PrincipalSchema, key.PrincipalTable) != (create.Schema, create.Name) && HasExistingParent(key)),
             AddForeignKeyOperation key => StateOf((key.PrincipalSchema, key.PrincipalTable)) != New,
             _ => false,
         };

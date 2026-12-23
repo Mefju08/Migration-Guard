@@ -315,6 +315,12 @@ public partial class OperationShapeTests
         Assert.StartsWith("CreateTableOperation; data=other-", Of(builder => builder.Sql("UPDATE secret SET a = 1")));
     }
 
+    [Fact]
+    public void ANewTableWithAForeignKeyToItself_TouchesNoExistingTable() =>
+        Assert.Equal("CreateTableOperation; schema-change=no; table=new", Shape("MC0008", builder =>
+            builder.CreateTable("Orders", table => new { Id = table.Column<int>(), Parent = table.Column<int>() }, schema: "sales",
+                constraints: table => table.ForeignKey("FK", row => row.Parent, "Orders", "Id", principalSchema: "sales"))));
+
     /// <summary>EF Core does not say that these operations have a table.</summary>
     [Fact]
     public void ADroppedIndex_IsASchemaChangeOfItsTable()
