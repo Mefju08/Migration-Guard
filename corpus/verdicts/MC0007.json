@@ -1,0 +1,344 @@
+[
+  {
+    "rule": "MC0007",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "SqlOperation; message=ae67f7f2; schema-change=no; sql=existing tables",
+    "first": "True",
+    "second": "True",
+    "reason": "All eight examples only update or delete rows of tables that existed before, in the transaction of the migration. InnoDB keeps those row locks until the commit, and one statement cannot commit in batches."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=after; sql=existing tables",
+    "first": "False",
+    "second": "False",
+    "reason": "MySQL commits before and after every schema change (MySQL manual, statements that cause an implicit commit; also stated in the lock matrix), so no lock of a schema change is held during a data change and there is no transaction around both. In both examples the data change also comes before all schema changes."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=before; sql=existing tables",
+    "first": "False",
+    "second": "False",
+    "reason": "MySQL commits before and after every schema change (MySQL manual, statements that cause an implicit commit; also stated in the lock matrix), so no lock of a schema change is held during a data change and there is no transaction around both. The columns or indexes created before the update are already committed when it starts."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "UpdateDataOperation; message=ae67f7f2; schema-change=no; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The migration only updates one row of a table that existed before. The row lock is held until the transaction of the migration commits."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "UpdateDataOperation; message=c8b7ea59; schema-change=after; table=existing",
+    "first": "False",
+    "second": "False",
+    "reason": "MySQL commits before and after every schema change (MySQL manual, statements that cause an implicit commit; also stated in the lock matrix), so no lock of a schema change is held during a data change and there is no transaction around both. Here the data change also comes before all schema changes."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "UpdateDataOperation; message=c8b7ea59; schema-change=before; table=existing",
+    "first": "False",
+    "second": "False",
+    "reason": "MySQL commits before and after every schema change (MySQL manual, statements that cause an implicit commit; also stated in the lock matrix), so no lock of a schema change is held during a data change and there is no transaction around both. The schema changes before the seed or backfill update are already committed when it starts."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "UpdateDataOperation; message=c8b7ea59; schema-change=between data changes; table=existing",
+    "first": "False",
+    "second": "False",
+    "reason": "MySQL commits before and after every schema change (MySQL manual, statements that cause an implicit commit; also stated in the lock matrix), so no lock of a schema change is held during a data change and there is no transaction around both. The updates and the column changes alternate, and each column change ends the transaction before it."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "DeleteDataOperation; message=ae67f7f2; schema-change=no; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "All four migrations only delete, update or insert rows of tables that existed before, in one transaction. PostgreSQL keeps the row locks until the commit."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "DeleteDataOperation; message=c8b7ea59; schema-change=before; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The migration first drops an existing table and then deletes a lookup row in the same transaction. PostgreSQL keeps the ACCESS EXCLUSIVE lock of the drop (lock matrix) until the commit, so it is held during the delete."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; message=ae67f7f2; schema-change=no; sql=existing tables",
+    "first": "True",
+    "second": "True",
+    "reason": "I read eight examples: each has a real update or delete of existing tables in the transaction of the migration, without a typed schema change. The row locks are held until the commit. Two scripts also have schema changes in their own text, which does not make the message wrong."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=after; sql=existing tables",
+    "first": "False",
+    "second": "False",
+    "reason": "All data changes run before the first schema change of the transaction, so no schema lock exists while they work; the schema locks start later and the data change does not prolong them. I read all seven migrations, including their raw scripts, and none changes data after a schema change."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=before; sql=existing tables",
+    "first": "True",
+    "second": "True",
+    "reason": "In all eight examples a schema change that locks an existing table comes first (added or renamed columns, dropped keys, or a new table with a foreign key to an existing one) and the update runs in the same transaction. PostgreSQL keeps those locks until the commit (lock matrix, Transactions)."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=before; sql=other-7dfb6c42ed19",
+    "first": "True",
+    "second": "True",
+    "reason": "The new table has a foreign key to an existing table, which takes a SHARE ROW EXCLUSIVE lock on that one (lock matrix). The scripts then update that table and another existing one in the same transaction, so writes to it wait until both are done."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=before; sql=other-8b92acb1c0bc",
+    "first": "True",
+    "second": "True",
+    "reason": "The migration adds a column, an index and a foreign key to an existing table, and then the script copies its rows and updates the same table in the same transaction, while the ACCESS EXCLUSIVE lock is held."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=new tables; sql=existing tables",
+    "first": "False",
+    "second": "False",
+    "reason": "The schema changes only create two new tables and their indexes, and the only foreign key is between these two. No lock on an existing table is held while the old rows are deleted, and nobody uses the new tables yet."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=other-72b96767fb63; sql=existing tables",
+    "first": "False",
+    "second": "False",
+    "reason": "All data changes run before the first schema change of the transaction, so no schema lock exists while they work; the schema locks start later and the data change does not prolong them. The first script truncates long values; the second script only drops a view, and the last one only creates it again after the column changes."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=other-94c3eec1c581; sql=existing tables",
+    "first": "True",
+    "second": "True",
+    "reason": "The first update runs before any schema change, but updates and column type changes then alternate in one transaction. The later updates run while the ACCESS EXCLUSIVE locks of the earlier type changes are held, partly on the same table."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=other-ae53504f1a86; sql=existing tables",
+    "first": "True",
+    "second": "True",
+    "reason": "The reported delete comes first, but after dropped and added columns, new indexes and a foreign key the migration updates existing tables again in the same transaction. These updates run while the ACCESS EXCLUSIVE locks are held."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=other-f6ccee8364ed; sql=existing tables",
+    "first": "False",
+    "second": "False",
+    "reason": "All data changes run before the first schema change of the transaction, so no schema lock exists while they work; the schema locks start later and the data change does not prolong them. The later scripts only create trigger functions, triggers and views; the words for data changes in them belong to the definitions of the triggers."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=other-f96da57a4768; sql=existing tables",
+    "first": "False",
+    "second": "False",
+    "reason": "All data changes run before the first schema change of the transaction, so no schema lock exists while they work; the schema locks start later and the data change does not prolong them. The two later scripts only create a trigger function and a trigger; the data changes in them are not run by the migration."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=other-ff493e7f59a9; sql=existing tables",
+    "first": "True",
+    "second": "True",
+    "reason": "The first script drops an existing view that the application reads, before the scripts that update many rows. The transaction keeps the ACCESS EXCLUSIVE lock on that view during all updates, so its readers wait until the commit; the indexes, types and constraints change only afterwards."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; message=f72e39ae; schema-change=no; sql=existing tables; transaction=none",
+    "first": "True",
+    "second": "True",
+    "reason": "The update of an existing table is sent with the flag that suppresses the transaction, so it commits by itself. It holds its row locks until the statement is done and the deployment waits for it, as the message says."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "UpdateDataOperation; message=ae67f7f2; schema-change=no; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The examples only update rows of tables that existed before, some also with a raw update, and no schema change is in the transaction. PostgreSQL keeps the row locks until the commit."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "UpdateDataOperation; message=c8b7ea59; schema-change=before; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "In all four migrations a schema change that locks an existing table comes before the update of a seed row in the same transaction: added or dropped columns and keys, or in one case a new table with a foreign key to an existing one. PostgreSQL keeps these locks until the commit (lock matrix)."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "DeleteDataOperation; message=ae67f7f2; schema-change=no; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "Each of the six migrations only deletes one row of an existing table. SQL Server keeps the exclusive lock of the deleted row until the transaction of the migration commits."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; message=ae67f7f2; schema-change=no; sql=existing tables",
+    "first": "True",
+    "second": "True",
+    "reason": "I read eight examples with their script files and helper methods: each starts with an update or delete of existing tables and has no schema change. SQL Server keeps the exclusive locks until the transaction commits."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=after; sql=existing tables",
+    "first": "False",
+    "second": "False",
+    "reason": "All data changes run before the first schema change of the transaction, so no schema lock exists while they work; the schema locks start later and the data change does not prolong them. I read all six migrations and the scripts they load from files; none of the scripts changes the schema."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=before; sql=existing tables",
+    "first": "True",
+    "second": "True",
+    "reason": "In the eight examples columns, keys or indexes of existing tables change, or a table is dropped, before the update in the same transaction. SQL Server keeps the Sch-M lock until the commit (lock matrix), so it is held during the update."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=other-19d4eee5044f; sql=existing tables",
+    "first": "True",
+    "second": "False",
+    "reason": "The readings differ. True: The reported delete comes first, but the script loaded from a file at the end updates a row after an existing table had a column renamed and a foreign key added. That runs in the same transaction, because its own inner transaction does not commit the outer one, so the Sch-M lock is held during it. False: The delete from the existing table runs before every schema change. The script at the end inserts and updates only one row in tables that the migration itself created, so no data change of an existing table runs under a schema lock."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "UpdateDataOperation; message=ae67f7f2; schema-change=no; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "All four migrations only update rows of existing tables in one transaction. SQL Server keeps the exclusive locks of the changed rows until the commit."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "UpdateDataOperation; message=c8b7ea59; schema-change=before; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "In the examples columns are added to existing tables, or keys are dropped and a table is renamed, before the update of a seed row in the same transaction. SQL Server keeps the Sch-M lock until the commit (lock matrix), so it is held during the update, even though that is short."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "DeleteDataOperation; message=ae67f7f2; schema-change=no; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "Each of the six migrations only deletes one row of an existing table. SQL Server keeps the exclusive lock of the deleted row until the transaction of the migration commits."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; message=ae67f7f2; schema-change=no; sql=existing tables",
+    "first": "True",
+    "second": "True",
+    "reason": "I read eight examples with their script files and helper methods: each starts with an update or delete of existing tables and has no schema change. SQL Server keeps the exclusive locks until the transaction commits."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=after; sql=existing tables",
+    "first": "False",
+    "second": "False",
+    "reason": "All data changes run before the first schema change of the transaction, so no schema lock exists while they work; the schema locks start later and the data change does not prolong them. I read all six migrations and the scripts they load from files; none of the scripts changes the schema."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=before; sql=existing tables",
+    "first": "True",
+    "second": "True",
+    "reason": "In the eight examples columns, keys or indexes of existing tables change, or a table is dropped, before the update in the same transaction. SQL Server keeps the Sch-M lock until the commit (lock matrix), so it is held during the update."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; message=c8b7ea59; schema-change=other-19d4eee5044f; sql=existing tables",
+    "first": "True",
+    "second": "False",
+    "reason": "The readings differ. True: The reported delete comes first, but the script loaded from a file at the end updates a row after an existing table had a column renamed and a foreign key added. That runs in the same transaction, because its own inner transaction does not commit the outer one, so the Sch-M lock is held during it. False: The delete from the existing table runs before every schema change. The script at the end inserts and updates only one row in tables that the migration itself created, so no data change of an existing table runs under a schema lock."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "UpdateDataOperation; message=ae67f7f2; schema-change=no; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "All four migrations only update rows of existing tables in one transaction. SQL Server keeps the exclusive locks of the changed rows until the commit."
+  },
+  {
+    "rule": "MC0007",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "UpdateDataOperation; message=c8b7ea59; schema-change=before; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "In the examples columns are added to existing tables, or keys are dropped and a table is renamed, before the update of a seed row in the same transaction. SQL Server keeps the Sch-M lock until the commit (lock matrix), so it is held during the update, even though that is short."
+  }
+]

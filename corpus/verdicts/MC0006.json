@@ -1,0 +1,146 @@
+[
+  {
+    "rule": "MC0006",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AddForeignKeyOperation; column=existing; message=8c35c877; principal=existing; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The examples add a foreign key between tables that existed before, and none of them turns off the foreign key checks. The lock matrix measured a table copy with a shared lock where writes wait."
+  },
+  {
+    "rule": "MC0006",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AddForeignKeyOperation; column=new; message=8c35c877; principal=existing; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The referencing table is an existing one and only the column is new; no example turns off the foreign key checks. MySQL still copies the whole table while writes wait, as the lock matrix measured for adding a foreign key."
+  },
+  {
+    "rule": "MC0006",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AddForeignKeyOperation; column=new; message=8c35c877; principal=new; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The referenced table is new, but the changed table existed before and is the one that is copied. No example turns off the foreign key checks, and the lock matrix measured a copy with a shared lock where writes wait."
+  },
+  {
+    "rule": "MC0006",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AddForeignKeyOperation; column=existing; message=344a7dfa; principal=existing; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The examples add a validated foreign key between two tables that existed before, some of them only renamed in the migration. The lock matrix measured SHARE ROW EXCLUSIVE on both tables, waiting writes and a read of every row."
+  },
+  {
+    "rule": "MC0006",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AddForeignKeyOperation; column=existing; message=344a7dfa; principal=new; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The referenced table is new, but the referencing table existed before and has rows to validate. The lock matrix measured that adding a foreign key takes SHARE ROW EXCLUSIVE and reads every row while writes wait."
+  },
+  {
+    "rule": "MC0006",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AddForeignKeyOperation; column=new; message=344a7dfa; principal=existing; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The column is new, but both tables existed before and the key is added without the option to skip validation. The lock matrix measured SHARE ROW EXCLUSIVE on both tables with waiting writes and a read of every row."
+  },
+  {
+    "rule": "MC0006",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AddForeignKeyOperation; column=new; message=344a7dfa; principal=new; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The referenced table and the column are new, but the referencing table existed before and its rows are validated. Its writes wait under the SHARE ROW EXCLUSIVE lock measured in the lock matrix; only the lock on the new table does not matter."
+  },
+  {
+    "rule": "MC0006",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AddForeignKeyOperation; column=new; message=bc0962c7; principal=new; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The referenced table and the column are new, but the referencing table existed before and its rows are validated. Its writes wait under the SHARE ROW EXCLUSIVE lock measured in the lock matrix; only the lock on the new table does not matter."
+  },
+  {
+    "rule": "MC0006",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AddForeignKeyOperation; column=existing; message=98f4a38c; principal=existing; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The examples add a foreign key between tables that existed before, and the provider generates it with validation. The lock matrix measured a Sch-M lock on both tables, where reads and writes wait while every row is read."
+  },
+  {
+    "rule": "MC0006",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AddForeignKeyOperation; column=existing; message=98f4a38c; principal=new; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "In both examples the referencing table existed before, and the lock matrix measured a Sch-M lock that stops its readers and writers. One of the two migrations first empties that table through a cascading delete, so there is little to validate there, but the lock is still taken."
+  },
+  {
+    "rule": "MC0006",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AddForeignKeyOperation; column=new; message=98f4a38c; principal=existing; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "Only the column is new; both tables existed before and the key is added with validation. The lock matrix measured a Sch-M lock on both tables, where reads and writes wait while every row is read."
+  },
+  {
+    "rule": "MC0006",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AddForeignKeyOperation; column=new; message=98f4a38c; principal=new; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The referenced table and the column are new, but the referencing table existed before in all 6 examples. Its readers and writers wait under the Sch-M lock measured in the lock matrix while the key is validated."
+  },
+  {
+    "rule": "MC0006",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AddForeignKeyOperation; column=existing; message=98f4a38c; principal=existing; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The examples add a foreign key between tables that existed before, and the provider generates it with validation. The lock matrix measured a Sch-M lock on both tables, where reads and writes wait while every row is read."
+  },
+  {
+    "rule": "MC0006",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AddForeignKeyOperation; column=existing; message=98f4a38c; principal=new; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "In both examples the referencing table existed before, and the lock matrix measured a Sch-M lock that stops its readers and writers. One of the two migrations first empties that table through a cascading delete, so there is little to validate there, but the lock is still taken."
+  },
+  {
+    "rule": "MC0006",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AddForeignKeyOperation; column=new; message=98f4a38c; principal=existing; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "Only the column is new; both tables existed before and the key is added with validation. The lock matrix measured a Sch-M lock on both tables, where reads and writes wait while every row is read."
+  },
+  {
+    "rule": "MC0006",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AddForeignKeyOperation; column=new; message=98f4a38c; principal=new; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The referenced table and the column are new, but the referencing table existed before in all 6 examples. Its readers and writers wait under the Sch-M lock measured in the lock matrix while the key is validated."
+  }
+]

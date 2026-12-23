@@ -1,0 +1,38 @@
+[
+  {
+    "rule": "MC0012",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AddCheckConstraintOperation; message=2064141d; table=existing",
+    "first": "True",
+    "second": "Uncertain",
+    "reason": "The readings differ. True: Both examples add an enforced check to an existing table, and the lock matrix measured a table copy with a shared lock where writes wait. This rests on the assumption that the table has data: with the default quoting of MySQL the earlier check of this table compares only text literals and rejects every row, so it may be empty in practice. Uncertain: The two findings differ. One replaces a constraint correctly, and the matrix confirms a copy that blocks writes. The other quotes column names with double quotes, which MySQL reads as text by default, so the condition is false for every row: on a table with data the statement is rejected instead of finishing the copy. The later migration exists to correct this quoting."
+  },
+  {
+    "rule": "MC0012",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AddCheckConstraintOperation; message=6304a700; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The examples add a validated check to tables that existed before the migration, without the option to skip the scan. The lock matrix measured an ACCESS EXCLUSIVE lock while every row is read."
+  },
+  {
+    "rule": "MC0012",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AddCheckConstraintOperation; message=32a2e1e2; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "Both examples add a check to an existing table, and the provider generates it with validation. The lock matrix measured a Sch-M lock where reads and writes wait while every row is read."
+  },
+  {
+    "rule": "MC0012",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AddCheckConstraintOperation; message=32a2e1e2; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "Both examples add a check to an existing table, and the provider generates it with validation. The lock matrix measured a Sch-M lock where reads and writes wait while every row is read."
+  }
+]
