@@ -4,10 +4,13 @@ namespace MigrationGuard.Core;
 
 /// <summary>
 /// MC0002 — renaming a column or table, or moving a table to another schema. From the perspective of the running
-/// old version a rename is a drop + add: it immediately breaks the old code. Provider-agnostic. Default severity: Error.
+/// old version a rename is a drop + add: it immediately breaks the old code. Provider-agnostic. Default severity: Error;
+/// what a known release says about the object can lower it (<see cref="ReleaseFinding"/>).
 /// </summary>
 internal sealed class RenameRule : IMigrationRule
 {
+    private const string Risk = "A rename is drop+add for the running old version.";
+
     public string Id => RuleIds.MC0002;
 
     public IEnumerable<Diagnostic> Analyze(MigrationInfo migration, AnalysisContext ctx)
@@ -17,25 +20,19 @@ internal sealed class RenameRule : IMigrationRule
             switch (op)
             {
                 case RenameColumnOperation rename:
-                    yield return new Diagnostic(
-                        Id,
-                        Severity.Error,
-                        migration.Id,
-                        $"Renames column \"{rename.Name}\" to \"{rename.NewName}\" on \"{rename.Table}\". A rename is drop+add for the running old version.",
-                        "Add the new column, dual-write, backfill, switch reads, then drop the old column in a separate release.",
-                        RuleDocs.Link(Id),
-                        migration.LocationOf(op));
+                    yield return ReleaseFinding.Create(
+                        Id, migration, op, ctx,
+                        $"Renames column \"{rename.Name}\" to \"{rename.NewName}\" on \"{rename.Table}\".",
+                        Risk,
+                        "Add the new column, dual-write, backfill, switch reads, then drop the old column in a separate release.");
                     break;
 
                 case RenameTableOperation renameTable:
-                    yield return new Diagnostic(
-                        Id,
-                        Severity.Error,
-                        migration.Id,
-                        $"{Describe(renameTable)}. A rename is drop+add for the running old version.",
-                        "Introduce the new table and dual-write, migrate readers, then drop the old table in a separate release.",
-                        RuleDocs.Link(Id),
-                        migration.LocationOf(op));
+                    yield return ReleaseFinding.Create(
+                        Id, migration, op, ctx,
+                        $"{Describe(renameTable)}.",
+                        Risk,
+                        "Introduce the new table and dual-write, migrate readers, then drop the old table in a separate release.");
                     break;
             }
         }

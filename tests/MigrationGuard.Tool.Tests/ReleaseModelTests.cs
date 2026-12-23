@@ -46,6 +46,13 @@ public class ReleaseModelTests
                 $"{ReleaseFixture.Id(version, "Shop", "StopUsingBio")}: -Customers.Bio NOT NULL",
                 // Scaffolded on a branch that did not have the other migration yet.
                 $"{ReleaseFixture.Id(version, "Parallel", "AddRemarks")}: -Contacts.Phone NOT NULL",
+                // Stay in the database, one more after each migration.
+                $"{ReleaseFixture.Id(version, "Expand", "StopUsingBio")}: -Members.Bio NOT NULL",
+                $"{ReleaseFixture.Id(version, "Expand", "StopUsingMotto")}: -Members.Bio NOT NULL",
+                $"{ReleaseFixture.Id(version, "Expand", "StopUsingMotto")}: -Members.Motto",
+                $"{ReleaseFixture.Id(version, "Expand", "StopUsingPhone")}: -Members.Bio NOT NULL",
+                $"{ReleaseFixture.Id(version, "Expand", "StopUsingPhone")}: -Members.Motto",
+                $"{ReleaseFixture.Id(version, "Expand", "StopUsingPhone")}: -Members.Phone NOT NULL",
             ],
             Differences(path, PostgreSql).Order(StringComparer.Ordinal));
     }

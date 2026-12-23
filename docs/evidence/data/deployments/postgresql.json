@@ -1,0 +1,1785 @@
+{
+  "engine": "postgresql",
+  "runs": [
+    {
+      "version": "15",
+      "serverVersion": "15.20",
+      "efCore": "8.0.34",
+      "provider": "Npgsql.EntityFrameworkCore.PostgreSQL",
+      "providerVersion": "8.0.11",
+      "scenarios": [
+        {
+          "id": "LeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "error 23502",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "MadeNullable",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "InvalidCastException",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DefaultFromAddColumn",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "AlteredAfterDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexKept",
+          "releases": [
+            {
+              "newWrites": "error 23505",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyKept",
+          "releases": [
+            {
+              "newWrites": "error 23503",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "the new rows are missing",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyWithExistingParent",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenEmptyDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenMember",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DroppedAtOnce",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "error 42703",
+              "oldWrites": "error 42703",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "TwoReleases",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            },
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "15",
+      "serverVersion": "15.20",
+      "efCore": "11.0.1",
+      "provider": "Npgsql.EntityFrameworkCore.PostgreSQL",
+      "providerVersion": "11.0.0",
+      "scenarios": [
+        {
+          "id": "LeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "error 23502",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "MadeNullable",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "InvalidCastException",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DefaultFromAddColumn",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "AlteredAfterDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexKept",
+          "releases": [
+            {
+              "newWrites": "error 23505",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyKept",
+          "releases": [
+            {
+              "newWrites": "error 23503",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "the new rows are missing",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyWithExistingParent",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenEmptyDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenMember",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DroppedAtOnce",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "error 42703",
+              "oldWrites": "error 42703",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "TwoReleases",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            },
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "16",
+      "serverVersion": "16.16",
+      "efCore": "8.0.34",
+      "provider": "Npgsql.EntityFrameworkCore.PostgreSQL",
+      "providerVersion": "8.0.11",
+      "scenarios": [
+        {
+          "id": "LeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "error 23502",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "MadeNullable",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "InvalidCastException",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DefaultFromAddColumn",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "AlteredAfterDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexKept",
+          "releases": [
+            {
+              "newWrites": "error 23505",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyKept",
+          "releases": [
+            {
+              "newWrites": "error 23503",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "the new rows are missing",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyWithExistingParent",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenEmptyDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenMember",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DroppedAtOnce",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "error 42703",
+              "oldWrites": "error 42703",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "TwoReleases",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            },
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "16",
+      "serverVersion": "16.16",
+      "efCore": "11.0.1",
+      "provider": "Npgsql.EntityFrameworkCore.PostgreSQL",
+      "providerVersion": "11.0.0",
+      "scenarios": [
+        {
+          "id": "LeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "error 23502",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "MadeNullable",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "InvalidCastException",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DefaultFromAddColumn",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "AlteredAfterDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexKept",
+          "releases": [
+            {
+              "newWrites": "error 23505",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyKept",
+          "releases": [
+            {
+              "newWrites": "error 23503",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "the new rows are missing",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyWithExistingParent",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenEmptyDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenMember",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DroppedAtOnce",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "error 42703",
+              "oldWrites": "error 42703",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "TwoReleases",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            },
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "17",
+      "serverVersion": "17.12",
+      "efCore": "8.0.34",
+      "provider": "Npgsql.EntityFrameworkCore.PostgreSQL",
+      "providerVersion": "8.0.11",
+      "scenarios": [
+        {
+          "id": "LeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "error 23502",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "MadeNullable",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "InvalidCastException",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DefaultFromAddColumn",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "AlteredAfterDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexKept",
+          "releases": [
+            {
+              "newWrites": "error 23505",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyKept",
+          "releases": [
+            {
+              "newWrites": "error 23503",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "the new rows are missing",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyWithExistingParent",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenEmptyDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenMember",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DroppedAtOnce",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "error 42703",
+              "oldWrites": "error 42703",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "TwoReleases",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            },
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "17",
+      "serverVersion": "17.12",
+      "efCore": "11.0.1",
+      "provider": "Npgsql.EntityFrameworkCore.PostgreSQL",
+      "providerVersion": "11.0.0",
+      "scenarios": [
+        {
+          "id": "LeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "error 23502",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "MadeNullable",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "InvalidCastException",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DefaultFromAddColumn",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "AlteredAfterDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexKept",
+          "releases": [
+            {
+              "newWrites": "error 23505",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyKept",
+          "releases": [
+            {
+              "newWrites": "error 23503",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "the new rows are missing",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyWithExistingParent",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenEmptyDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenMember",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DroppedAtOnce",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "error 42703",
+              "oldWrites": "error 42703",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "TwoReleases",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            },
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "18",
+      "serverVersion": "18.7",
+      "efCore": "8.0.34",
+      "provider": "Npgsql.EntityFrameworkCore.PostgreSQL",
+      "providerVersion": "8.0.11",
+      "scenarios": [
+        {
+          "id": "LeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "error 23502",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "MadeNullable",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "InvalidCastException",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DefaultFromAddColumn",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "AlteredAfterDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexKept",
+          "releases": [
+            {
+              "newWrites": "error 23505",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyKept",
+          "releases": [
+            {
+              "newWrites": "error 23503",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "the new rows are missing",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyWithExistingParent",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenEmptyDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenMember",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DroppedAtOnce",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "error 42703",
+              "oldWrites": "error 42703",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "TwoReleases",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            },
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "18",
+      "serverVersion": "18.7",
+      "efCore": "11.0.1",
+      "provider": "Npgsql.EntityFrameworkCore.PostgreSQL",
+      "providerVersion": "11.0.0",
+      "scenarios": [
+        {
+          "id": "LeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "error 23502",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "MadeNullable",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "InvalidCastException",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DefaultFromAddColumn",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "AlteredAfterDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexKept",
+          "releases": [
+            {
+              "newWrites": "error 23505",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyKept",
+          "releases": [
+            {
+              "newWrites": "error 23503",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "the new rows are missing",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyWithExistingParent",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenEmptyDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenMember",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DroppedAtOnce",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "error 42703",
+              "oldWrites": "error 42703",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "TwoReleases",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            },
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "19",
+      "serverVersion": "19.0",
+      "efCore": "8.0.34",
+      "provider": "Npgsql.EntityFrameworkCore.PostgreSQL",
+      "providerVersion": "8.0.11",
+      "scenarios": [
+        {
+          "id": "LeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "error 23502",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "MadeNullable",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "InvalidCastException",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DefaultFromAddColumn",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "AlteredAfterDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexKept",
+          "releases": [
+            {
+              "newWrites": "error 23505",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyKept",
+          "releases": [
+            {
+              "newWrites": "error 23503",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "the new rows are missing",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyWithExistingParent",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenEmptyDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenMember",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DroppedAtOnce",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "error 42703",
+              "oldWrites": "error 42703",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "TwoReleases",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            },
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "19",
+      "serverVersion": "19.0",
+      "efCore": "11.0.1",
+      "provider": "Npgsql.EntityFrameworkCore.PostgreSQL",
+      "providerVersion": "11.0.0",
+      "scenarios": [
+        {
+          "id": "LeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "error 23502",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "MadeNullable",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "InvalidCastException",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DefaultFromAddColumn",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "AlteredAfterDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexKept",
+          "releases": [
+            {
+              "newWrites": "error 23505",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyKept",
+          "releases": [
+            {
+              "newWrites": "error 23503",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "the new rows are missing",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyWithExistingParent",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenEmptyDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenMember",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DroppedAtOnce",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "error 42703",
+              "oldWrites": "error 42703",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "TwoReleases",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            },
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

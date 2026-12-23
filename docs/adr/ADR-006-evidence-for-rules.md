@@ -2,8 +2,8 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-22
-- **Related**: ADR-001 (semantic model), ADR-004 (baseline), SPEC §5 (rule facts policy), §8 (dependencies),
-  [lock matrix](../evidence/lock-matrix.md)
+- **Related**: ADR-001 (semantic model), ADR-004 (baseline), ADR-007 (release context), SPEC §5 (rule facts policy), §8 (dependencies),
+  [lock matrix](../evidence/lock-matrix.md), [two versions on one table](../evidence/rolling-deployment.md)
 
 ## Context
 
@@ -21,8 +21,9 @@ confirms it. When they disagree, the rule describes what was measured and its pa
 
 The lab (`tests/MigrationGuard.LockLab`) takes the same EF Core operations the rules read, lets the provider generate the
 SQL and measures it on a throwaway database: locks, reads and writes of another connection, rewrites, and whether the work
-grows with the table. Results are committed as JSON, and `docs/evidence/lock-matrix.md` is generated from them. Hand-written
-SQL is used only for the steps of an advice and is marked. No times are recorded: they depend on the machine.
+grows with the table. For a change that needs two releases it also runs the old and the new version of an application on
+one table. Results are committed as JSON, and the pages in `docs/evidence` are generated from them. Hand-written SQL is
+used only for the steps of an advice and is marked. No times are recorded: they depend on the machine.
 
 `tests/MigrationGuard.Evidence.Tests` compares the rules with the committed results without a database. A disagreement
 fails the build unless it is listed in `KnownDiscrepancies` with the stage that resolves it. The `Lock lab` workflow
@@ -41,12 +42,14 @@ They apply to a pair of rule and database engine and, where needed, to a shape o
 
 | Severity | What has to be true |
 |---|---|
-| **Error** | One of: the operation breaks the application version that is still running; it blocks reads or writes for a time that grows with the table; it is certain to fail on the configured database. The last two have to be confirmed by the lab on every supported version the rule covers. The corpus of real projects has no known, unfixed false positive of the rule on that engine. An uncertain finding counts as false until it is decided. |
+| **Error** | One of: the operation breaks the application version that is still running, or the one that is just being deployed; it blocks reads or writes for a time that grows with the table; it is certain to fail on the configured database. The last two have to be confirmed by the lab on every supported version the rule covers. The corpus of real projects has no known, unfixed false positive of the rule on that engine. An uncertain finding counts as false until it is decided. |
 | **Warning** | A confirmed effect, and less than 10% false positives in the corpus. Uncertain findings count as false. |
 | **Info** | Neither. A rule without any information value is removed. |
 
 - An Error has to be true for everyone it is shown to. When it depends on something the migration does not say, such as the
-  time zone of the session, it is a Warning.
+  time zone of the session, it is a Warning. MC0019 is an example: MySQL rejects a row without a required column only in strict mode.
+- A finding of MC0001 or MC0002 that the release context could not confirm is a Warning without the 10% limit (ADR-007). It is an
+  Error lowered by a doubt about one operation, and says nothing about how often the rule is wrong. The corpus has to count it apart.
 - Until the corpus exists, an Error rests on the lab alone. An Error without a measurement becomes a Warning.
 - Fewer than 20 independent findings or fewer than 3 projects are a small sample: the severity stays with the lab's result.
 - The 10% limit is the one Google uses for checks shown in code review

@@ -105,6 +105,20 @@ jobs:
           dotnet tests/MigrationGuard.LockLab/bin/Release/net8.0/MigrationGuard.LockLab.dll \
             transactions "$ENGINE" --check --output lab-output
 
+      # The edition makes no difference here, so one job per version is enough.
+      - name: Measure two versions of an application on one table
+        if: (success() || failure()) && !endsWith(matrix.version, '-enterprise')
+        env:
+          ENGINE: ${{ matrix.engine }}
+          VERSION: ${{ matrix.version }}
+        run: |
+          result=0
+          for framework in net8.0 net11.0; do
+            dotnet "tests/MigrationGuard.LockLab/bin/Release/$framework/MigrationGuard.LockLab.dll" \
+              deployments "$ENGINE" "$VERSION" --check --output "lab-output/$framework" || result=1
+          done
+          exit $result
+
       - name: Upload the new results
         if: failure()
         uses: actions/upload-artifact@v4

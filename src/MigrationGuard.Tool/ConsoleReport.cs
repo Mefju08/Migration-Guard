@@ -32,6 +32,7 @@ internal static class ConsoleReport
             output.WriteLine(clean);
             WriteCoverage(output, result);
             WriteSuppressed(output, result);
+            WriteUnused(output, result);
             WriteNotes(output, result, includeSafeToRunHint: false);
             return;
         }
@@ -70,6 +71,7 @@ internal static class ConsoleReport
         }
 
         WriteSuppressed(output, result);
+        WriteUnused(output, result);
 
         output.WriteLine();
         output.WriteLine(Summary(result, failures));
@@ -121,6 +123,16 @@ internal static class ConsoleReport
         output.WriteLine($"acknowledged by [SafeToRun] ({result.Suppressed.Count}):");
         foreach (SuppressedDiagnostic suppressed in result.Suppressed)
             output.WriteLine($"  {suppressed.Diagnostic.RuleId} {suppressed.Diagnostic.MigrationId} — {suppressed.Reason}");
+    }
+
+    private static void WriteUnused(TextWriter output, AnalysisResult result)
+    {
+        if (result.Release is not { Unused.Count: > 0 } release)
+            return;
+
+        output.WriteLine();
+        foreach (string line in DiagnosticFormatter.ReleaseLines(release))
+            output.WriteLine(line);
     }
 
     private static void WriteNotes(TextWriter output, AnalysisResult result, bool includeSafeToRunHint)

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
+using MigrationGuard.Core.Release;
 
 namespace MigrationGuard.Core;
 
@@ -24,6 +25,12 @@ public sealed class AnalysisContext
 
     private IReadOnlyList<MigrationInfo> DeployedTogether { get; init; } = [];
 
+    /// <summary>The release that runs on the database; null when none was given.</summary>
+    internal ReleaseContext? Release { get; init; }
+
+    /// <summary>What MC0019 reports; null when nobody looked for it.</summary>
+    internal ColumnsLeftBehind? LeftBehind { get; init; }
+
     /// <summary>
     /// The operations that run in the same transaction as <paramref name="operation"/> (an <c>Up</c> operation of
     /// <paramref name="migration"/>), in order and including it. A statement that runs outside of the transaction ends
@@ -48,7 +55,11 @@ public sealed class AnalysisContext
 
     /// <summary>The same context for a run whose migrations are deployed by one command.</summary>
     internal AnalysisContext ForDeploymentOf(IReadOnlyList<MigrationInfo> migrations) =>
-        new(Provider, LargeTables) { DeployedTogether = migrations };
+        new(Provider, LargeTables) { DeployedTogether = migrations, Release = Release, LeftBehind = LeftBehind };
+
+    /// <summary>The same context with what the models of the migrations say.</summary>
+    internal AnalysisContext With(ReleaseContext? release, ColumnsLeftBehind? leftBehind) =>
+        new(Provider, LargeTables) { DeployedTogether = DeployedTogether, Release = release, LeftBehind = leftBehind };
 
     public bool IsLargeTable(string? table) => table is not null && LargeTables.Contains(table);
 }

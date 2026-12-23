@@ -11,7 +11,9 @@ const string Usage = """
       transactions <engine>               run migrations with EF Core 8, 9, 10 and 11 and write which
               [--check --output <dir>]    statements shared a transaction; net8.0 build only,
                                           postgresql or sqlserver
-      matrix                              write docs/evidence/lock-matrix.md from docs/evidence/data
+      deployments <engine> <server>       run two versions of an application on one table while a required
+              [--check --output <dir>]    column goes away, and write what works; the edition does not matter
+      matrix                              write the pages of docs/evidence from docs/evidence/data
 
     A server is a supported version, on SQL Server with the edition: 2022-enterprise or 2022-standard.
 
@@ -36,6 +38,9 @@ switch (args)
         && options is [] or ["--check", "--output", _]:
         return await MeasureTransactionsAsync(TransactionEngine.Find(engine), options is [_, _, var output] ? output : null);
 
+    case ["deployments", var engine, var server, .. var options] when options is [] or ["--check", "--output", _]:
+        return await MeasureDeploymentsAsync(LabEngine.Find(engine), server, options is [_, _, var checkDirectory] ? checkDirectory : null);
+
     // Started by 'transactions' in the build with another EF Core.
     case ["migrate", var engine]:
         Console.WriteLine(JsonSerializer.Serialize(TransactionProbe.RunFromCommandLine(engine)));
@@ -43,6 +48,8 @@ switch (args)
 
     case ["matrix"]:
         File.WriteAllText(EvidenceFiles.MatrixPage, LockMatrix.Render(EvidenceFiles.ReadAll(), EvidenceFiles.ReadAllTransactions()));
+        File.WriteAllText(
+            EvidenceFiles.DeploymentsPage, DeploymentPage.Render([.. LabEngine.All.Select(engine => EvidenceFiles.ReadDeployments(engine.Name))]));
         return 0;
 
     default:
@@ -83,6 +90,28 @@ static async Task<int> MeasureTransactionsAsync(TransactionEngine engine, string
         return 0;
 
     Console.Error.WriteLine($"transactions on {engine.Name}: differs from the repository.");
+    return 1;
+}
+
+static async Task<int> MeasureDeploymentsAsync(LabEngine engine, string server, string? checkOutput)
+{
+    IReadOnlyList<DeploymentRun> measured = await DeploymentLab.MeasureAsync(engine, engine.Server(server));
+    DeploymentEvidence recorded = EvidenceFiles.ReadDeployments(engine.Name);
+    if (checkOutput is not null && measured.All(run => recorded.Runs.Any(run.SaysTheSameAs)))
+    {
+        Console.WriteLine($"deployments on {engine.Name} {server}: the same as in the repository.");
+        return 0;
+    }
+
+    string path = checkOutput is null
+        ? EvidenceFiles.DeploymentsFile(engine.Name)
+        : Path.Combine(checkOutput, "deployments", $"{engine.Name}.json");
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    File.WriteAllText(path, recorded.With(measured).ToJson());
+    if (checkOutput is null)
+        return 0;
+
+    Console.Error.WriteLine($"deployments on {engine.Name} {server}: differs from the repository.");
     return 1;
 }
 

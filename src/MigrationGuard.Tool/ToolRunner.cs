@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using MigrationGuard.Core;
+using MigrationGuard.Core.Release;
 
 namespace MigrationGuard.Tool;
 
@@ -11,6 +12,10 @@ namespace MigrationGuard.Tool;
 /// </summary>
 internal static class ToolRunner
 {
+    private const string ReleaseHint =
+        "MC0001 and MC0002 assume that the running version still uses the object. To compare with that version, pass the tag or " +
+        "commit it was built from: --release-ref <ref>.";
+
     /// <param name="analyzer">Overridable only so tests can exercise the failure path; defaults to the built-in rules.</param>
     public static int Run(RunOptions options, TextWriter output, TextWriter error, MigrationAnalyzer? analyzer = null)
     {
@@ -28,14 +33,16 @@ internal static class ToolRunner
         if (reports.Count > 0 && options.WriteBaselinePath is { Length: > 0 })
             return Fail(error, "--report cannot be combined with --write-baseline, which writes every migration id and exits.");
 
-        if (options.BaselineRef is not null)
+        foreach ((string name, string? gitRef) in new[] { ("--baseline-ref", options.BaselineRef), ("--release-ref", options.ReleaseRef) })
         {
-            // An unset CI variable must not quietly turn into "no baseline".
-            if (string.IsNullOrWhiteSpace(options.BaselineRef))
-                return Fail(error, "--baseline-ref requires a non-empty git ref.");
+            if (gitRef is null)
+                continue;
+
+            // An unset CI variable must not quietly turn into "no baseline" or "no release".
+            if (string.IsNullOrWhiteSpace(gitRef))
+                return Fail(error, $"{name} requires a non-empty git ref.");
             if (options.WriteBaselinePath is { Length: > 0 })
-                return Fail(error,
-                    "--baseline-ref cannot be combined with --write-baseline, which writes every migration id and exits.");
+                return Fail(error, $"{name} cannot be combined with --write-baseline, which writes every migration id and exits.");
         }
 
         string assemblyPath = Path.GetFullPath(options.AssemblyPath);
@@ -124,6 +131,7 @@ internal static class ToolRunner
 
         var baseline = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         List<string> notes = detectionNote is null ? [] : [detectionNote];
+        ReleasedMigrations? released = null;
         try
         {
             if (config.BaselinePath is { Length: > 0 } baselinePath)
@@ -136,49 +144,68 @@ internal static class ToolRunner
                 int present = migrationTypes.Count(type => fromRef.MigrationIds.Contains(MigrationLoader.MigrationIdOf(type)));
                 notes.Add($"{present} migration(s) present on {baselineRef} ({fromRef.ShortSha}) were skipped (--baseline-ref).");
             }
+
+            if (options.ReleaseRef is { } releaseRef)
+            {
+                var repository = new GitRepository(options.WorkingDirectory, options.GitSearchPath, "--release-ref");
+                released = ReleasedMigrations.Read(
+                    repository.Resolve(releaseRef), contextType.Name, [.. migrationTypes.Select(MigrationLoader.MigrationIdOf)]);
+            }
         }
         catch (Exception ex)
         {
             return Fail(error, ex.Message);
         }
 
-        // Load the baseline BEFORE instantiating migrations: a baselined migration is skipped entirely,
-        // so a baselined one whose dependencies cannot be resolved must never be read (and never force
-        // exit 2). Its id is readable from the attribute without instantiation; it flows to the analyzer
-        // as an empty MigrationInfo so it still counts toward BaselinedMigrationCount.
-        var migrations = new List<MigrationInfo>();
-        var failures = new List<string>();
-        string? failureHint = null;
-        foreach (Type type in migrationTypes)
-        {
-            if (baseline.Contains(MigrationLoader.MigrationIdOf(type)))
-            {
-                migrations.Add(new MigrationInfo(MigrationLoader.MigrationIdOf(type), [], []));
-                continue;
-            }
+        LoadedMigrations loaded = LoadedMigrations.Read(migrationTypes, config.Provider.ActiveProvider, baseline, released?.Ids);
+        string[] failures =
+        [
+            .. loaded.Failures.Select(failure => $"{failure.Migration.FullName}: {failure.Error.GetType().Name}: {failure.Error.Message}"),
+        ];
+        string? failureHint = loaded.Failures.Select(failure => DescribeMissingDependency(failure.Error)).FirstOrDefault(hint => hint is not null);
 
+        var models = new ReleaseModelLoadContext(loadContext);
+        ReleaseContext? release = null;
+        if (released is not null)
+        {
             try
             {
-                migrations.Add(MigrationLoader.Read(type, config.Provider.ActiveProvider));
+                release = ReleaseContext.Create(
+                    options.ReleaseRef!,
+                    released,
+                    config.Provider,
+                    migrationTypes,
+                    loaded,
+                    baseline,
+                    type => models.Read(type.FullName!),
+                    options.SourceSearchTimeout);
             }
             catch (Exception ex)
             {
-                failures.Add($"{type.FullName}: {ex.GetType().Name}: {ex.Message}");
-                failureHint ??= DescribeMissingDependency(ex);
+                return Fail(error, ex.Message);
             }
         }
-
-        migrations.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
 
         AnalysisResult result;
         try
         {
+            ColumnsLeftBehind? leftBehind = ColumnsLeftBehind.Find(
+                config,
+                contextType,
+                targetAssembly,
+                migrationTypes,
+                loaded,
+                baseline,
+                released?.Ids,
+                type => models.Read(type.FullName!));
             result = (analyzer ?? MigrationAnalyzer.CreateDefault())
                 .Analyze(
-                    migrations,
-                    config.CreateContext(),
+                    loaded.Migrations,
+                    config.CreateContext().With(release, leftBehind),
                     // What the ref does not have is what this change deploys.
                     config.CreateOptions(baseline, notes, deployedTogether: options.BaselineRef is not null));
+            if (release is null && result.Diagnostics.Any(d => d.RuleId is RuleIds.MC0001 or RuleIds.MC0002))
+                result = result with { Notes = [.. result.Notes, ReleaseHint] };
             result = new RepositoryPaths(options.WorkingDirectory).Map(result);
 
             ReportFormat.Write(format, output, result, failures, options.UseColor);
@@ -198,7 +225,7 @@ internal static class ToolRunner
             return Fail(error, $"analysis failed: {ex.GetType().Name}: {ex.Message}");
         }
 
-        if (failures.Count > 0)
+        if (failures.Length > 0)
         {
             if (failureHint is not null)
                 error.WriteLine($"migration-check hint: {failureHint}");

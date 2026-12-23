@@ -23,6 +23,7 @@ internal static partial class MarkdownReport
             .. Notes(result).Select(note => ("Notes", Text(note, encoding), false)),
             .. result.Diagnostics.OrderByDescending(d => d.Severity).Select(d => (SectionOf(d.Severity), Finding(d, encoding), true)),
             .. result.Suppressed.Select(s => ("Acknowledged by \\[SafeToRun\\]", Acknowledged(s, encoding), false)),
+            .. Unused(result, encoding),
         ];
 
         int bytes = Encoding.UTF8.GetByteCount(page.ToString());
@@ -46,6 +47,19 @@ internal static partial class MarkdownReport
         }
 
         return page.ToString();
+    }
+
+    private static IEnumerable<(string Section, string Item, bool IsFinding)> Unused(AnalysisResult result, Encoding encoding)
+    {
+        if (result.Release is not { Unused.Count: > 0 } release)
+            return [];
+
+        string section = Text(release.Title, encoding);
+        return
+        [
+            .. release.Unused.Select(d => (section, Finding(d, encoding), false)),
+            (section, Text(ReleaseComparison.Limits, encoding), false),
+        ];
     }
 
     private static IEnumerable<string> Notes(AnalysisResult result) =>

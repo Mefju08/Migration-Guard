@@ -1,5 +1,6 @@
 using MigrationGuard.Core;
 using MigrationGuard.Fixtures;
+using MigrationGuard.ReleaseFixtures;
 using MigrationGuard.Testing;
 
 namespace MigrationGuard.Testing.Tests;
@@ -67,9 +68,10 @@ public class MigrationCheckEndToEndTests
     [Fact]
     public void Fixtures_ExerciseEveryRule()
     {
-        AnalysisResult result = AnalyzeWithLargeTables();
+        // MC0019 needs a history of its own: a column that stays behind would change the findings of the later migrations.
+        AnalysisResult[] results = [AnalyzeWithLargeTables(), MigrationCheck.Analyze<ExpandContext>(Postgres)];
 
-        string[] fired = result.Diagnostics.Select(d => d.RuleId).Distinct().OrderBy(id => id, StringComparer.Ordinal).ToArray();
+        string[] fired = results.SelectMany(result => result.Diagnostics).Select(d => d.RuleId).Distinct().OrderBy(id => id, StringComparer.Ordinal).ToArray();
         string[] all = MigrationAnalyzer.DefaultRules().Select(r => r.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray();
 
         Assert.Equal(all, fired);

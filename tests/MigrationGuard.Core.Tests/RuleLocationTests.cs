@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
+using MigrationGuard.Core.Release;
 using MigrationGuard.Core.Tests.Support;
 
 namespace MigrationGuard.Core.Tests;
@@ -31,6 +32,7 @@ public class RuleLocationTests
         { RuleIds.MC0016, [Build.CreateTable("t", Build.ColumnOfType("t", "c", "json"))] },
         { RuleIds.MC0017, [Build.CreateIndex("t", "IX", "a", "b", "c", "d")] },
         { RuleIds.MC0018, [Build.DropIndex("t", "IX")] },
+        { RuleIds.MC0019, [new AlterColumnOperation { Table = "t", Name = "c", ClrType = typeof(string), IsNullable = true }] },
     };
 
     [Fact]
@@ -50,7 +52,11 @@ public class RuleLocationTests
                 .ToDictionary(x => x.op, x => new SourceLocation("up.cs", 10 + x.index)));
         IMigrationRule rule = MigrationAnalyzer.DefaultRules().Single(r => r.Id == ruleId);
 
-        Diagnostic finding = Assert.Single(rule.Analyze(migration, Build.PostgreSql(16, "big")));
+        // Only MC0019 reads this: the operations alone do not show that the column left the model.
+        var leftBehind = new ColumnsLeftBehind([new ColumnLeftBehind("1_Test", "t", "c", triggering[0])], []);
+        AnalysisContext context = Build.PostgreSql(16, "big").With(release: null, leftBehind);
+
+        Diagnostic finding = Assert.Single(rule.Analyze(migration, context));
 
         Assert.Equal(new SourceLocation("up.cs", 11), finding.Location);
     }

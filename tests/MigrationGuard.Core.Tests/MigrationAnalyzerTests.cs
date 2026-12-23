@@ -11,7 +11,7 @@ public class MigrationAnalyzerTests
     [Fact]
     public void CreateDefault_WiresEveryRule()
     {
-        Assert.Equal(18, MigrationAnalyzer.DefaultRules().Count);
+        Assert.Equal(19, MigrationAnalyzer.DefaultRules().Count);
     }
 
     [Fact]

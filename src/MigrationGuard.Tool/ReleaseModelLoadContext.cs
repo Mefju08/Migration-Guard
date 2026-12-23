@@ -18,14 +18,14 @@ internal sealed class ReleaseModelLoadContext(MigrationsLoadContext target)
 
     private static readonly string ReaderAssemblyPath = typeof(MigrationModelReader).Assembly.Location;
 
-    /// <param name="migrationTypeName">Full name of a migration in the target assembly.</param>
-    public IReadOnlyList<ModelTable> Read(string migrationTypeName)
+    /// <param name="typeName">Full name of a migration or of a snapshot in the target assembly.</param>
+    public IReadOnlyList<ModelTable> Read(string typeName)
     {
-        Type migration = LoadFromAssemblyPath(target.TargetAssemblyPath).GetType(migrationTypeName, throwOnError: true)!;
+        Type modelSource = LoadFromAssemblyPath(target.TargetAssemblyPath).GetType(typeName, throwOnError: true)!;
         MethodInfo read = LoadFromAssemblyPath(ReaderAssemblyPath)
             .GetType(typeof(MigrationModelReader).FullName!, throwOnError: true)!
             .GetMethod(nameof(MigrationModelReader.ReadAsJson))!;
-        string json = read.CreateDelegate<Func<Type, string>>()(migration);
+        string json = read.CreateDelegate<Func<Type, string>>()(modelSource);
         return JsonSerializer.Deserialize<ModelTable[]>(json)!;
     }
 

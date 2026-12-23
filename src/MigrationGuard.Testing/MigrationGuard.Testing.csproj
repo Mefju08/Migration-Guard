@@ -7,7 +7,23 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Running in a repository other than this one. -->
+    <InternalsVisibleTo Include="MigrationGuard.Testing.Tests" />
+    <InternalsVisibleTo Include="MigrationGuard.Testing.Ef11.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\MigrationGuard.Core\MigrationGuard.Core.csproj" />
   </ItemGroup>
+
+  <!-- NuGet writes a project reference as "this version or later", but Core shares internal types with this package. NuGet
+       has no setting for it, so the item is changed on its way into the nuspec; PackageTests reads the result. -->
+  <Target Name="DependOnExactlyThisCore" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'MigrationGuard.Core'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+  </Target>
 
 </Project>

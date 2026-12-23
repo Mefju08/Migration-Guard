@@ -37,7 +37,7 @@ public sealed record AnalysisResult
     /// <summary>Number of migrations analyzed (baselined ones excluded). 0 when unknown (hand-built results).</summary>
     public int AnalyzedMigrationCount { get; init; }
 
-    /// <summary>Number of migrations skipped entirely because they are listed in the baseline.</summary>
+    /// <summary>Number of migrations skipped entirely because the baseline lists them or the release has them.</summary>
     public int BaselinedMigrationCount { get; init; }
 
     /// <summary>
@@ -54,6 +54,9 @@ public sealed record AnalysisResult
 
     /// <summary>Configuration-level remarks (e.g. "provider not configured") rendered by the reports.</summary>
     public IReadOnlyList<string> Notes { get; init; }
+
+    /// <summary>The release the migrations were compared with; null when none was given.</summary>
+    public ReleaseComparison? Release { get; init; }
 
     public bool HasErrors => Diagnostics.Any(d => d.Severity == Severity.Error);
 

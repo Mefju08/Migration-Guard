@@ -49,6 +49,15 @@ internal sealed partial class MySqlLab : Lab
 
     public static async Task<MySqlLab> StartAsync(string version)
     {
+        (IContainer container, string connectionString) = await StartServerAsync(version);
+        connectionString += ";IgnoreCommandTransaction=true";
+        var observer = new MySqlConnection(connectionString);
+        await observer.OpenAsync();
+        return new MySqlLab(container, connectionString, observer);
+    }
+
+    public static async Task<(IContainer Container, string ConnectionString)> StartServerAsync(string version)
+    {
         IContainer container = await LabContainer.StartAsync(
             $"mysql:{version}", 3306, "/var/lib/mysql",
             new Dictionary<string, string> { ["MYSQL_ROOT_PASSWORD"] = LabContainer.Password, ["MYSQL_DATABASE"] = "lab" },
@@ -57,10 +66,13 @@ internal sealed partial class MySqlLab : Lab
 
         string connectionString =
             $"Server={container.Hostname};Port={container.GetMappedPublicPort(3306)};User ID=root;" +
-            $"Password={LabContainer.Password};Database=lab;Pooling=false;IgnoreCommandTransaction=true";
-        var observer = new MySqlConnection(connectionString);
-        await LabContainer.WaitForAsync(() => observer.OpenAsync());
-        return new MySqlLab(container, connectionString, observer);
+            $"Password={LabContainer.Password};Database=lab;Pooling=false";
+        await LabContainer.WaitForAsync(async () =>
+        {
+            await using var connection = new MySqlConnection(connectionString);
+            await connection.OpenAsync();
+        });
+        return (container, connectionString);
     }
 
     public override async ValueTask DisposeAsync()

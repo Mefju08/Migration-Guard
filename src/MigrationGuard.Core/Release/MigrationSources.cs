@@ -69,6 +69,13 @@ internal static partial class MigrationSources
     public static IReadOnlyList<MigrationSourceFile> InCheckout(GitRepository repository) =>
         Read(repository, ["--untracked"], pathPrefix: "");
 
+    /// <summary>Path of the file with the model of each migration, by id. More than one when projects have copies.</summary>
+    public static ILookup<string, string> ModelFilesInCheckout(GitRepository repository) =>
+        InCheckout(repository)
+            .Where(source => source.HasMigrationModel)
+            .SelectMany(source => source.MigrationIds, (source, id) => (Id: id, source.Path))
+            .ToLookup(file => file.Id, file => file.Path, StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// The lines of the method that builds the model, up to the end of the file. EF Core generates the same ones for a
     /// snapshot and for the migration it was saved with. White space around a line does not count.

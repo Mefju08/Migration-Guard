@@ -224,7 +224,7 @@ public sealed class SqlServerProfile : ProviderProfile
     // MC0014 — measured. The provider reads both annotations: SqlServer:Identity holds the seed and the increment.
     public override bool AddIdentityColumnRewrites => true;
 
-    public override bool IsIdentityColumn(AddColumnOperation operation) =>
+    public override bool IsIdentityColumn(ColumnOperation operation) =>
         operation.FindAnnotation("SqlServer:Identity")?.Value is not null
         || Ops.HasIdentityStrategy(operation, "SqlServer:ValueGenerationStrategy");
 
@@ -243,4 +243,12 @@ public sealed class SqlServerProfile : ProviderProfile
         ? "Add the constraint in a maintenance window: " + StandardHasNoOnline
         : $"Use ALTER TABLE ... ADD CONSTRAINT ... UNIQUE (...) WITH (ONLINE = ON) {OutsideOtherWork}." +
           UnlessEnterprise("add the constraint in a maintenance window");
+
+    // MC0019 — measured: error 515, and SqlNullValueException when the old version reads the NULL.
+    public override Severity InsertWithoutRequiredColumnSeverity => Severity.Error;
+
+    public override Severity NullInRequiredColumnSeverity => Severity.Error;
+
+    // EF Core drops the default constraint before every ALTER COLUMN.
+    internal override bool AlterColumnCanKeepDefault => false;
 }

@@ -34,10 +34,6 @@ namespace MigrationGuard.ReleaseFixtures.Migrations.Parallel
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<string>("Phone")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.HasKey("Id");
 
                     b.ToTable("Contacts");

@@ -193,6 +193,19 @@ public class CiReportTests
     }
 
     [Fact]
+    public void Markdown_WhatTheReleaseDoesNotUse_IsASectionWithItsTextEscaped()
+    {
+        Diagnostic unused = Finding(Severity.None) with { Release = ReleaseVerdict.NotUsed };
+        AnalysisResult result = Result() with { Release = new ReleaseComparison("<b>v1", "abc1234", [unused]) };
+
+        string page = MarkdownReport.Render(result, [], Encoding.UTF8);
+
+        Assert.Contains("### Checked against release \\<b\\>v1 (abc1234)\n\n- [MC0001](https://docs/MC0001) **", page);
+        Assert.Contains("- Not checked\\: other versions", page);
+        Assert.Contains("No issues found.", page);
+    }
+
+    [Fact]
     public void Markdown_WithoutFindings_SaysSo()
     {
         Assert.Contains("No issues found.", MarkdownReport.Render(Result(), [], Encoding.UTF8));

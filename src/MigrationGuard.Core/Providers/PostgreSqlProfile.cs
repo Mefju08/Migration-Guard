@@ -262,7 +262,7 @@ public sealed class PostgreSqlProfile : ProviderProfile
 
     public override bool AddIdentityColumnRewrites => true;
 
-    public override bool IsIdentityColumn(AddColumnOperation operation) =>
+    public override bool IsIdentityColumn(ColumnOperation operation) =>
         Ops.HasIdentityStrategy(operation, "Npgsql:ValueGenerationStrategy");
 
     public override string? AddIdentityColumnSafeAlternative =>
@@ -290,4 +290,9 @@ public sealed class PostgreSqlProfile : ProviderProfile
 
     public override string? JsonColumnSafeAlternative =>
         "Prefer jsonb: the PostgreSQL documentation recommends it for most applications and it supports indexing.";
+
+    // MC0019 — measured: SQLSTATE 23502, and InvalidCastException when the old version reads the NULL.
+    public override Severity InsertWithoutRequiredColumnSeverity => Severity.Error;
+
+    public override Severity NullInRequiredColumnSeverity => Severity.Error;
 }

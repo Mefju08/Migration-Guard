@@ -963,3 +963,4 @@ does not: it is built in the transaction of its migration.
 | [MC0010](../rules/MC0010.md) | Points at raw SQL that was not analyzed. |
 | [MC0016](../rules/MC0016.md) | Prefers `jsonb` to `json`. A choice of type, not a lock. |
 | [MC0017](../rules/MC0017.md) | Points at an index with many columns. A question of design, not a lock. |
+| [MC0019](../rules/MC0019.md) | What two versions of an application can do with one table is measured apart: [two versions on one table](rolling-deployment.md). |

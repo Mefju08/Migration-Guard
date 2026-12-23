@@ -70,7 +70,7 @@ tests/
   MigrationGuard.Evidence.Tests/ # Compares the rules with the recorded measurements, without Docker.
 docs/
   SPEC.md                        # this file
-  adr/ADR-001-analysis-layer.md
+  adr/ADR-001-analysis-layer.md  # and the later decisions
   rules/MC0001.md ... MC0010.md
   evidence/                      # The lock matrix and the measurements behind it (ADR-006).
 README.md
@@ -90,6 +90,8 @@ MigrationGuard.Assert<AppDbContext>(o =>
     o.LargeTables    = ["users", "events"];                // stricter rules apply
     o.Baseline       = "migrationguard.baseline.json";
     o.Severity("MC0009", Severity.Warning);
+    o.ReleaseRef     = Environment.GetEnvironmentVariable("RELEASE_REF"); // the version that runs on the database
+    o.Report         = output.WriteLine;                   // the full report of every run, also a passing one
 });
 
 // CLI
@@ -146,6 +148,28 @@ Exit codes: 0 = clean, 1 = violations at Error severity, 2 = tool failure (bad a
 assembly load failure). Console output: plain text with ANSI colors, no heavy UI deps.
 Format modeled on compiler diagnostics: `MC0003 error: <migration id>: <message>`.
 
+`--format text|sarif|github|azure|markdown` selects what goes to the output, `text` by default. `github` and `azure` are the text
+followed by the commands that make annotations on GitHub Actions and Azure Pipelines; `markdown` is a page for the job summary.
+`--report <format>=<file>`, which can be repeated, also writes files from the same run. A file from an earlier run is removed before the
+analysis, and none is written when the run ends with exit code 2. It cannot be combined with `--write-baseline`. Names from the
+analyzed assembly and from the repository are written so that neither platform takes them for a command, and Markdown shows them as
+text; the platform is not detected.
+
+`--baseline-ref <ref>` skips the migrations that a git ref has (ADR-004). `--release-ref <ref>` names the version that runs on the
+database: MC0001 and MC0002 compare the object with it, and its migrations are skipped (ADR-007). Both can be given. An empty value, a
+ref that names no commit, no git, or `--write-baseline` next to one of them is exit code 2. When the release cannot be compared,
+the findings stay as they are without it, and a note gives the reason.
+
+Operations on objects the release does not use are not findings. Each report lists them under
+`Checked against release <ref> (<sha>)`, followed by what was not checked; in SARIF they are `note` notifications. In code this is
+`AnalysisResult.Release`, and `Diagnostic.Release` has the verdict of a finding.
+
+`o.ReleaseRef` is the same comparison in the test package. The repository is the one around the output directory of the test. Null
+compares with nothing; where the CLI ends with exit code 2, it throws, and it cannot be combined with `WriteBaseline`. `Assert` also
+throws when a finding is a Warning only because of the comparison (`ReleaseVerdict.Unconfirmed`), unless the severity of its rule was
+set below Error. `o.Report` receives the text report of every `Assert` and `Analyze`. The package depends on exactly its own version
+of `MigrationGuard.Core`.
+
 Every report over at least one operation states its coverage, also when there are no findings:
 `Coverage: rules ran on <N> of <M> operations; <K> raw SQL operation(s) were not analyzed.` — M is the number of
 `Up` operations in the analyzed migrations, K the raw SQL as MC0010 defines it, N = M − K; the part after the
@@ -166,9 +190,20 @@ not apply to the configured provider stays silent.
   still reference the column/table during a rolling deploy. Safe path: expand → migrate
   → contract across two releases. A required column that stays behind needs a default in the
   database, or the new version cannot insert rows.
+  With a release to compare with (ADR-007): Error when its model maps the object, when no model ever did, or when the
+  comparison is not possible; Warning when only its sources or the raw SQL of its migrations mention the name, or not all of
+  that could be searched, whatever severity is configured above that; no finding when nothing does. The same holds for MC0002 and the old name.
 - **MC0002** (Error) `RenameColumnOperation` / `RenameTableOperation` — a rename is
   drop+add from the perspective of the running old version. Safe path: add new column,
   dual-write, backfill, switch reads, drop old (separate release).
+- **MC0019** (Error; on MySQL a Warning when inserts fail, because that depends on strict mode; Warning on an unknown provider) — a
+  migration takes a required column out of the model and leaves it in the database. As `NOT NULL` without a default it rejects every
+  `INSERT` of the new version; made nullable, it stops the old version from reading the new rows. Safe path: `AlterColumn` with a
+  default. The rule compares the model before a migration with the ones after it and with the model snapshot, and goes back through the
+  operations, baseline included, to the last definition of the column. Silent when the snapshot still maps the column, when a later
+  migration drops it, when its table is not mapped any more, and when the database fills it. A model or a migration that cannot be read, and
+  raw SQL or an unknown operation that may have changed the column, are a note and not a finding. The CLI and `MigrationCheck` read the
+  models; `MigrationAnalyzer` alone has only operations and never reports the rule.
 
 ### Locking
 - **MC0003** (Error) `CreateIndexOperation`:
@@ -245,7 +280,7 @@ public abstract class ProviderProfile
     // ... grow as rules need
 }
 // Implementations: PostgreSqlProfile(version), SqlServerProfile(version)
-// Unknown provider => run only provider-agnostic rules (MC0001, MC0002, MC0007, MC0009, MC0010)
+// Unknown provider => run only provider-agnostic rules (MC0001, MC0002, MC0007, MC0009, MC0010, MC0017, MC0019)
 ```
 
 ## 7. Phases — work strictly in this order
@@ -303,12 +338,13 @@ is identical in both modes. Do not proceed to Phase 1 until this decision is wri
   xUnit + FluentAssertions-free asserts (tests; use plain xUnit `Assert` —
   FluentAssertions is commercially licensed now). Exception: Testcontainers, in the lock lab only
   (`tests/MigrationGuard.LockLab`), which is neither packed nor needed by `dotnet test`.
-- Keep the engine synchronous — there is no I/O in analysis.
+- Keep the engine synchronous — there is no I/O in analysis. Models and sources of a release are read before it.
 - Do not implement SQL parsing anywhere. Raw-SQL checks look at the start of a statement, using the one
   shared scan that splits on `;` outside literals and comments (MC0007, MC0009, and MC0010 for the
   statements the tool itself recommends; those with `ONLINE = ON` are closed forms matched as a whole, because T-SQL needs
   no `;`); MC0010's `CREATE INDEX` hint is a `Contains` check, max. MC0009 also looks
-  for a known table or column name as a whole word, only to rule a finding out.
+  for a known table or column name as a whole word, only to rule a finding out. The release context does the same in the raw
+  SQL and the sources of the release, only to find a doubt: a match turns silence into a Warning, never the other way round.
 - README last (Phase 4), but keep a running `docs/NOTES.md` with decisions as you go.
 - If NuGet.org is reachable, check that the `MigrationGuard` package ID is free
   (`dotnet package search MigrationGuard --exact-match`); if taken or unreachable,
