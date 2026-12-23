@@ -36,6 +36,7 @@ internal sealed class RepositoryPaths(string workingDirectory)
         {
             Diagnostics = result.Diagnostics.Select(Map).ToArray(),
             Suppressed = result.Suppressed.Select(s => s with { Diagnostic = Map(s.Diagnostic) }).ToArray(),
+            Release = result.Release is { } release ? release with { Unused = release.Unused.Select(Map).ToArray() } : null,
             Notes = notes,
         };
     }

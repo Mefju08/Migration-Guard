@@ -14,6 +14,7 @@ internal sealed partial class GitRepository
     private static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(2);
 
     private readonly Lazy<string> _git;
+    private readonly Lazy<string> _topDirectory;
     private readonly string _workingDirectory;
     private readonly TimeSpan _timeout;
 
@@ -25,6 +26,7 @@ internal sealed partial class GitRepository
     {
         _git = new Lazy<string>(
             () => FindGit(searchPath) ?? throw new FileNotFoundException($"{requiredBy} requires git on PATH."));
+        _topDirectory = new Lazy<string>(() => Output("rev-parse", "--show-toplevel").TrimEnd('\r', '\n'));
         _workingDirectory = workingDirectory;
         _timeout = timeout ?? DefaultTimeout;
     }
@@ -67,7 +69,7 @@ internal sealed partial class GitRepository
     /// <summary>A file of the checkout.</summary>
     /// <param name="path">Relative to the top directory of the repository.</param>
     public string ReadCheckedOutText(string path) =>
-        File.ReadAllText(Path.Combine(Output("rev-parse", "--show-toplevel").TrimEnd('\r', '\n'), path));
+        File.ReadAllText(Path.Combine(_topDirectory.Value, path));
 
     /// <summary>The output of a git command that has to succeed.</summary>
     public string Output(params string[] arguments)
@@ -77,9 +79,10 @@ internal sealed partial class GitRepository
     }
 
     /// <summary>Runs a git command that has to succeed, with input, and reads its output while it runs.</summary>
-    public void Stream(string[] arguments, string input, Action<Stream> readOutput)
+    /// <param name="timeout">Limit for this process; the one of the repository by default.</param>
+    public void Stream(string[] arguments, string input, Action<Stream> readOutput, TimeSpan? timeout = null)
     {
-        var (exitCode, error) = Execute(arguments, input, readOutput);
+        var (exitCode, error) = Execute(arguments, input, readOutput, timeout ?? _timeout);
         if (exitCode != 0)
             throw Failure(exitCode, error);
     }
@@ -106,15 +109,22 @@ internal sealed partial class GitRepository
         {
             using var reader = new StreamReader(stream, Encoding.UTF8);
             output = reader.ReadToEnd();
-        });
+        }, _timeout);
         return (exitCode, output, error);
     }
 
-    private (int ExitCode, string Error) Execute(string[] arguments, string? input, Action<Stream> readOutput)
+    private (int ExitCode, string Error) Execute(
+        string[] arguments, string? input, Action<Stream> readOutput, TimeSpan timeout)
     {
         // A directory laid out like a bare repository can be committed; run from inside it, git would take
         // the refs from there instead of from the repository around it.
-        var startInfo = new ProcessStartInfo(_git.Value, ["-c", "safe.bareRepository=explicit", .. arguments])
+        // Some teams keep their hooks in the repository, and even a diff can run one, or the file monitor.
+        string[] settings =
+        [
+            "-c", "safe.bareRepository=explicit", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
+            "-c", "diff.relative=false",
+        ];
+        var startInfo = new ProcessStartInfo(_git.Value, [.. settings, .. arguments])
         {
             WorkingDirectory = _workingDirectory,
             RedirectStandardInput = input is not null,
@@ -126,6 +136,7 @@ internal sealed partial class GitRepository
         // The tool stays offline: in a partial clone git would otherwise download missing files.
         startInfo.Environment["GIT_NO_LAZY_FETCH"] = "1";
 
+        var elapsed = Stopwatch.StartNew();
         using Process process = Process.Start(startInfo)!;
         // All streams are served concurrently: git blocks once the buffer of any pipe fills up.
         Task output = Task.Run(() =>
@@ -145,7 +156,7 @@ internal sealed partial class GitRepository
         Task written = input is null ? Task.CompletedTask : WriteInput(process, input);
         try
         {
-            if (Task.WaitAll([output, error, written], _timeout) && process.WaitForExit(_timeout))
+            if (Task.WaitAll([output, error, written], timeout) && process.WaitForExit(Max(timeout - elapsed.Elapsed, TimeSpan.Zero)))
                 return (process.ExitCode, error.Result);
         }
         catch (AggregateException ex) when (output.IsFaulted)
@@ -154,8 +165,10 @@ internal sealed partial class GitRepository
         }
 
         process.Kill(entireProcessTree: true);
-        throw new TimeoutException($"git {arguments[0]} did not finish within {_timeout.TotalSeconds:0} seconds.");
+        throw new TimeoutException($"git {arguments[0]} did not finish within {timeout.TotalSeconds:0} seconds.");
     }
+
+    private static TimeSpan Max(TimeSpan left, TimeSpan right) => left > right ? left : right;
 
     private static async Task WriteInput(Process process, string input)
     {

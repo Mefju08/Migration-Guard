@@ -86,6 +86,39 @@ public sealed class GitCommitTests : IDisposable
     }
 
     [Fact]
+    public void FilesChangedSince_ListsWhatTheCheckoutNoLongerHas()
+    {
+        _repository.Write("same.cs", "1");
+        _repository.Write("edited.cs", "2");
+        _repository.Write("deleted.cs", "3");
+        _repository.Write("old/moved.cs", "4");
+        _repository.Commit();
+        _repository.Write("edited.cs", "changed");
+        _repository.Write("new.cs", "5");
+        _repository.Git("rm", "--quiet", "deleted.cs");
+        _repository.Git("mv", "old", "new");
+        _repository.Configure("[diff]\n\trelative = true\n\tnoprefix = true\n[color]\n\tui = always\n");
+
+        Assert.Equal(["deleted.cs", "edited.cs"], Resolve(_repository, "new").FilesChangedSince().Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void FilesChangedSince_RunsNoHookOfTheRepository()
+    {
+        // Git writes the index when only the time of a file changed, and some teams keep their hooks in the repository.
+        string file = _repository.Write("a.cs", "1");
+        string hook = _repository.Write("hooks/post-index-change", "#!/bin/sh\necho > hook-ran\n");
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        _repository.Commit();
+        _repository.Configure("[core]\n\thooksPath = hooks\n");
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddHours(-1));
+
+        Assert.Empty(Resolve(_repository).FilesChangedSince());
+        Assert.False(File.Exists(Path.Combine(_repository.Root, "hook-ran")));
+    }
+
+    [Fact]
     public void WithoutGit_NamesTheOptionThatNeedsIt()
     {
         FileNotFoundException ex = Assert.Throws<FileNotFoundException>(

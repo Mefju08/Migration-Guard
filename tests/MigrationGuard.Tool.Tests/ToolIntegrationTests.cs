@@ -42,7 +42,7 @@ public class ToolIntegrationTests
         return path;
     }
 
-    private static (int Exit, string Output, string Error) Run(RunOptions options, MigrationAnalyzer? analyzer = null)
+    internal static (int Exit, string Output, string Error) Run(RunOptions options, MigrationAnalyzer? analyzer = null)
     {
         var output = new StringWriter();
         var error = new StringWriter();

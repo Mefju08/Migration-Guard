@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace MigrationGuard.Tool.Tests;
 
@@ -6,7 +7,7 @@ namespace MigrationGuard.Tool.Tests;
 /// The projects in <c>MigrationGuard.ReleaseFixtures</c>: one set of contexts, whose migrations were scaffolded by
 /// <c>dotnet ef</c> of each EF Core version.
 /// </summary>
-internal static class ReleaseFixture
+internal static partial class ReleaseFixture
 {
     public const string Ef8 = "Ef8";
 
@@ -49,15 +50,44 @@ internal static class ReleaseFixture
         Ids(version, context).Single(id => id.EndsWith("_" + name, StringComparison.Ordinal));
 
     /// <summary>Copies the migrations of one context and its snapshot to <c>src/Migrations/{context}</c>.</summary>
-    /// <param name="except">Name of a migration to leave out.</param>
-    public static void WriteMigrations(TempGitRepository repository, string version, string context, string? except = null)
+    public static void WriteMigrations(TempGitRepository repository, string version, string context)
     {
         foreach (string source in Sources(version, context))
+            repository.Write(PathOf(context, Path.GetFileName(source)), File.ReadAllText(source));
+    }
+
+    /// <summary>
+    /// Commits the context as it was released with <paramref name="last"/>: the migrations up to it and the snapshot of
+    /// that time, which EF Core generates like the model of a migration. Then writes the current migrations.
+    /// </summary>
+    /// <param name="snapshotOf">Name of the migration whose model the snapshot has; <paramref name="last"/> by default.
+    /// After a merge of two branches it is not the last one.</param>
+    /// <param name="arrange">Changes the files before they are committed.</param>
+    public static void Release(
+        TempGitRepository repository, string version, string context, string last, string? snapshotOf = null, Action? arrange = null)
+    {
+        string directory = Path.Combine(repository.Root, PathOf(context, ""));
+        if (Directory.Exists(directory))
+            Directory.Delete(directory, recursive: true);
+
+        string lastId = Id(version, context, last);
+        foreach (string source in Sources(version, context).Where(path => !path.EndsWith("ModelSnapshot.cs", StringComparison.Ordinal)))
         {
             string name = Path.GetFileName(source);
-            if (except is null || !name.Contains($"_{except}.", StringComparison.Ordinal))
+            if (string.CompareOrdinal(name.Split('.')[0], lastId) <= 0)
                 repository.Write(PathOf(context, name), File.ReadAllText(source));
         }
+
+        string model = File.ReadAllText(Sources(version, context).Single(path =>
+            path.EndsWith($"_{snapshotOf ?? last}.Designer.cs", StringComparison.Ordinal)));
+        model = MigrationAttribute().Replace(model, "");
+        model = ClassName().Replace(model, $"partial class {context}ContextModelSnapshot : ModelSnapshot");
+        repository.Write(
+            PathOf(context, $"{context}ContextModelSnapshot.cs"), model.Replace("BuildTargetModel(", "BuildModel(", StringComparison.Ordinal));
+
+        arrange?.Invoke();
+        repository.Commit();
+        WriteMigrations(repository, version, context);
     }
 
     public static string PathOf(string context, string fileName) => $"src/Migrations/{context}/{fileName}";
@@ -67,4 +97,10 @@ internal static class ReleaseFixture
 
     private static string[] Sources(string version, string context) => Directory.GetFiles(Path.Combine(
         TempGitRepository.TestsDirectory(), "MigrationGuard.ReleaseFixtures", version, "Migrations", context));
+
+    [GeneratedRegex(@"[ ]*\[Migration\(.*\)\]\r?\n")]
+    private static partial Regex MigrationAttribute();
+
+    [GeneratedRegex(@"partial class \w+")]
+    private static partial Regex ClassName();
 }

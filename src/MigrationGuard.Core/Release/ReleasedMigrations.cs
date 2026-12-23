@@ -5,12 +5,20 @@ namespace MigrationGuard.Core.Release;
 /// release, but only when the snapshot on the commit confirms it: after a merge of two branches it does not have the
 /// changes of the other branch.
 /// </summary>
+/// <param name="Commit">The release.</param>
 /// <param name="Ids">Those of the analyzed assembly that are on the commit, compared ignoring case.</param>
 /// <param name="LastId">The latest of them; null when there is none.</param>
 /// <param name="Uncertainty">Why its model may not be the one of the release; null when it is.</param>
-/// <param name="SourceFiles">Files on the commit that hold nothing but these migrations, and the snapshot.</param>
+/// <param name="SourceFiles">Files on the commit that hold nothing but these migrations as the assembly has them, and the
+/// snapshot.</param>
+/// <param name="ModelFiles"><see cref="MigrationSources.ModelFilesInCheckout"/>.</param>
 internal sealed record ReleasedMigrations(
-    IReadOnlySet<string> Ids, string? LastId, string? Uncertainty, IReadOnlySet<string> SourceFiles)
+    GitCommit Commit,
+    IReadOnlySet<string> Ids,
+    string? LastId,
+    string? Uncertainty,
+    IReadOnlySet<string> SourceFiles,
+    Lazy<ILookup<string, string>> ModelFiles)
 {
     private const string DesignerSuffix = ".Designer.cs";
 
@@ -38,15 +46,26 @@ internal sealed record ReleasedMigrations(
         IEnumerable<string> written = generated
             .Where(path => path.EndsWith(DesignerSuffix, StringComparison.OrdinalIgnoreCase))
             .Select(path => path[..^DesignerSuffix.Length] + ".cs");
+        // The assembly tells what a released migration ran, unless somebody edited it since.
+        IEnumerable<string> edited = commit.FilesChangedSince()
+            .Where(path => !path.EndsWith(DesignerSuffix, StringComparison.OrdinalIgnoreCase));
+        var modelFiles = new Lazy<ILookup<string, string>>(() => MigrationSources.ModelFilesInCheckout(commit.Repository));
         return new ReleasedMigrations(
+            commit,
             ids,
             lastId,
-            FindUncertainty(commit, contextName, lastId, snapshots, assemblyIds.Where(id => !ids.Contains(id))),
-            snapshots.Select(source => source.Path).Concat(generated).Concat(written).ToHashSet(StringComparer.Ordinal));
+            FindUncertainty(commit, contextName, lastId, snapshots, modelFiles, assemblyIds.Where(id => !ids.Contains(id))),
+            generated.Concat(written).Except(edited).Concat(snapshots.Select(source => source.Path)).ToHashSet(StringComparer.Ordinal),
+            modelFiles);
     }
 
     private static string? FindUncertainty(
-        GitCommit commit, string contextName, string? lastId, MigrationSourceFile[] snapshots, IEnumerable<string> newIds)
+        GitCommit commit,
+        string contextName,
+        string? lastId,
+        MigrationSourceFile[] snapshots,
+        Lazy<ILookup<string, string>> modelFiles,
+        IEnumerable<string> newIds)
     {
         if (FindUnreadableMigration(commit, newIds) is { } unreadable)
             return unreadable;
@@ -55,21 +74,18 @@ internal sealed record ReleasedMigrations(
         if (snapshots.Length != 1)
             return $"the release has {Count(snapshots.Length, "model snapshot")} of {contextName}";
 
-        MigrationSourceFile[] designers =
-        [
-            .. MigrationSources.InCheckout(commit.Repository)
-                .Where(source => source.HasMigrationModel && source.MigrationIds.Contains(lastId)),
-        ];
+        string[] designers = [.. modelFiles.Value[lastId]];
         if (designers.Length != 1)
             return $"the checkout has {Count(designers.Length, "file")} with the model of the migration {lastId}";
 
         IEnumerable<string> released = MigrationSources.ModelLines(
             commit.ReadText(snapshots[0].Path), MigrationSources.SnapshotMethod);
         IEnumerable<string> current = MigrationSources.ModelLines(
-            commit.Repository.ReadCheckedOutText(designers[0].Path), MigrationSources.MigrationMethod);
+            commit.Repository.ReadCheckedOutText(designers[0]), MigrationSources.MigrationMethod);
         return released.SequenceEqual(current)
             ? null
-            : $"the model snapshot of {contextName} on the release differs from the model of its last migration, {lastId}";
+            : $"the model snapshot of {contextName} on the release differs from the model of its last migration, {lastId}. " +
+              "Two merged branches leave them different; a release with an empty migration on top can be compared";
     }
 
     /// <summary>

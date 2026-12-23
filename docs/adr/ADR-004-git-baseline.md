@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-21
-- **Related**: ADR-002 (assembly loading, fail-safe exit codes), SPEC §4 (baseline), §8 (dependencies, no parsing)
+- **Related**: ADR-002 (assembly loading, fail-safe exit codes), ADR-007 (`--release-ref`), SPEC §4 (baseline), §8 (dependencies, no parsing)
 
 ## Context
 
@@ -23,7 +23,7 @@ so that an uncertain answer ends in analysis or in exit 2, never in a skipped mi
 ## Decision
 
 Option A, as the CLI flag `--baseline-ref <ref>`. There is no `migrationguard.json` key and no equivalent
-in `MigrationGuard.Testing`.
+in `MigrationGuard.Testing`. (ADR-007 adds a second git option, `--release-ref`, and plans that one for the package.)
 
 - **What is new**: a migration whose id is in no `[Migration("...")]` attribute of any `.cs` file in the
   ref's tree. The whole tree is searched, wherever in the repository the tool runs.
@@ -34,6 +34,7 @@ in `MigrationGuard.Testing`.
 - **One deployment**: the migrations the ref does not have are taken as deployed together. On EF Core 9 they then share a
   transaction, and MC0007 names the migration whose schema locks a data change holds. With a ref that is older than the
   target database this can name a migration that was deployed before; no finding appears or disappears because of it.
+  With `--release-ref` it is what the release does not have, also when the baseline skips it (ADR-007).
 - **Where**: git runs in the current directory, like any other CI step. The directory of `--assembly`
   would not do: published output or a downloaded artifact is often outside the repository.
 - **Failures are exit 2**: git not on `PATH`, a ref that does not resolve to a commit, any other git
@@ -51,6 +52,8 @@ possibly somebody else's pull request.
   current directory; on Windows a `git.exe` committed to the repository was run instead of git.
 - git runs with `safe.bareRepository=explicit`. A directory laid out like a bare repository can be
   committed; run from inside it, git took the refs from there and every migration counted as known.
+- git runs with `core.hooksPath=/dev/null` and `core.fsmonitor=false`. Comparing with the checkout (ADR-007) can write the index,
+  which runs a hook, and some teams keep their hooks in the repository.
 - The output of `rev-parse` must be exactly one object id. `^HEAD` exits 0 and prints `^<sha>`.
 
 This is hardening, not a sandbox: the tool executes code from the target assembly anyway (ADR-002).

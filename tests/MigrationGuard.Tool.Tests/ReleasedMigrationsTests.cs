@@ -34,19 +34,20 @@ public sealed class ReleasedMigrationsTests : IDisposable
     [MemberData(nameof(Versions))]
     public void MergedBranches_AreUncertainUntilAMigrationRealignsTheModel(string version)
     {
-        ReleaseFixture.WriteMigrations(_repository, version, Parallel, except: "Realign");
-        _repository.Commit();
         string[] all = ReleaseFixture.Ids(version, Parallel);
 
-        ReleasedMigrations merged = Read("ParallelContext", all[..^1]);
-        ReleaseFixture.WriteMigrations(_repository, version, Parallel);
-        _repository.Commit();
+        // Git merged the snapshots of both branches; the later migration has the model of its own branch.
+        ReleaseFixture.Release(_repository, version, Parallel, last: "AddRemarks", snapshotOf: "Realign");
+        ReleasedMigrations merged = Read("ParallelContext", all);
+        ReleaseFixture.Release(_repository, version, Parallel, last: "Realign");
         ReleasedMigrations realigned = Read("ParallelContext", all);
 
         Assert.Equal(ReleaseFixture.Id(version, Parallel, "AddRemarks"), merged.LastId);
-        Assert.Equal(
+        Assert.StartsWith(
             $"the model snapshot of ParallelContext on the release differs from the model of its last migration, {merged.LastId}",
             merged.Uncertainty);
+        Assert.Contains("empty migration", merged.Uncertainty);
+        Assert.Equal(ReleaseFixture.Id(version, Parallel, "Realign"), realigned.LastId);
         Assert.Null(realigned.Uncertainty);
     }
 
@@ -210,10 +211,10 @@ public sealed class ReleasedMigrationsTests : IDisposable
         // Windows has no such names, but a commit made elsewhere can.
         string blob = _repository.Git("hash-object", "-w", _repository.Write("a.cs", "[Migration(\"1_A\")]")).Trim();
         _repository.Configure("[core]\n\tprotectNTFS = false\n");
-        _repository.Git("update-index", "--add", "--cacheinfo", $"100644,{blob},odd\ndirectory/1_A.cs");
+        _repository.Git("update-index", "--add", "--cacheinfo", $"100644,{blob},odd\ndirectory/1_A.Designer.cs");
         _repository.Git("commit", "--quiet", "--message", "test");
 
-        Assert.Equal(["odd\ndirectory/1_A.cs"], Read("ShopContext", ["1_A"]).SourceFiles);
+        Assert.Contains("odd\ndirectory/1_A.Designer.cs", Read("ShopContext", ["1_A"]).SourceFiles);
     }
 
     [Fact]
