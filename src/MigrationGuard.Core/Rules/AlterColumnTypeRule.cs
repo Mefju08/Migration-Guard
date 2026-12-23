@@ -44,6 +44,8 @@ internal sealed class AlterColumnTypeRule : IMigrationRule
         ColumnDefinition? before = ctx.ColumnBefore(migration, alter);
         ColumnOperation old = before?.Column ?? alter.OldColumn;
         string? oldNamed = before is null ? old.ColumnType : ColumnHistory.NamedTypeOf(before);
+        if (oldNamed is null && provider.DefaultColumnType(old) is null)
+            oldNamed = alter.OldColumn.ColumnType; // the earlier migrations do not tell
         string? newNamed = ColumnHistory.NamedTypeOf(new ColumnDefinition(alter, migration));
         string? oldType = oldNamed ?? provider.DefaultColumnType(old);
         string? newType = newNamed ?? provider.DefaultColumnType(alter);

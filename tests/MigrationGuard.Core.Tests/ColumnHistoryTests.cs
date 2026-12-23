@@ -185,6 +185,22 @@ public class ColumnHistoryTests
         Assert.Contains("does not name the column type", diagnostic.Message);
     }
 
+    // The models of EF Core 2 name only the types that the project chose.
+    [Theory]
+    [InlineData("nvarchar(max)", null)]
+    [InlineData("nvarchar(100)", Severity.Error)]
+    public void TypeChange_EarlierMigrationNamesNoType_ComparesWithTheOldTypeOfTheChange(string newType, Severity? expected)
+    {
+        AlterColumnOperation alter = NotNull("Users", "Bio");
+        (alter.ColumnType, alter.OldColumn.ColumnType) = (newType, "nvarchar(max)");
+
+        Assert.Equal(expected, Findings(
+            RuleIds.MC0005,
+            Build.SqlServer(),
+            Build.Migration("001_Create", [Build.CreateTable("Users", Column("Users", "Bio", isNullable: true))]),
+            Build.Migration("002_Bio", [alter])).SingleOrDefault()?.Severity);
+    }
+
     // Then EF Core does not take the type of the model: without a length the new type is nvarchar(max).
     [Fact]
     public void TypeChange_OperationLeavesOutTheLengthOfTheModel_DoesNotTakeTheTypeOfTheModel()
