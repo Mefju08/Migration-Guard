@@ -90,7 +90,7 @@ internal sealed class TempGitRepository : IDisposable
     }
 
     public static string TestsDirectory() => Path.GetFullPath(Path.Combine(
-        Path.GetDirectoryName(typeof(TempGitRepository).Assembly.Location)!, "..", "..", "..", ".."));
+        Path.GetDirectoryName(typeof(TempGitRepository).Assembly.Location)!, "..", "..", "..", "..", "..", "tests"));
 
     public void Dispose()
     {

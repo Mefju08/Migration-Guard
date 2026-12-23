@@ -311,7 +311,7 @@ internal static class ToolRunner
     /// silently yield "no migrations"). Handles the split layout where migrations reference a Domain
     /// assembly that declares the context.
     /// </summary>
-    private static Type? ResolveContextType(
+    internal static Type? ResolveContextType(
         Assembly assembly, MigrationsLoadContext loadContext, string name, out Exception? typeLoadFailure)
     {
         typeLoadFailure = null;

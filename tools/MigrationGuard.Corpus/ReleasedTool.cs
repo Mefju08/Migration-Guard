@@ -14,13 +14,17 @@ internal sealed partial record ReleasedTool(
     IReadOnlyList<(string Rule, Severity Severity, string Migration, string? File, int? Line)> Findings,
     string Error)
 {
-    public static ReleasedTool Run(string assembly, string context, string configPath, string repository)
+    /// <param name="releaseRef">The value of <c>--release-ref</c>, or null to leave it out.</param>
+    public static ReleasedTool Run(string assembly, string context, string configPath, string repository, string? releaseRef = null)
     {
         // The build of the tool next to the runner. On its own it decides whether it needs ASP.NET Core.
         string tool = Path.Combine(AppContext.BaseDirectory, "MigrationGuard.Tool.dll");
         var start = new ProcessStartInfo(
             Environment.ProcessPath!,
-            [tool, "--assembly", assembly, "--context", context, "--config", configPath, "--format", "sarif"])
+            [
+                tool, "--assembly", assembly, "--context", context, "--config", configPath, "--format", "sarif",
+                .. releaseRef is null ? [] : new[] { "--release-ref", releaseRef },
+            ])
         {
             WorkingDirectory = repository,
             RedirectStandardOutput = true,

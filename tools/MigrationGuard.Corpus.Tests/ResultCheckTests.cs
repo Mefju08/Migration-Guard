@@ -23,7 +23,7 @@ public class ResultCheckTests
     public void AnIdWithSpaces_IsAccepted(string path)
     {
         JsonNode result = Valid();
-        result["contexts"]![0]!["runs"]![0]!["findings"]!.AsArray().Clear();
+        ClearMigrationsFrom(result);
         Set(result, path, "20260101000000_Add two columns");
 
         ResultCheck.Read(result.ToJsonString(), Project);
@@ -54,6 +54,21 @@ public class ResultCheckTests
     [InlineData("contexts.0.runs.0.findings.0.shape", "SqlOperation; type=`x`")]
     [InlineData("contexts.0.runs.0.findings.0.shape", "SqlOperation; type=::error")]
     [InlineData("contexts.0.runs.0.edition", "standard")]
+    [InlineData("contexts.0.release", null)]
+    [InlineData("contexts.0.release.modelErrors.0", "a b")]
+    [InlineData("contexts.0.release.deployments.0", null)]
+    [InlineData("contexts.0.release.deployments.0.commit", "master")]
+    [InlineData("contexts.0.release.deployments.0.migrations.0", "20260103000000_Unknown")]
+    [InlineData("contexts.0.release.deployments.0.obstacle", "No reason")]
+    [InlineData("contexts.0.release.deployments.0.drops.0", null)]
+    [InlineData("contexts.0.release.deployments.0.drops.0.rule", "MC0004")]
+    [InlineData("contexts.0.release.deployments.0.drops.0.migration", "20260102000000_Second")]
+    [InlineData("contexts.0.release.deployments.0.drops.0.verdict", "Fatal")]
+    [InlineData("contexts.0.release.deployments.0.drops.0.places.0", null)]
+    [InlineData("contexts.0.release.deployments.0.drops.0.places.0.file", "../x.cs")]
+    [InlineData("contexts.0.release.deployments.0.drops.0.places.0.file", "a](b)")]
+    [InlineData("contexts.0.release.deployments.0.leftBehind.0.rule", "MC0001")]
+    [InlineData("contexts.0.release.deployments.0.leftBehind.0.shape", "a|b")]
     public void AText_ThatTheRunnerWouldNotWrite_IsRefused(string path, string? value) =>
         AssertRefused(path, value);
 
@@ -68,6 +83,13 @@ public class ResultCheckTests
     [InlineData("contexts.0.runs.0.findings.0.line", 0)]
     [InlineData("contexts.0.runs.0.findings.0.severity", 0)]
     [InlineData("contexts.0.extra", 1)]
+    [InlineData("contexts.0.release.modelsRead", 3)]
+    [InlineData("contexts.0.release.deployments.0.drops.0.operation", 1)]
+    [InlineData("contexts.0.release.deployments.0.drops.0.mentions", 0)]
+    [InlineData("contexts.0.release.deployments.0.drops.0.places.0.line", 0)]
+    [InlineData("contexts.0.release.deployments.0.deferred.0.operation", -1)]
+    [InlineData("contexts.0.release.deployments.0.notJudged", -1)]
+    [InlineData("contexts.0.release.deployments.0.nullableInRelease", -1)]
     public void ANumber_ThatTheRunnerWouldNotWrite_IsRefused(string path, int value) =>
         AssertRefused(path, value);
 
@@ -98,6 +120,17 @@ public class ResultCheckTests
         Assert.Throws<FormatException>(() => ResultCheck.Read(repeated.ToJsonString(), Project));
     }
 
+    /// <summary>Its comparisons would count twice.</summary>
+    [Fact]
+    public void AMigrationInTwoDeployments_IsRefused()
+    {
+        JsonNode result = Valid();
+        JsonArray deployments = result["contexts"]![0]!["release"]!["deployments"]!.AsArray();
+        deployments.Add(deployments[0]!.DeepClone());
+
+        Assert.Throws<FormatException>(() => ResultCheck.Read(result.ToJsonString(), Project));
+    }
+
     [Fact]
     public void AMissingOrRepeatedContext_IsRefused()
     {
@@ -114,8 +147,8 @@ public class ResultCheckTests
     [InlineData("null")]
     [InlineData("[]")]
     [InlineData("{}")]
-    [InlineData("{\"version\": 3, \"contexts\": null}")]
-    [InlineData("{\"version\": 3, \"contexts\": [null]}")]
+    [InlineData("{\"version\": 4, \"contexts\": null}")]
+    [InlineData("{\"version\": 4, \"contexts\": [null]}")]
     [InlineData("not json")]
     public void SomethingElse_IsRefused(string json) =>
         Assert.Throws<FormatException>(() => ResultCheck.Read(json, Project));
@@ -157,6 +190,13 @@ public class ResultCheckTests
         name, new string('a', 40), "MIT", "included", null, "10.0", new Dictionary<string, string>(),
         [new CorpusTarget("src/Data/Data.csproj", "net10.0", [new CorpusContext("AppDb", "postgresql")])]);
 
+    /// <summary>Everything that names a migration of the list.</summary>
+    internal static void ClearMigrationsFrom(JsonNode result)
+    {
+        result["contexts"]![0]!["runs"]![0]!["findings"]!.AsArray().Clear();
+        result["contexts"]![0]!["release"]!["deployments"]!.AsArray().Clear();
+    }
+
     private static void AssertRefused(string path, JsonNode? value)
     {
         JsonNode result = Valid();
@@ -177,7 +217,7 @@ public class ResultCheckTests
 
     internal static JsonNode Valid() => JsonNode.Parse("""
         {
-          "version": 3,
+          "version": 4,
           "contexts": [{
             "context": "AppDb",
             "engine": "postgresql",
@@ -193,7 +233,21 @@ public class ResultCheckTests
                 { "rule": "MC0010", "severity": "Info", "migration": "20260101000000_First", "operation": 0, "shape": "SqlOperation; creates-index=no", "file": "src/Data/Migrations/20260101000000_First.cs", "line": 7 }
               ] },
               { "edition": null, "largeTables": true, "findings": [] }
-            ]
+            ],
+            "release": {
+              "modelsRead": 1, "modelErrors": ["FileNotFoundException"],
+              "deployments": [{
+                "commit": "0123456789012345678901234567890123456789", "migrations": ["20260101000000_First"],
+                "obstacle": null, "obstacleAfter": "SnapshotDiffers",
+                "drops": [{ "rule": "MC0001", "migration": "20260101000000_First", "operation": 0, "verdict": "Unconfirmed",
+                  "mentions": 4, "places": [{ "file": "src/A.cs", "line": 3 }], "unread": false }],
+                "deferred": [{ "rule": "MC0001", "migration": "20260101000000_First", "operation": 0, "verdict": "NotUsed",
+                  "mentions": 0, "places": [], "unread": false }],
+                "leftBehind": [{ "rule": "MC0019", "severity": "Error", "migration": "20260101000000_First", "operation": null,
+                  "shape": "unknown; column=other-1", "file": null, "line": null }],
+                "notJudged": 2, "nullableInRelease": 0
+              }]
+            }
           }]
         }
         """)!;

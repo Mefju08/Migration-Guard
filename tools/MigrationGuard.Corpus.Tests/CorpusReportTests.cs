@@ -255,6 +255,26 @@ public sealed class CorpusReportTests : IDisposable
         Assert.Null(verdicts.Find(findings[0] with { Edition = "enterprise" }));
     }
 
+    /// <summary>The snapshot of today can still show it, and every edition repeats that.</summary>
+    [Fact]
+    public void AColumnLeftBehind_IsCountedOnce_ForAllEditions()
+    {
+        MigrationResult migration = Migration("20260101000000_First", "AlterColumnOperation");
+        MigrationResult other = Migration("20260102000000_Second", "AlterColumnOperation");
+        Finding today = Finding("MC0019", Severity.Error, migration, 0, "AlterColumnOperation; column=other-1");
+        Finding thatDay = Finding("MC0019", Severity.Error, other, 0, "AlterColumnOperation; column=other-2");
+        ContextResult context = Context("AppDb", "sqlserver", [migration, other],
+            [.. RunConfiguration.Of("sqlserver").Select(run => new RunResult(run.Edition, run.LargeTables, [today]))]) with
+        {
+            Release = new ReleaseResult(2, [], [new DeploymentResult(
+                new string('b', 40), [migration.Id, other.Id], null, [], null, [], [today, thatDay], 0, 0)]),
+        };
+
+        IReadOnlyList<CountedFinding> findings = CountedFinding.Of([(ResultCheckTests.NewProject("owner/a"), context)]);
+
+        Assert.Equal([(null, today), (null, thatDay)], findings.Select(f => (f.Edition, f.Finding)));
+    }
+
     [Theory]
     [InlineData("20200517214107_AddPageInformation", "20200517213814_AddPageInformation", 1)]
     [InlineData("20230407145230_CustomFieldSql", "20230407145240_CustomFieldMySql", 1)]
@@ -301,7 +321,7 @@ public sealed class CorpusReportTests : IDisposable
     }
 
     private static ContextResult Context(string name, string engine, IReadOnlyList<MigrationResult> migrations, params RunResult[] runs) =>
-        new(name, engine, "10.0.0.0", null, [], ["20260109000000_Unreadable"], migrations, runs);
+        new(name, engine, "10.0.0.0", null, [], ["20260109000000_Unreadable"], migrations, runs, ReleaseResult.None);
 
     private void Save(string project, params (MigrationResult Migration, Finding[] Findings)[] migrations)
     {

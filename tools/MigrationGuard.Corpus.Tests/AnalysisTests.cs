@@ -113,14 +113,17 @@ public class AnalysisTests
         Assert.NotEmpty(project.Contexts[1].Migrations);
     }
 
-    private static ProjectResult Analyze(string assembly, params (string Context, string Engine)[] contexts)
+    private static ProjectResult Analyze(string assembly, params (string Context, string Engine)[] contexts) =>
+        Analyze(Built.Repository, assembly, contexts);
+
+    internal static ProjectResult Analyze(string repository, string assembly, params (string Context, string Engine)[] contexts)
     {
         string output = Path.Combine(Path.GetTempPath(), $"corpus-{Guid.NewGuid():N}.json");
         try
         {
             string[] arguments = [.. contexts.SelectMany(c => new[] { assembly, c.Context, c.Engine })];
             (int exit, string text, string error) = Built.Run(
-                "MigrationGuard.Corpus.dll", ["analyze", Built.Repository, output, .. arguments]);
+                "MigrationGuard.Corpus.dll", ["analyze", repository, output, .. arguments]);
 
             Assert.True(exit == 0, $"exit {exit}\n{text}\n{error}");
             return JsonSerializer.Deserialize<ProjectResult>(File.ReadAllText(output), CorpusJson.Options)!;

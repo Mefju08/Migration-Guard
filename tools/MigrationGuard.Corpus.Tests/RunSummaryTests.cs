@@ -29,6 +29,29 @@ public sealed class RunSummaryTests : IDisposable
     }
 
     [Fact]
+    public void AnAnalyzedProject_ShowsWhatTheVersionBeforeChanges()
+    {
+        JsonNode result = ResultCheckTests.Valid();
+        result["contexts"]![0]!["runs"]![0]!["findings"]!.AsArray().Add(JsonNode.Parse(
+            """{ "rule": "MC0004", "severity": "Error", "migration": "20260101000000_First", "operation": 0, "shape": "AlterColumnOperation; check=no", "file": null, "line": null }"""));
+        result["contexts"]![0]!["release"]!["deployments"]![0]!["nullableInRelease"] = 1;
+        Write("owner_first", Run("owner/first", "done", "exited 0"), result);
+
+        string summary = Render();
+
+        // One drop: a warning against the commit before, and nothing one release later.
+        Assert.Contains("| the commit before | MC0001 | postgresql | 1 | 1 | 0 | 0 | 1 | 0 | 0 |", summary);
+        Assert.Contains("| one release later | MC0001 | postgresql | 1 | 1 | 0 | 0 | 0 | 1 | 0 |", summary);
+        Assert.Contains("| one release later | its snapshot is not the model of its last migration | 1 | 1 |", summary);
+        Assert.DoesNotContain("| the commit before | its snapshot", summary);
+        Assert.Contains("| postgresql | 1 | 1 | 0 | 1 | 0 | 2 |", summary);
+        Assert.Contains("| postgresql | 1 | 1 |\n", summary);
+        // 1 of 2 migrations has a model, and 1 of 2 has a commit.
+        Assert.Contains("| `owner/first` | `AppDb` | postgresql | 1 | 1 | `FileNotFoundException` | 1 | 1 |", summary);
+        Assert.Contains("| MC0019 | postgresql | - | Error | 1 | 1 | 1 | 1 |", summary);
+    }
+
+    [Fact]
     public void AProjectThatDoesNotBuild_ShowsWhereItStopped()
     {
         JsonNode run = Run("owner/second", "restore", "exited 1");
@@ -104,7 +127,7 @@ public sealed class RunSummaryTests : IDisposable
     {
         JsonNode result = ResultCheckTests.Valid();
         result["contexts"]![0]!["migrations"]!.AsArray().Clear();
-        result["contexts"]![0]!["runs"]![0]!["findings"]!.AsArray().Clear();
+        ResultCheckTests.ClearMigrationsFrom(result);
         Write("owner_first", Run("owner/first", "done", "exited 0"), result);
 
         Assert.False(RunSummary.IsAnalyzed(Manifest, _results, "owner/first"));

@@ -28,6 +28,10 @@ internal static partial class OperationShape
             features = Features(finding.RuleId, migration, index, subject, context);
         }
 
+        // Only the history of the column tells whether it has a default, so somebody has to read it for every column.
+        if (finding.RuleId == RuleIds.MC0019)
+            features["column"] = Hash(string.Join(' ', VariablePart().Matches(finding.Message).Select(name => name.Value)));
+
         features["message"] = Digest(VariablePart().Replace($"{finding.Message}\n{finding.SafeAlternative}", ""), 8);
         return string.Join("; ", features.Select(feature => $"{feature.Key}={feature.Value}").Prepend(kind));
     }

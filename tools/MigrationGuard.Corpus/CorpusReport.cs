@@ -23,6 +23,7 @@ internal static class CorpusReport
         Projects(page, contexts, findings, verdicts);
         RawSql(page, contexts);
         ForeignKeysOfNewTables(page, contexts);
+        ReleaseReport.Append(page, contexts);
         Shapes(page, findings, verdicts);
         return page.ToString();
     }

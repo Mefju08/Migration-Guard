@@ -17,6 +17,9 @@ internal static partial class ResultCheck
     /// <summary>Far more than a migration has.</summary>
     private const int MaxForeignKeys = 10_000;
 
+    /// <summary>More than any count about one deployment, such as the lines that mention a name.</summary>
+    private const int MaxCount = 10_000_000;
+
     public static ProjectResult Read(string json, CorpusProject project)
     {
         ProjectResult result = Parse<ProjectResult>(json);
@@ -89,23 +92,66 @@ internal static partial class ResultCheck
         }
 
         foreach (Finding? finding in context.Runs.SelectMany(run => run.Findings))
+            Check(finding, operations);
+        Check(context.Release, operations, context.Unreadable);
+    }
+
+    private static void Check([System.Diagnostics.CodeAnalysis.NotNull] Finding? finding, Dictionary<string, int> operations)
+    {
+        Require(finding is not null && RuleIds.All.Contains(finding.Rule), "rule of a finding");
+        Require(Enum.IsDefined(finding.Severity), "severity of a finding");
+        Require(operations.TryGetValue(finding.Migration, out int count), "migration of a finding");
+        Require(finding.Operation is null || (finding.Operation >= 0 && finding.Operation < count), "operation of a finding");
+        Require(OperationShape.Form().IsMatch(finding.Shape), "shape of a finding");
+        Require(IsFile(finding.File), "file of a finding");
+        Require(finding.Line is null or > 0, "line of a finding");
+    }
+
+    private static void Check(ReleaseResult release, Dictionary<string, int> operations, IReadOnlyList<string> unreadable)
+    {
+        Require(release.ModelsRead >= 0 && release.ModelsRead <= operations.Count + unreadable.Count, "number of models");
+        Require(release.ModelErrors.Count <= MaxErrors, "number of model errors");
+        Require(release.ModelErrors.All(error => error is not null && TypeName().IsMatch(error)), "error of a model");
+
+        var deployed = new HashSet<string>();
+        foreach (DeploymentResult? deployment in release.Deployments)
         {
-            Require(finding is not null && RuleIds.All.Contains(finding.Rule), "rule of a finding");
-            Require(Enum.IsDefined(finding.Severity), "severity of a finding");
-            Require(operations.TryGetValue(finding.Migration, out int count), "migration of a finding");
-            Require(finding.Operation is null || (finding.Operation >= 0 && finding.Operation < count), "operation of a finding");
-            Require(OperationShape.Form().IsMatch(finding.Shape), "shape of a finding");
-            Require(IsFile(finding.File), "file of a finding");
-            Require(finding.Line is null or > 0, "line of a finding");
+            Require(deployment is not null && CommitId().IsMatch(deployment.Commit), "commit of a deployment");
+            Require(deployment.Migrations.Count > 0, "deployment without migrations");
+            Require(
+                deployment.Migrations.All(id => id is not null && (operations.ContainsKey(id) || unreadable.Contains(id)) && deployed.Add(id)),
+                "migration of a deployment");
+            foreach (UseResult? use in deployment.Drops.Concat(deployment.Deferred))
+            {
+                Require(use is not null && use.Rule is RuleIds.MC0001 or RuleIds.MC0002, "rule of a comparison");
+                Require(deployment.Migrations.Contains(use.Migration), "migration of a comparison");
+                Require(
+                    use.Operation >= 0 && operations.TryGetValue(use.Migration, out int count) && use.Operation < count,
+                    "operation of a comparison");
+                Require(use.Mentions is >= 0 and <= MaxCount && use.Places.Count <= use.Mentions, "number of mentions");
+                Require(use.Places.All(place => place is { Line: > 0, File: not null } && IsFile(place.File)), "place of a mention");
+            }
+
+            foreach (Finding? finding in deployment.LeftBehind)
+            {
+                Check(finding, operations);
+                Require(finding.Rule == RuleIds.MC0019 && deployment.Migrations.Contains(finding.Migration), "finding of a deployment");
+            }
+
+            Require(deployment.NotJudged is >= 0 and <= MaxCount, "number of columns");
+            Require(deployment.NullableInRelease is >= 0 and <= MaxCount, "number of nullable columns");
         }
     }
 
     /// <summary>A path inside the repository.</summary>
-    private static bool IsFile(string? path) =>
+    public static bool IsFile(string? path) =>
         path is null || (FilePath().IsMatch(path) && !path.Split('/').Any(part => part is "" or "." or ".."));
 
     [GeneratedRegex(@"\A\d{1,5}(\.\d{1,5}){1,3}\z", RegexOptions.ECMAScript)]
     private static partial Regex VersionNumber();
+
+    [GeneratedRegex(@"\A[0-9a-f]{40}\z")]
+    private static partial Regex CommitId();
 
     /// <summary>The name given to <c>dotnet ef migrations add</c> can have spaces.</summary>
     [GeneratedRegex(@"\A[A-Za-z0-9_.-][A-Za-z0-9_. -]{0,199}\z")]

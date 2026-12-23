@@ -81,10 +81,12 @@ read_result() {
 }
 
 bash "$here/sandbox.sh" create "$workspace"
+# The analysis starts the tool once more for every commit that drops or renames something, and each time it searches all
+# sources of that commit.
 if run_stage source fetch-source "$image" "https://github.com/$name" "$commit" \
   && run_stage restore online "$image" 1200 "$hosts" "$restore" \
   && run_stage build offline "$image" 1800 "$runner" "$build" \
-  && run_stage analyze offline "$image" 600 "$runner" "$analyze"; then
+  && run_stage analyze offline "$image" 2400 "$runner" "$analyze"; then
   read_result || true
 fi
 

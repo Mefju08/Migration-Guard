@@ -19,6 +19,13 @@
                       ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="..\..\tests\MigrationGuard.Fixtures\MigrationGuard.Fixtures.csproj"
                       ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\tests\MigrationGuard.ReleaseFixtures\Ef8\MigrationGuard.ReleaseFixtures.Ef8.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\tests\MigrationGuard.Tool.Tests\TempGitRepository.cs" Link="TempGitRepository.cs" />
+    <Compile Include="..\..\tests\MigrationGuard.Tool.Tests\ReleaseFixture.cs" Link="ReleaseFixture.cs" />
   </ItemGroup>
 
   <ItemGroup>

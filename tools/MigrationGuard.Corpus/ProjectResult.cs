@@ -10,7 +10,7 @@ namespace MigrationGuard.Corpus;
 /// </summary>
 internal sealed record ProjectResult(int Version, IReadOnlyList<ContextResult> Contexts)
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 }
 
 /// <summary>One DbContext, analyzed for one database.</summary>
@@ -20,6 +20,7 @@ internal sealed record ProjectResult(int Version, IReadOnlyList<ContextResult> C
 /// <param name="Unreadable">The migrations that could not be read.</param>
 /// <param name="Runs">One per <see cref="RunConfiguration.Of"/>, in that order. They repeat each other's findings, so
 /// they must not be added up.</param>
+/// <param name="Release">The migrations compared with the version before each of them.</param>
 internal sealed record ContextResult(
     string Context,
     string Engine,
@@ -28,7 +29,8 @@ internal sealed record ContextResult(
     IReadOnlyList<string> Errors,
     IReadOnlyList<string> Unreadable,
     IReadOnlyList<MigrationResult> Migrations,
-    IReadOnlyList<RunResult> Runs);
+    IReadOnlyList<RunResult> Runs,
+    ReleaseResult Release);
 
 /// <param name="Edition">See <see cref="RunConfiguration"/>.</param>
 /// <param name="LargeTables">See <see cref="RunConfiguration"/>.</param>

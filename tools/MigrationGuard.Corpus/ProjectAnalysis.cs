@@ -35,7 +35,8 @@ internal static class ProjectAnalysis
                 : new ContextResult(
                     context, engine, null, null,
                     [$"the analysis ended with exit code {process.ExitCode}"], [], [],
-                    [.. RunConfiguration.Of(engine).Select(run => new RunResult(run.Edition, run.LargeTables, []))]);
+                    [.. RunConfiguration.Of(engine).Select(run => new RunResult(run.Edition, run.LargeTables, []))],
+                    ReleaseResult.None);
         }
         finally
         {

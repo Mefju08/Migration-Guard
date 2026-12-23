@@ -12,7 +12,8 @@ internal sealed partial record CountedFinding(CorpusProject Project, string Engi
     /// <summary>For a reader of the numbers.</summary>
     public static string WhichRun =>
         $"{string.Join(" and ", JudgedWithLargeTables)} are counted with every table configured as large, because they report " +
-        "nothing otherwise, and the other rules with the default configuration.";
+        $"nothing otherwise, and the other rules with the default configuration. {RuleIds.MC0019} is also counted on the day of each " +
+        "migration, because the snapshot of today hides a column that was dropped since.";
 
     /// <summary>Findings with the same value here are one decision of one author: a migration that renames sixty columns
     /// says as much about the rule as one that renames a single column.</summary>
@@ -23,8 +24,14 @@ internal sealed partial record CountedFinding(CorpusProject Project, string Engi
         .. from context in contexts
            from run in context.Result.Runs
            from finding in run.Findings
-           where run.LargeTables == JudgedWithLargeTables.Contains(finding.Rule)
+           where run.LargeTables == JudgedWithLargeTables.Contains(finding.Rule) && finding.Rule != RuleIds.MC0019
            select new CountedFinding(context.Project, context.Result.Engine, run.Edition, finding),
+        .. from context in contexts
+           from finding in context.Result.Runs[0].Findings.Where(finding => finding.Rule == RuleIds.MC0019)
+               .Concat(context.Result.Release.Deployments.SelectMany(deployment => deployment.LeftBehind))
+               .DistinctBy(finding => (finding.Migration, finding.Shape))
+           // It is about the model, which no edition changes.
+           select new CountedFinding(context.Project, context.Result.Engine, null, finding),
     ];
 
     /// <summary>

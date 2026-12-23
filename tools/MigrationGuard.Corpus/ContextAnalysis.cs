@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using MigrationGuard.Core;
+using MigrationGuard.Core.Release;
 using MigrationGuard.Tool;
 
 namespace MigrationGuard.Corpus;
@@ -63,7 +64,7 @@ internal static partial class ContextAnalysis
             IReadOnlyList<Finding> findings = [];
             try
             {
-                findings = Findings(migrations, ConfigLoader.Parse(json).CreateContext(), files);
+                findings = Findings(migrations, ConfigLoader.Parse(json).CreateContext().With(null, recorder.LeftBehind), files);
             }
             catch (Exception ex)
             {
@@ -76,6 +77,22 @@ internal static partial class ContextAnalysis
             if (!IsSame(released, findings, everythingRead))
                 errors.Insert(0, $"{AnalysisFailed}: the released tool reports something else");
             errors.AddRange(Describe(released.Error).Except(errors));
+        }
+
+        ReleaseResult release = ReleaseResult.None;
+        if (migrations.Count > 0)
+        {
+            try
+            {
+                release = ReleaseAnalysis.Run(assemblyPath, context, engine, repository, scratch, runs[0].Findings, out bool differs);
+                if (differs)
+                    errors.Insert(0, $"{AnalysisFailed}: the released tool compares a release in another way");
+            }
+            catch (Exception ex)
+            {
+                Exception cause = ex is AggregateException { InnerException: { } inner } ? inner : ex;
+                errors.Insert(0, $"{AnalysisFailed}: release, {NameOf(cause)}");
+            }
         }
 
         AnalysisContext withoutRules = ConfigLoader.Parse(defaults).CreateContext();
@@ -92,7 +109,8 @@ internal static partial class ContextAnalysis
                 [.. migration.UpOperations.Select(operation => operation.GetType().Name)],
                 new MigrationAnalyzer([]).Analyze([migration], withoutRules).UnanalyzedSqlCount,
                 Ops.WithExistingTables(migration.UpOperations).Where(o => !o.OnExistingTable).Sum(o => o.ExistingParents.Length)))],
-            runs);
+            runs,
+            release);
 
         RunOptions Options(string? baseline) => new()
         {
@@ -141,17 +159,26 @@ internal static partial class ContextAnalysis
             .. MigrationAnalyzer.CreateDefault().Analyze(indexed, context).Diagnostics.Select(diagnostic =>
             {
                 MigrationInfo migration = byId[diagnostic.MigrationId];
-                int? operation = diagnostic.Location?.Line;
-                SourceLocation? location =
-                    (operation is { } index ? migration.LocationOf(migration.UpOperations[index]) : null) ?? migration.Location;
-                string? file = location is null ? null : files.Relative(location.FilePath);
-                return new Finding(
-                    diagnostic.RuleId, diagnostic.Severity, diagnostic.MigrationId, operation,
-                    OperationShape.Of(diagnostic, migration, operation, context),
-                    file, file is null ? null : location!.Line);
+                return Describe(diagnostic, migration, diagnostic.Location?.Line, context, files);
             }),
         ];
     }
+
+    /// <param name="operation">The index of the operation that the finding is about.</param>
+    public static Finding Describe(
+        Diagnostic diagnostic, MigrationInfo migration, int? operation, AnalysisContext context, RepositoryPaths files)
+    {
+        SourceLocation? location =
+            (operation is { } index ? migration.LocationOf(migration.UpOperations[index]) : null) ?? migration.Location;
+        string? file = location is null ? null : files.Relative(location.FilePath);
+        return new Finding(
+            diagnostic.RuleId, diagnostic.Severity, diagnostic.MigrationId, operation,
+            OperationShape.Of(diagnostic, migration, operation, context),
+            file, file is null ? null : location!.Line);
+    }
+
+    /// <summary>The kind of an exception. The name of a type can have any letters, and a generic one has a backtick.</summary>
+    public static string NameOf(Exception exception) => NotInAName().Replace(exception.GetType().Name, "_");
 
     /// <summary>The kind of every failure and the assemblies it names. The rest of the text can be other people's code.</summary>
     private static IEnumerable<string> Describe(string error)
@@ -169,7 +196,6 @@ internal static partial class ContextAnalysis
         RegexOptions.Multiline | RegexOptions.CultureInvariant)]
     private static partial Regex Failure();
 
-    /// <summary>The name of a type can have any letters, and a generic one has a backtick.</summary>
     [GeneratedRegex("[^A-Za-z0-9_]", RegexOptions.CultureInvariant)]
     private static partial Regex NotInAName();
 
@@ -184,9 +210,13 @@ internal static partial class ContextAnalysis
 
         public IReadOnlyList<MigrationInfo> Migrations => _migrations;
 
+        /// <summary>It is the same for every edition and with large tables.</summary>
+        public ColumnsLeftBehind? LeftBehind { get; private set; }
+
         public IEnumerable<Diagnostic> Analyze(MigrationInfo migration, AnalysisContext ctx)
         {
             _migrations.Add(migration);
+            LeftBehind = ctx.LeftBehind;
             return [];
         }
     }

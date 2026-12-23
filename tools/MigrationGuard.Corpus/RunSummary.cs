@@ -71,6 +71,8 @@ internal static partial class RunSummary
         foreach ((CorpusProject project, ContextResult context) in contexts.Where(c => c.Result.Errors.Count > 0))
             Row(page, Code(project.Name), Code(context.Context), Codes(context.Errors));
 
+        ReleaseReport.Append(page, contexts);
+
         page.Append("\n## Findings\n\nNot reviewed: these numbers say nothing about false positives. ");
         page.Append($"{CountedFinding.WhichRun}\n\n");
         page.Append("| Rule | Database | Edition | Severity | Projects | Findings | Independent | Shapes |\n|---|---|---|---|---|---|---|---|\n");

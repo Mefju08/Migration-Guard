@@ -24,8 +24,9 @@ migrations. The numbers describe these projects and not all EF Core projects.
 The result is [`docs/evidence/corpus-report.md`](../docs/evidence/corpus-report.md).
 
 No code of the projects is copied here. A result has the ids of migrations, the kinds of their operations, and for
-every finding the rule, the index and the shape of the operation, and the file and line in the project's repository. It
-has no SQL and no names of tables or columns.
+every finding the rule, the index and the shape of the operation, and the file and line in the project's repository. For a
+drop or a rename it also has up to three places of the project that still mention the name. It has no SQL and no names of
+tables or columns.
 
 ## Running it
 
@@ -47,6 +48,23 @@ the tool: PostgreSQL 16, SQL Server 2022, MySQL 8.
 
 The findings are the ones a user of the tool gets. The runner starts the tool itself for every run and compares: a
 different finding makes the project red.
+
+## The version before a migration
+
+`--release-ref` compares a drop or a rename with the version that runs on the database
+([ADR-007](../docs/adr/ADR-007-release-context.md)). The corpus does it for every migration, with two releases:
+
+- **The commit before.** Commits are those of the main line (`--first-parent`), so a merged branch is one deployment. The
+  release is the commit before the one that brought the migration, with the sources and the snapshot of that day. EF Core
+  writes the drop when the model changes, so the release nearly always still maps the object.
+- **One release later.** The release is the commit itself, but its migrations do not have the drop yet. This is what an author
+  sees who follows the advice of MC0001. It is made up: the project did not deploy it like that.
+
+The runner compares the first one with what the tool itself says with `--release-ref`. MC0019 is judged with the snapshot of the
+same commit. A commit that cannot stand for a release is counted with the reason.
+
+The sandbox fetches the whole history for this, and the analysis may take 40 minutes instead of 10: the tool starts once more
+for every commit that drops or renames something, and searches all sources of the version before.
 
 ## Adding or changing a project
 

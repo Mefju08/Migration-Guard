@@ -186,12 +186,13 @@ case $command in
     # Code that already ran could have left a git configuration or a repository that lies about the commit.
     [ -z "$(find "$workspace" -maxdepth 1 -name '*.log' -print -quit)" ] || fail "the workspace is not new"
     # A phase of its own: nothing from the repository runs here, so the code cannot fake the check, and the phases
-    # that do run it need no access to github.com.
+    # that do run it need no access to github.com. The whole history, because the analysis compares each migration with
+    # the version before it.
     run_online "$workspace/fetch-source.log" "$1" "$fetch_seconds" github.com "
       set -eu
       git init --quiet /work/source
       cd /work/source
-      git fetch --quiet --depth 1 '$2' '$3'
+      git fetch --quiet --no-tags '$2' '$3'
       git -c advice.detachedHead=false checkout --quiet FETCH_HEAD
       test \"\$(git rev-parse HEAD)\" = '$3'
     " || fail "cannot fetch $3 from $2, see $workspace/fetch-source.log"
