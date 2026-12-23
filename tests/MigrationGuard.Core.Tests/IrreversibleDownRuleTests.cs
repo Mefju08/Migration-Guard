@@ -92,6 +92,17 @@ public class IrreversibleDownRuleTests
         { Build.Sql("UPDATE \"Users\" SET \"FullName\" = 'x'"), Build.DropColumn("Users", "Name"), false },
         { Build.Sql("UPDATE \"Users\" SET \"FullName\" = 'x'"), Build.DropColumn("User", "FullName"), false },
         { Build.Sql("UPDATE \"Users\" SET \"FullName\" = 'x'"), Build.DropTable("Users"), true },
+        // From the corpus: objects that hold no data. CASCADE can take a column with it.
+        { Update("Users", "FullName"), Build.Sql("DROP VIEW \"Users\""), false },
+        { Build.Sql("UPDATE \"Users\" SET \"FullName\" = 'x'"), Build.Sql("DROP TRIGGER IF EXISTS t ON \"Users\"; DROP MATERIALIZED VIEW v"), false },
+        { Build.Sql("UPDATE \"Users\" SET \"FullName\" = 'x'"), Build.Sql("DROP TYPE kind CASCADE"), true },
+        { Build.Sql("UPDATE \"Users\" SET \"FullName\" = 'x'"), Build.Sql("DROP VIEW v; DROP SCHEMA s"), true },
+        // T-SQL needs no semicolon between statements.
+        { Build.Sql("UPDATE Users SET FullName = 'x'"), Build.Sql("DROP INDEX i ON Users\nDROP TABLE Users"), true },
+        { Build.Sql("UPDATE Users SET FullName = 'x'"), Build.Sql("DROP INDEX i ON Users\nALTER TABLE Users DROP COLUMN FullName"), true },
+        // From the corpus: Up inserts one row and changes another, Down deletes the inserted one.
+        { UpdateRow("Kinds", 1), DeleteRow("Kinds", 2), false },
+        { UpdateRow("Kinds", 1), DeleteRow("Kinds", 1), true },
         // Two raw statements: no names to compare without parsing SQL (SPEC §8).
         { Build.Sql("UPDATE \"Users\" SET \"FullName\" = 'x'"), Build.Sql("DELETE FROM \"Orders\""), true },
     };
@@ -128,7 +139,6 @@ public class IrreversibleDownRuleTests
 
     public static TheoryData<MigrationOperation> Renames =>
     [
-        Build.RenameColumn("Users", "Temporary", "FullName"),
         Build.Sql("ALTER TABLE \"Users\" RENAME COLUMN \"Temporary\" TO \"FullName\""),
         Build.Sql("EXEC sp_rename 'Users.Temporary', 'FullName', 'COLUMN'"),
     ];
@@ -145,6 +155,130 @@ public class IrreversibleDownRuleTests
 
         Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
     }
+
+    [Fact]
+    public void Analyze_TypedRenames_AreFollowed()
+    {
+        // From the corpus: Up keeps the old key under another name and fills a new column. Down drops the old one.
+        MigrationOperation[] up =
+        [
+            Build.RenameColumn("Users", "Id", "OldId"), Build.AddColumn("Users", "Id"), Update("Users", "Id"),
+            Build.RenameTable("Users", "People"),
+        ];
+
+        Assert.Empty(Analyze(up, Build.DropColumn("People", "OldId")));
+        Assert.Single(Analyze(up, Build.DropColumn("People", "Id")));
+        Assert.Single(Analyze(up, Build.RenameTable("People", "Users"), Build.DropColumn("Users", "Id")));
+        Assert.Single(Analyze(up, Build.RenameColumn("People", "Id", "Key"), Build.DropColumn("People", "Key")));
+        Assert.Empty(Analyze(up, Build.DropColumn("Users", "Id")));
+    }
+
+    [Fact]
+    public void Analyze_RawBackfillBeforeARename_ComparesTheNameOfThatMoment()
+    {
+        MigrationOperation[] up =
+        [
+            Build.AddColumn("Users", "Temporary"), Build.Sql("UPDATE Users SET Temporary = 1"),
+            Build.RenameColumn("Users", "Temporary", "FullName"),
+        ];
+
+        Assert.Equal(Severity.Warning, Assert.Single(Analyze(up, Build.DropColumn("Users", "FullName"))).Severity);
+        Assert.Empty(Analyze(up, Build.DropColumn("Users", "Name")));
+    }
+
+    [Fact]
+    public void Analyze_UpdateOfAnotherColumnBeforeARenameToItsName_IsFollowed() =>
+        Assert.Single(Analyze(
+            [Update("Users", "Temporary"), Build.RenameColumn("Users", "Temporary", "FullName")], Build.DropColumn("Users", "FullName")));
+
+    [Theory]
+    [InlineData(false, false, false)] // from the corpus: the seed data repeats the default of the new column
+    [InlineData(null, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, null, true)]
+    [InlineData(null, null, false)]
+    public void Analyze_UpdateWithWhatTheNewColumnHoldsAnyway_IsNoBackfill(bool? value, bool? defaultValue, bool reported)
+    {
+        AddColumnOperation column = Build.AddColumn("Users", "IsActive");
+        column.DefaultValue = defaultValue;
+        UpdateDataOperation update = Update("Users", "IsActive");
+        update.Values = new object?[,] { { value } };
+
+        Assert.Equal(reported, Analyze([column, update], Build.DropColumn("Users", "IsActive")).Length == 1);
+        // A column that existed before held something else.
+        Assert.Single(Analyze([update], Build.DropColumn("Users", "IsActive")));
+    }
+
+    [Fact]
+    public void Analyze_UpdateInTheBodyOfAProcedure_IsNoBackfill()
+    {
+        const string procedure = "CREATE PROCEDURE dbo.Fill AS BEGIN SET NOCOUNT ON; UPDATE dbo.Users SET FullName = 'x'; END";
+        MigrationInfo migration = Build.Migration(
+            "010_Body", up: [Build.AddColumn("Users", "FullName"), Build.Sql(procedure)], down: [Build.DropColumn("Users", "FullName")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.SqlServer()));
+    }
+
+    public static TheoryData<MigrationOperation[], MigrationOperation[], Severity> Severities => new()
+    {
+        { [Update("Users", "FullName")], [Build.DropColumn("Users", "FullName")], Severity.Warning },
+        { [Update("Users", "FullName")], [Build.DropTable("Users")], Severity.Warning },
+        { [Build.AddColumn("Users", "FullName"), Build.Sql("UPDATE users SET fullname = 'x'")], [Build.DropColumn("Users", "FullName")], Severity.Warning },
+        // From the corpus: Down copies the values back before it drops the column.
+        {
+            [Build.AddColumn("Users", "FullName"), Build.Sql("UPDATE Users SET FullName = Name")],
+            [Build.AddColumn("Users", "Name"), Build.Sql("UPDATE Users SET Name = FullName"), Build.DropColumn("Users", "FullName")],
+            Severity.Info
+        },
+        // The text may only read the column.
+        { [Build.Sql("UPDATE Users SET FullName = 'x'")], [Build.DropColumn("Users", "FullName")], Severity.Info },
+        { [Build.Sql("UPDATE Users SET FullName = 'x'")], [Build.Sql("DELETE FROM Users WHERE Id = 7")], Severity.Info },
+        { [Update("Users", "FullName")], [Build.Sql("DELETE FROM Users WHERE Id = 7")], Severity.Info },
+        { [Build.Sql("UPDATE Users SET FullName = 'x'")], [Build.DeleteData("Users")], Severity.Info },
+        { [Update("Users", "Temporary"), Build.Sql("EXEC sp_rename 'Users.Temporary', 'FullName'")], [Build.DropColumn("Users", "FullName")], Severity.Info },
+    };
+
+    [Theory]
+    [MemberData(nameof(Severities))]
+    public void Analyze_IsAWarningOnlyWhenTheOperationsProveTheLoss(MigrationOperation[] up, MigrationOperation[] down, Severity expected)
+    {
+        Diagnostic diagnostic = Assert.Single(Analyze(up, down));
+
+        Assert.Equal(expected, diagnostic.Severity);
+        Assert.Equal(expected == Severity.Info, diagnostic.Message.Contains("does not parse SQL", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Analyze_CertainAndUncertainBackfill_ReportsTheCertainOne()
+    {
+        SqlOperation uncertain = Build.Sql("UPDATE Users SET Kind = 1");
+        UpdateDataOperation certain = Update("Users", "FullName");
+        var migration = new MigrationInfo(
+            "011_Both",
+            [uncertain, certain],
+            [Build.DropColumn("Users", "Kind"), Build.DropColumn("Users", "FullName")],
+            operationLocations: new Dictionary<MigrationOperation, SourceLocation> { [uncertain] = new("Both.cs", 10), [certain] = new("Both.cs", 11) });
+
+        Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.PostgreSql()));
+
+        Assert.Equal(Severity.Warning, diagnostic.Severity);
+        Assert.Equal(11, diagnostic.Location?.Line);
+    }
+
+    private Diagnostic[] Analyze(MigrationOperation[] up, params MigrationOperation[] down) =>
+        [.. _rule.Analyze(Build.Migration("009_Data", up, down), Build.PostgreSql())];
+
+    private static UpdateDataOperation UpdateRow(string table, int key) => new()
+    {
+        Table = table,
+        KeyColumns = ["Id"],
+        KeyValues = new object?[,] { { key } },
+        Columns = ["Name"],
+        Values = new object?[,] { { "x" } },
+    };
+
+    private static DeleteDataOperation DeleteRow(string table, int key) =>
+        new() { Table = table, KeyColumns = ["Id"], KeyValues = new object?[,] { { key } } };
 
     private static UpdateDataOperation Update(string table, params string[] columns) => UpdateIn(null, table, columns);
 

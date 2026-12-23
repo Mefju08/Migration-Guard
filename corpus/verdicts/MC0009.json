@@ -93,55 +93,10 @@
     "rule": "MC0009",
     "engine": "mysql",
     "edition": null,
-    "shape": "UpdateDataOperation; down=other-4e9ab7dc6e92; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "Up adds a switch column with the default false and then writes false into one row. The update changes nothing, so when Down drops the column no backfilled data is lost; it is a plain add and drop pair."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "mysql",
-    "edition": null,
-    "shape": "UpdateDataOperation; down=other-8375ee8c2457; message=9301a77f; table=existing",
+    "shape": "UpdateDataOperation; down=other-65aa24ccf0f3; message=9301a77f; table=existing",
     "first": "True",
     "second": "True",
-    "reason": "Many updates repeat the default, but others write different type and action numbers into two columns added by Up, for existing rows. Down drops both columns and does not keep these values."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "mysql",
-    "edition": null,
-    "shape": "UpdateDataOperation; down=other-b8ce48bafcb3; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "The only update writes null into a nullable column that Up has just added, so it changes nothing. Down drops that column, but there is no backfilled data in it to lose."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "mysql",
-    "edition": null,
-    "shape": "UpdateDataOperation; down=other-e3ac69db92b0; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "Up adds a number column with the default zero and then writes zero into one row, which changes nothing. Down drops the column and deletes only the row that Up inserted in another table, so no backfilled data is lost."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "mysql",
-    "edition": null,
-    "shape": "UpdateDataOperation; down=other-e3eb8cffca67; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "The reported operation changes one seed value of an existing row. Down writes the previous value back to that row and only deletes a different seed row that Up inserted, so nothing written by the update is dropped. The relation data that Up moves is also copied back before its table is dropped."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "mysql",
-    "edition": null,
-    "shape": "UpdateDataOperation; down=other-f650d7083754; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "Up adds two setting columns and then writes exactly their default values into one row, which changes nothing. Down drops the columns, but there is no backfilled data in them to lose."
+    "reason": "Up adds two columns to existing tables and writes values other than the default into them for several rows. Down drops both columns and copies nothing back, so the values are lost on a rollback; only running Up again recreates them."
   },
   {
     "rule": "MC0009",
@@ -165,19 +120,10 @@
     "rule": "MC0009",
     "engine": "postgresql",
     "edition": null,
-    "shape": "SqlOperation; down=other-0cfb75af066b; message=9301a77f",
-    "first": "False",
-    "second": "False",
-    "reason": "The backfill sets an activation date on the users table in a column that existed before. Down only drops a new column of another table and renames a column back, so the backfilled dates stay."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "postgresql",
-    "edition": null,
-    "shape": "SqlOperation; down=other-0e1ad34fd667; message=9301a77f",
-    "first": "False",
-    "second": "False",
-    "reason": "The updates shorten too long texts in existing columns. Down only widens the column types and drops and recreates a view, so it deletes none of the updated data; the loss of the cut text happens in Up, not in Down."
+    "shape": "SqlOperation; down=other-0f2db976a373; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up adds a status column to an existing table and then sets one agreement to the inactive status with raw SQL. Down drops that column without copying the value anywhere. It does revert the other update, but not this one."
   },
   {
     "rule": "MC0009",
@@ -192,15 +138,6 @@
     "rule": "MC0009",
     "engine": "postgresql",
     "edition": null,
-    "shape": "SqlOperation; down=other-1cc7e1186da6; message=9301a77f",
-    "first": "True",
-    "second": "True",
-    "reason": "Up computes an activation time from the activation records and then drops that source. Down converts it only to a yes or no flag before it drops the column, so the times themselves cannot be recovered."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "postgresql",
-    "edition": null,
     "shape": "SqlOperation; down=other-242c68be241b; message=9301a77f",
     "first": "True",
     "second": "True",
@@ -210,19 +147,19 @@
     "rule": "MC0009",
     "engine": "postgresql",
     "edition": null,
-    "shape": "SqlOperation; down=other-2791d4ddc1ca; message=9301a77f",
-    "first": "False",
+    "shape": "SqlOperation; down=other-2791d4ddc1ca; message=fc205ac1",
+    "first": "True",
     "second": "True",
-    "reason": "The readings differ. False: The reported update copies two client identifiers into new columns. Down inserts both back into the recreated old table before it drops the columns, so this data is preserved. Caveat: other data that Up moves is not fully restored (the editor of role assignments, and one Down update is not correlated with its target rows), but that is not the reported operation. True: Down copies most data back, including the client ids of the reported update, but not all of it. The last editor of each role assignment, which Up moved to a new table, is not copied before that table is dropped, and the update that restores owner, date and status of service accounts does not join to its target rows."
+    "reason": "Up copies account and role data into new tables and columns. Down copies most of it back, but leaves out the last editor of the user roles before it drops the new role table, and its update of the service accounts does not match the rows to their own source, so values get lost."
   },
   {
     "rule": "MC0009",
     "engine": "postgresql",
     "edition": null,
-    "shape": "SqlOperation; down=other-378fcfdf3241; message=9301a77f",
+    "shape": "SqlOperation; down=other-378fcfdf3241; message=fc205ac1",
     "first": "False",
     "second": "False",
-    "reason": "Up moves process steps from one type number to another, and Down moves them back to the old number before it deletes the type rows. The rows that Down deletes are lookup rows inserted by Up, so the updated steps are kept."
+    "reason": "The two updates in Up only renumber the type of process steps. Down inserts the old types again and maps both numbers back before it deletes the new types, so the updated rows survive. The other things Down drops were not filled by the updates."
   },
   {
     "rule": "MC0009",
@@ -237,10 +174,10 @@
     "rule": "MC0009",
     "engine": "postgresql",
     "edition": null,
-    "shape": "SqlOperation; down=other-38e7b8780fad; message=9301a77f",
+    "shape": "SqlOperation; down=other-38e7b8780fad; message=fc205ac1",
     "first": "False",
     "second": "False",
-    "reason": "The backfill sets the owner in a column that existed before this migration. Down does not touch that table; it drops views, trigger functions, an audit table and two new columns of the documents table."
+    "reason": "The only data change of Up fills the owner in an existing column of the identity providers. Down does not touch that table; it drops views, functions, a new audit table and two new columns that Up never filled. Nothing that Up wrote is lost."
   },
   {
     "rule": "MC0009",
@@ -255,37 +192,19 @@
     "rule": "MC0009",
     "engine": "postgresql",
     "edition": null,
-    "shape": "SqlOperation; down=other-51c68ae38a0c; message=9301a77f",
+    "shape": "SqlOperation; down=other-597b2ea1b76e; message=fc205ac1",
     "first": "False",
     "second": "True",
-    "reason": "The readings differ. False: The reported update replaces one use case reference with another, and Down replaces it back; the delete at the start of Down matches the old reference, not the backfilled one. Caveat: a later update in Up sets a status on one row in a new column that Down drops, but that is not the reported operation. True: The reported update of the use case assignment is reversed by Down, but the next update in the same Up sets a non-default status on one agreement, and Down drops that new status column without keeping the value."
+    "reason": "The readings differ. False: Up moves the link between applications and process steps into new columns, and the service types into a new table. Down recreates both old tables and copies the links back before it drops the new ones. Apart from generated keys and a derived flag, it removes only step rows and lookup rows that Up itself had added. True: Up fills new process columns with generated identifiers, adds process rows and extra steps. Down copies the link between applications and steps back, but then drops the identifiers and the process table and deletes the step type that Up added; those values cannot be produced again."
   },
   {
     "rule": "MC0009",
     "engine": "postgresql",
     "edition": null,
-    "shape": "SqlOperation; down=other-597b2ea1b76e; message=9301a77f",
+    "shape": "SqlOperation; down=other-642905d47489; message=fc205ac1",
     "first": "False",
     "second": "False",
-    "reason": "The reported update only clears document references of one document type in an existing column, and Down does not drop that column or delete those rows. The links between processes and applications that Up fills later are copied back to the recreated old table before their columns are dropped."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "postgresql",
-    "edition": null,
-    "shape": "SqlOperation; down=other-642905d47489; message=9301a77f",
-    "first": "False",
-    "second": "False",
-    "reason": "Up replaces a label with a reference to the matching option. Down first recreates the label column and fills it from the reference, and only then drops the reference, so the data is preserved."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "postgresql",
-    "edition": null,
-    "shape": "SqlOperation; down=other-70b5b9172b1a; message=9301a77f",
-    "first": "False",
-    "second": "False",
-    "reason": "Up converts a single rank into a list of roles. Down adds the rank column again, fills it from the roles and only then drops the roles, so every backfilled value is converted back."
+    "reason": "Up replaces a label by the id of the matching option. Down adds the label column again and fills it from the option that the id points to, and only then drops the id column. So Down already preserves what Up wrote."
   },
   {
     "rule": "MC0009",
@@ -345,10 +264,10 @@
     "rule": "MC0009",
     "engine": "postgresql",
     "edition": null,
-    "shape": "SqlOperation; down=other-ab3641c970ca; message=9301a77f",
+    "shape": "SqlOperation; down=other-ab3641c970ca; message=fc205ac1",
     "first": "False",
     "second": "False",
-    "reason": "The reported update belongs to a chain that renumbers process step types, and Down runs the reverse chain, so the rows get their old numbers back. The checklist entries are also renumbered back; the rows Down deletes there have numbers that no old row has after Up."
+    "reason": "The updates in Up only renumber the types of process steps and checklist entries. Down applies the same mapping in reverse, in a safe order. What it deletes first are checklist entries of two types that are new after Up, and the only dropped column was never filled by Up."
   },
   {
     "rule": "MC0009",
@@ -363,19 +282,37 @@
     "rule": "MC0009",
     "engine": "postgresql",
     "edition": null,
-    "shape": "SqlOperation; down=other-bf6748a97526; message=9301a77f",
+    "shape": "SqlOperation; down=other-bf6748a97526; message=fc205ac1",
     "first": "True",
     "second": "True",
-    "reason": "Up adds creation and expiry times to two tables and fills them for the existing rows, and Down drops all four columns. The filled times come from the moment of the migration and are discarded."
+    "reason": "Up adds creation and expiry times to two tables with raw SQL and fills them for the existing rows. Down drops all four columns and saves nothing, so what Up wrote is lost on a rollback."
   },
   {
     "rule": "MC0009",
     "engine": "postgresql",
     "edition": null,
-    "shape": "SqlOperation; down=other-ca51dd3af0f6; message=9301a77f",
+    "shape": "SqlOperation; down=other-c0caf9eac94d; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up fills a new activation time from activation records and then deletes those records. Down only restores a yes or no flag before it drops the column, so the times are gone for good. The counter of sent mails that Up fills is dropped, too."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-c923d60684be; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up adds a flag to the notifications and sets it to false for four notification types, while the others stay empty. Down drops the column and saves nothing, so the backfilled values are lost."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-ca51dd3af0f6; message=fc205ac1",
     "first": "False",
     "second": "False",
-    "reason": "Up translates an old flag into a new column but keeps the old flag. Down carries unrestricted checks back into the old flag before it drops the new column, so everything the backfill wrote is still expressed; only richer values written later by the application can be lost."
+    "reason": "Up fills a new JSON column from an old flag and keeps the flag as it was. Down also carries matching entries back into the flag before it drops the new column. What Up wrote is therefore still there; the loss named in the source comment concerns only entries written later by the application."
   },
   {
     "rule": "MC0009",
@@ -399,15 +336,6 @@
     "rule": "MC0009",
     "engine": "postgresql",
     "edition": null,
-    "shape": "SqlOperation; down=other-d9a0a798b43d; message=9301a77f",
-    "first": "False",
-    "second": "False",
-    "reason": "The backfill fills missing login times in a column that existed before. Down only makes that column nullable again, restores a trigger function and drops a trigger, so the filled values stay."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "postgresql",
-    "edition": null,
     "shape": "SqlOperation; down=other-da5d59e12847; message=9301a77f",
     "first": "True",
     "second": "True",
@@ -426,73 +354,10 @@
     "rule": "MC0009",
     "engine": "postgresql",
     "edition": null,
-    "shape": "SqlOperation; down=other-dcb2eee0ab27; message=9301a77f",
-    "first": "False",
-    "second": "False",
-    "reason": "Up renames the text labels of an enum column, and Down maps every label back to the old spelling. Down drops only the enum type while the column is held as text, so no row or column data is lost."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "postgresql",
-    "edition": null,
-    "shape": "SqlOperation; down=other-e2378d3f4af1; message=9301a77f",
-    "first": "False",
-    "second": "True",
-    "reason": "The readings differ. False: The reported update changes the topic of a notification type in an existing table, and Down does not touch that table. Caveat: a later update in Up fills a new done flag that Down drops, so the message fits that statement, but it is not the reported operation. True: The first two updates change topic assignments that Down leaves alone, but the third fills a new done flag on existing notifications, and Down drops that flag without keeping it."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "postgresql",
-    "edition": null,
-    "shape": "SqlOperation; down=other-e4b1e1880307; message=9301a77f",
-    "first": "False",
-    "second": "False",
-    "reason": "The updates bring out of range limits into range in existing columns. Down drops check constraints, indexes, a primary key and a view and changes column types, but it drops no column or table and deletes no rows, so the updated values stay."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "postgresql",
-    "edition": null,
     "shape": "SqlOperation; down=other-f7e2eb359f7c; message=9301a77f",
     "first": "True",
     "second": "True",
     "reason": "Up computes the size of every document into a new column, and Down drops that column. The filled sizes are discarded; the document content they were computed from stays."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "postgresql",
-    "edition": null,
-    "shape": "UpdateDataOperation; down=other-8416392db414; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "Down deletes only the one row that Up inserted. The two descriptions that Up changed are in other rows, and Down writes their former texts back."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "postgresql",
-    "edition": null,
-    "shape": "UpdateDataOperation; down=other-93a776dbc5d1; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "The reported operation changes the label of one lookup row. Down writes the old label back and deletes only other lookup rows that Up inserted, so nothing written by the update is dropped."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "postgresql",
-    "edition": null,
-    "shape": "UpdateDataOperation; down=other-b5aedc6c4a24; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "Down deletes only the e-mail template that Up inserted. The template that Up changed is a different row, and Down writes its former body back."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "postgresql",
-    "edition": null,
-    "shape": "UpdateDataOperation; down=other-dc42a5257e7e; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "Down deletes only the code row that Up inserted. The description that Up changed is in a different row, and Down writes its former text back."
   },
   {
     "rule": "MC0009",
@@ -505,15 +370,6 @@
   },
   {
     "rule": "MC0009",
-    "engine": "postgresql",
-    "edition": null,
-    "shape": "UpdateDataOperation; down=other-e64448c82576; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "The reported operation changes the label of one lookup row. Down writes the old label back and deletes only other lookup rows that Up inserted, so nothing written by the update is dropped."
-  },
-  {
-    "rule": "MC0009",
     "engine": "sqlserver",
     "edition": "enterprise",
     "shape": "SqlOperation; down=other-049135fd6d86; message=9301a77f",
@@ -633,28 +489,19 @@
     "rule": "MC0009",
     "engine": "sqlserver",
     "edition": "enterprise",
-    "shape": "SqlOperation; down=other-491ac1a55c22; message=9301a77f",
+    "shape": "SqlOperation; down=other-4f6f1eea507c; message=fc205ac1",
     "first": "False",
-    "second": "False",
-    "reason": "The script file only creates or alters a stored procedure for index maintenance; the updates are inside its body and do not run in Up. Down puts the previous version of the procedure back, so no data is filled or lost."
+    "second": "True",
+    "reason": "The readings differ. False: The raw SQL updates the labels of boundary levels 1 to 13 and inserts levels 14 to 20 with their shapes. Down deletes only levels 14 to 20, which are reference rows shipped in the script files, so it just undoes the insert. The updated rows are not deleted. True: The SQL files relabel 13 boundary levels and insert seven new levels with their geometry. Down deletes exactly those seven levels and all their geometry, so rows that Up wrote are lost; the new labels stay."
   },
   {
     "rule": "MC0009",
     "engine": "sqlserver",
     "edition": "enterprise",
-    "shape": "SqlOperation; down=other-4f6f1eea507c; message=9301a77f",
+    "shape": "SqlOperation; down=other-51e54771aebc; message=fc205ac1",
     "first": "False",
     "second": "False",
-    "reason": "The updates in the script relabel thirteen old rows, and Down does not touch them. Down deletes only the seven new rows and their geometry that Up itself inserted, which is a plain reversal of the insert."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "SqlOperation; down=other-51e54771aebc; message=9301a77f",
-    "first": "False",
-    "second": "False",
-    "reason": "Up renames the old key column, adds a new column with the old name and fills it with a copy. Down keeps the filled column and drops the renamed one and two date columns that Up never filled, so the backfilled data survives."
+    "reason": "Up renames the old key column and copies its values into a new column with the old name. Down drops the renamed column but keeps the one that Up filled, and makes it the key again. The values that Up wrote stay."
   },
   {
     "rule": "MC0009",
@@ -678,19 +525,10 @@
     "rule": "MC0009",
     "engine": "sqlserver",
     "edition": "enterprise",
-    "shape": "SqlOperation; down=other-7d24cd897a34; message=9301a77f",
+    "shape": "SqlOperation; down=other-7d24cd897a34; message=fc205ac1",
     "first": "False",
     "second": "False",
-    "reason": "Down does what the advice asks: before it drops the new text column it recreates the old reference column and the lookup table and fills the reference back from the text with the same one-to-one mapping."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "SqlOperation; down=other-7d8e515910a3; message=9301a77f",
-    "first": "False",
-    "second": "False",
-    "reason": "The script file only creates or alters a stored procedure for index maintenance; its updates are in the body and do not run in Up. Down restores the previous procedure text, so there is no backfill to lose."
+    "reason": "Up translates the id of a release type into its name. Down creates the id column and the lookup table again, fills the id from the name for all five types, and only then drops the name column. So the data is preserved."
   },
   {
     "rule": "MC0009",
@@ -750,24 +588,6 @@
     "rule": "MC0009",
     "engine": "sqlserver",
     "edition": "enterprise",
-    "shape": "SqlOperation; down=other-d39fa0caeafd; message=9301a77f",
-    "first": "False",
-    "second": "False",
-    "reason": "The reported script file only creates or alters a stored procedure; the updates are in its body, on its own log tables, and do not run in Up. Down removes procedures and a type and restores the older procedure, so no backfilled data is lost."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "SqlOperation; down=other-d982faf15c5f; message=9301a77f",
-    "first": "False",
-    "second": "False",
-    "reason": "Up adds an empty column and only defines stored procedures; the update is in the body of a procedure that, by its own comment, somebody runs separately. Up itself fills no data, so the message is not true for this migration."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "enterprise",
     "shape": "SqlOperation; down=other-dd3a46966fff; message=9301a77f",
     "first": "True",
     "second": "True",
@@ -786,19 +606,10 @@
     "rule": "MC0009",
     "engine": "sqlserver",
     "edition": "enterprise",
-    "shape": "SqlOperation; down=other-ea638b91fdb5; message=9301a77f",
+    "shape": "SqlOperation; down=other-ea638b91fdb5; message=fc205ac1",
     "first": "False",
     "second": "False",
-    "reason": "Down does what the advice asks: it adds the two old columns back and copies the values from the new columns to them before it drops the new ones."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "SqlOperation; down=other-ebf64d5d4c13; message=9301a77f",
-    "first": "False",
-    "second": "False",
-    "reason": "The reported script file only creates or alters a stored procedure; the updates are in its body and do not run in Up. Down adds a log column back and restores the older procedure, so there is no backfilled data to lose."
+    "reason": "Up copies the data set id and version from the files to the release files. Down adds both columns to the files again and copies the values back before it drops the new columns, so it already preserves what Up wrote."
   },
   {
     "rule": "MC0009",
@@ -831,64 +642,10 @@
     "rule": "MC0009",
     "engine": "sqlserver",
     "edition": "enterprise",
-    "shape": "UpdateDataOperation; down=other-34f756645e16; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "The update changes a type value of one existing seed row and Down sets the old value back. In that table Down deletes only another row, which Up itself inserted; the columns it drops belong to other tables."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "UpdateDataOperation; down=other-4e9ab7dc6e92; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "Up adds a switch column with the default false and then writes false into one row. The update changes nothing, so when Down drops the column no backfilled data is lost; it is a plain add and drop pair."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "UpdateDataOperation; down=other-8375ee8c2457; message=9301a77f; table=existing",
+    "shape": "UpdateDataOperation; down=other-65aa24ccf0f3; message=9301a77f; table=existing",
     "first": "True",
     "second": "True",
-    "reason": "Many updates repeat the default, but others write different type and action numbers into two columns added by Up, for existing rows. Down drops both columns and does not keep these values."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "UpdateDataOperation; down=other-ae120e00a070; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "Down deletes only the country row that Up inserted. The country name that Up changed is in a different row and Down restores it; the renamed table is not part of the data change."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "UpdateDataOperation; down=other-b8ce48bafcb3; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "The only update writes null into a nullable column that Up has just added, so it changes nothing. Down drops that column, but there is no backfilled data in it to lose."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "UpdateDataOperation; down=other-e3ac69db92b0; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "Up adds a number column with the default zero and then writes zero into one row, which changes nothing. Down drops the column and deletes only the row that Up inserted in another table, so no backfilled data is lost."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "UpdateDataOperation; down=other-f650d7083754; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "Up adds two setting columns and then writes exactly their default values into one row, which changes nothing. Down drops the columns, but there is no backfilled data in them to lose."
+    "reason": "Up adds two columns to existing tables and writes values other than the default into them for several rows. Down drops both columns and copies nothing back, so the values are lost on a rollback; only running Up again recreates them."
   },
   {
     "rule": "MC0009",
@@ -1011,28 +768,19 @@
     "rule": "MC0009",
     "engine": "sqlserver",
     "edition": "standard",
-    "shape": "SqlOperation; down=other-491ac1a55c22; message=9301a77f",
+    "shape": "SqlOperation; down=other-4f6f1eea507c; message=fc205ac1",
     "first": "False",
-    "second": "False",
-    "reason": "The script file only creates or alters a stored procedure for index maintenance; the updates are inside its body and do not run in Up. Down puts the previous version of the procedure back, so no data is filled or lost."
+    "second": "True",
+    "reason": "The readings differ. False: The raw SQL updates the labels of boundary levels 1 to 13 and inserts levels 14 to 20 with their shapes. Down deletes only levels 14 to 20, which are reference rows shipped in the script files, so it just undoes the insert. The updated rows are not deleted. True: The SQL files relabel 13 boundary levels and insert seven new levels with their geometry. Down deletes exactly those seven levels and all their geometry, so rows that Up wrote are lost; the new labels stay."
   },
   {
     "rule": "MC0009",
     "engine": "sqlserver",
     "edition": "standard",
-    "shape": "SqlOperation; down=other-4f6f1eea507c; message=9301a77f",
+    "shape": "SqlOperation; down=other-51e54771aebc; message=fc205ac1",
     "first": "False",
     "second": "False",
-    "reason": "The updates in the script relabel thirteen old rows, and Down does not touch them. Down deletes only the seven new rows and their geometry that Up itself inserted, which is a plain reversal of the insert."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "SqlOperation; down=other-51e54771aebc; message=9301a77f",
-    "first": "False",
-    "second": "False",
-    "reason": "Up renames the old key column, adds a new column with the old name and fills it with a copy. Down keeps the filled column and drops the renamed one and two date columns that Up never filled, so the backfilled data survives."
+    "reason": "Up renames the old key column and copies its values into a new column with the old name. Down drops the renamed column but keeps the one that Up filled, and makes it the key again. The values that Up wrote stay."
   },
   {
     "rule": "MC0009",
@@ -1056,19 +804,10 @@
     "rule": "MC0009",
     "engine": "sqlserver",
     "edition": "standard",
-    "shape": "SqlOperation; down=other-7d24cd897a34; message=9301a77f",
+    "shape": "SqlOperation; down=other-7d24cd897a34; message=fc205ac1",
     "first": "False",
     "second": "False",
-    "reason": "Down does what the advice asks: before it drops the new text column it recreates the old reference column and the lookup table and fills the reference back from the text with the same one-to-one mapping."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "SqlOperation; down=other-7d8e515910a3; message=9301a77f",
-    "first": "False",
-    "second": "False",
-    "reason": "The script file only creates or alters a stored procedure for index maintenance; its updates are in the body and do not run in Up. Down restores the previous procedure text, so there is no backfill to lose."
+    "reason": "Up translates the id of a release type into its name. Down creates the id column and the lookup table again, fills the id from the name for all five types, and only then drops the name column. So the data is preserved."
   },
   {
     "rule": "MC0009",
@@ -1128,24 +867,6 @@
     "rule": "MC0009",
     "engine": "sqlserver",
     "edition": "standard",
-    "shape": "SqlOperation; down=other-d39fa0caeafd; message=9301a77f",
-    "first": "False",
-    "second": "False",
-    "reason": "The reported script file only creates or alters a stored procedure; the updates are in its body, on its own log tables, and do not run in Up. Down removes procedures and a type and restores the older procedure, so no backfilled data is lost."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "SqlOperation; down=other-d982faf15c5f; message=9301a77f",
-    "first": "False",
-    "second": "False",
-    "reason": "Up adds an empty column and only defines stored procedures; the update is in the body of a procedure that, by its own comment, somebody runs separately. Up itself fills no data, so the message is not true for this migration."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "standard",
     "shape": "SqlOperation; down=other-dd3a46966fff; message=9301a77f",
     "first": "True",
     "second": "True",
@@ -1164,19 +885,10 @@
     "rule": "MC0009",
     "engine": "sqlserver",
     "edition": "standard",
-    "shape": "SqlOperation; down=other-ea638b91fdb5; message=9301a77f",
+    "shape": "SqlOperation; down=other-ea638b91fdb5; message=fc205ac1",
     "first": "False",
     "second": "False",
-    "reason": "Down does what the advice asks: it adds the two old columns back and copies the values from the new columns to them before it drops the new ones."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "SqlOperation; down=other-ebf64d5d4c13; message=9301a77f",
-    "first": "False",
-    "second": "False",
-    "reason": "The reported script file only creates or alters a stored procedure; the updates are in its body and do not run in Up. Down adds a log column back and restores the older procedure, so there is no backfilled data to lose."
+    "reason": "Up copies the data set id and version from the files to the release files. Down adds both columns to the files again and copies the values back before it drops the new columns, so it already preserves what Up wrote."
   },
   {
     "rule": "MC0009",
@@ -1209,63 +921,9 @@
     "rule": "MC0009",
     "engine": "sqlserver",
     "edition": "standard",
-    "shape": "UpdateDataOperation; down=other-34f756645e16; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "The update changes a type value of one existing seed row and Down sets the old value back. In that table Down deletes only another row, which Up itself inserted; the columns it drops belong to other tables."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "UpdateDataOperation; down=other-4e9ab7dc6e92; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "Up adds a switch column with the default false and then writes false into one row. The update changes nothing, so when Down drops the column no backfilled data is lost; it is a plain add and drop pair."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "UpdateDataOperation; down=other-8375ee8c2457; message=9301a77f; table=existing",
+    "shape": "UpdateDataOperation; down=other-65aa24ccf0f3; message=9301a77f; table=existing",
     "first": "True",
     "second": "True",
-    "reason": "Many updates repeat the default, but others write different type and action numbers into two columns added by Up, for existing rows. Down drops both columns and does not keep these values."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "UpdateDataOperation; down=other-ae120e00a070; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "Down deletes only the country row that Up inserted. The country name that Up changed is in a different row and Down restores it; the renamed table is not part of the data change."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "UpdateDataOperation; down=other-b8ce48bafcb3; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "The only update writes null into a nullable column that Up has just added, so it changes nothing. Down drops that column, but there is no backfilled data in it to lose."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "UpdateDataOperation; down=other-e3ac69db92b0; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "Up adds a number column with the default zero and then writes zero into one row, which changes nothing. Down drops the column and deletes only the row that Up inserted in another table, so no backfilled data is lost."
-  },
-  {
-    "rule": "MC0009",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "UpdateDataOperation; down=other-f650d7083754; message=9301a77f; table=existing",
-    "first": "False",
-    "second": "False",
-    "reason": "Up adds two setting columns and then writes exactly their default values into one row, which changes nothing. Down drops the columns, but there is no backfilled data in them to lose."
+    "reason": "Up adds two columns to existing tables and writes values other than the default into them for several rows. Down drops both columns and copies nothing back, so the values are lost on a rollback; only running Up again recreates them."
   }
 ]

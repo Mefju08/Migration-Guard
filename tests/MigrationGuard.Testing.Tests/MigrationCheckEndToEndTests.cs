@@ -108,7 +108,7 @@ public class MigrationCheckEndToEndTests
             o.Baseline = Baseline;
         });
 
-        // The baselined InitialCreate is skipped entirely: one fewer migration analyzed, and it is
+        // The baselined InitialCreate is not judged: one fewer migration analyzed, and it is
         // counted as baselined (it carries no findings itself — its index is on a brand-new table).
         Assert.Equal(1, withBaseline.BaselinedMigrationCount);
         Assert.Equal(withoutBaseline.AnalyzedMigrationCount - 1, withBaseline.AnalyzedMigrationCount);
@@ -142,6 +142,7 @@ public class MigrationCheckEndToEndTests
                  .Severity(RuleIds.MC0003, Severity.Warning)
                  .Severity(RuleIds.MC0004, Severity.Warning)
                  .Severity(RuleIds.MC0005, Severity.Warning)
+                 .Severity(RuleIds.MC0006, Severity.Warning)
                  .Severity(RuleIds.MC0012, Severity.Warning)
                  .Severity(RuleIds.MC0013, Severity.Warning)
                  .Severity(RuleIds.MC0014, Severity.Warning)

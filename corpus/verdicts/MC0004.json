@@ -3,28 +3,28 @@
     "rule": "MC0004",
     "engine": "mysql",
     "edition": null,
-    "shape": "AlterColumnOperation; check=no; message=c374695f; table=existing; type=changed",
-    "first": "False",
-    "second": "False",
-    "reason": "The same statement also changes the column from an unlimited text type to a limited one. The lock matrix (MySQL, type changes) and the MySQL online DDL documentation say that a type change needs a table copy that blocks writes, so the message is wrong that the rebuild is in place and writes continue."
+    "shape": "AlterColumnOperation; check=no; message=31a76ae4; table=existing; type=changed",
+    "first": "True",
+    "second": "True",
+    "reason": "The migration makes an existing nullable text column required and changes it from a long text type to a limited one in one statement. The lock matrix measured this on MySQL 8.4 as a table copy that lets others read but blocks writes."
   },
   {
     "rule": "MC0004",
     "engine": "mysql",
     "edition": null,
-    "shape": "AlterColumnOperation; check=no; message=c374695f; table=existing; type=same",
-    "first": "Uncertain",
+    "shape": "AlterColumnOperation; check=no; message=81ec2643; table=existing; type=same",
+    "first": "True",
     "second": "True",
-    "reason": "The readings differ. Uncertain: Mixed shape. One project has two consecutive migrations for the same context, and the second repeats 18 columns that the first already made not nullable; an unchanged definition is instant in the lock matrix (change of only the CLR type), so nothing is rebuilt there. For the other findings the measured in-place rebuild with reads and writes running makes the message true. True: The type stays the same in the read examples and only the nullability changes. The lock matrix measured an in-place rebuild of the table with reads and writes running, which is what the message says."
+    "reason": "Read all migrations of both projects: the columns exist, are nullable before and required after, and type, character set and collation stay the same. The lock matrix measured this on MySQL 8.4 as an in-place rebuild with reads and writes running."
   },
   {
     "rule": "MC0004",
     "engine": "postgresql",
     "edition": null,
     "shape": "AlterColumnOperation; check=no; message=fee0573a; table=existing; type=same",
-    "first": "Uncertain",
+    "first": "True",
     "second": "True",
-    "reason": "The readings differ. Uncertain: Mixed shape. One project has two consecutive migrations for the same context, and the second repeats 18 columns that the first already made not nullable; the PostgreSQL 16 source (tablecmds.c) skips the scan for such a column. For the examples in the other projects the column was nullable, and the lock matrix confirms the full scan under the strongest lock. True: In all 8 examples an existing column of an existing table becomes required with the same type, and no validated check exists. The lock matrix shows ACCESS EXCLUSIVE, blocked reads and writes, and a read of every row."
+    "reason": "Every example sets NOT NULL on a column of an existing table with no validated check before it; the matrix shows ACCESS EXCLUSIVE and every row read. About twenty examples repeat a change of an earlier migration, but they carry a default, and the matrix measured for PostgreSQL 15 and 16 that the provider's backfill then still reads every row under ACCESS EXCLUSIVE."
   },
   {
     "rule": "MC0004",

@@ -22,6 +22,7 @@ internal static class CorpusReport
         AllDatabases(page, findings);
         Projects(page, contexts, findings, verdicts);
         RawSql(page, contexts);
+        ForeignKeysOfNewTables(page, contexts);
         Shapes(page, findings, verdicts);
         return page.ToString();
     }
@@ -94,7 +95,14 @@ internal static class CorpusReport
         page.Append("random, so the numbers describe them and not all EF Core projects. Both readings behind every verdict were made by a ");
         page.Append("language model; no person has checked them.\n\n");
         page.Append("Generated from the results of `corpus.yml` and from `corpus/verdicts/`; do not edit it. ");
-        page.Append("[corpus/README.md](../../corpus/README.md) says what a verdict means and how to run the corpus.\n");
+        page.Append("[corpus/README.md](../../corpus/README.md) says what a verdict means and how to run the corpus.\n\n");
+        page.Append("Some shapes were split after the first readings, because both readers said that one shape covered true and false findings. ");
+        page.Append("The new shapes were read again by others. The split alone, with the same rules and findings, changed the share of findings that are not true: ");
+        page.Append("MC0004 on PostgreSQL 0% to 100%; MC0005 on SQL Server 41.7% to 38.9%; ");
+        page.Append("MC0007 on PostgreSQL 43.1% to 9.5% and on SQL Server 46.6% to 6.8% (MySQL stayed at 36.2%); ");
+        page.Append("MC0008 on MySQL 14.2% to 3.5%, on PostgreSQL 27.2% to 18.4% and on SQL Server 22.7% to 18.1%; ");
+        page.Append("MC0009 on MySQL 43.8% to 31.3%, on PostgreSQL 53.7% to 51.2% and on SQL Server 42.9% to 38.1%. ");
+        page.Append("After that the rules themselves were corrected and no shape was split again, so the numbers below show both.\n");
     }
 
     private static void Rules(StringBuilder page, IReadOnlyList<CountedFinding> findings, Verdicts verdicts)
@@ -172,6 +180,19 @@ internal static class CorpusReport
                 .. names, Number(migrations.Count), Share(migrations.Count(migration => migration.Operations.Any(IsSql)), migrations.Count),
                 Number(operations), Share(sql, operations), Share(sql - unanalyzed, operations), Share(unanalyzed, operations),
             ]);
+        }
+    }
+
+    private static void ForeignKeysOfNewTables(StringBuilder page, IReadOnlyList<(CorpusProject Project, ContextResult Result)> contexts)
+    {
+        page.Append("\n## Foreign keys of new tables\n\nA foreign key from a table of the same migration locks the existing table it points to, but only for a moment, and no database has a lighter way. MC0006 does not report it; this is how often that happens.\n\n");
+        page.Append("| Database | Projects | Migrations | With such a key | Keys |\n|---|---|---|---|---|\n");
+        foreach (var engine in contexts.GroupBy(c => c.Result.Engine).OrderBy(group => group.Key, StringComparer.Ordinal))
+        {
+            var migrations = engine.SelectMany(c => c.Result.Migrations.Select(migration => (c.Project, Migration: migration))).ToArray();
+            var withKey = migrations.Where(m => m.Migration.ForeignKeysOfNewTables > 0).ToArray();
+            Row(page, engine.Key, Number(withKey.Select(m => m.Project).Distinct().Count()), Number(migrations.Length),
+                Share(withKey.Length, migrations.Length), Number(withKey.Sum(m => m.Migration.ForeignKeysOfNewTables)));
         }
     }
 

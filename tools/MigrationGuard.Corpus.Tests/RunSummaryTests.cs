@@ -15,9 +15,9 @@ public sealed class RunSummaryTests : IDisposable
     {
         JsonNode result = ResultCheckTests.Valid();
         result["contexts"]![0]!["migrations"]!.AsArray().Add(JsonNode.Parse(
-            """{ "id": "20260103000000_Third", "file": null, "operations": ["AddColumnOperation", "SqlOperation", "DropColumnOperation"], "unanalyzedSql": 0 }"""));
+            """{ "id": "20260103000000_Third", "file": null, "operations": ["AddColumnOperation", "SqlOperation", "DropColumnOperation"], "unanalyzedSql": 0, "foreignKeysOfNewTables": 0 }"""));
         result["contexts"]![0]!["migrations"]!.AsArray().Add(JsonNode.Parse(
-            """{ "id": "20260104000000_Fourth", "file": null, "operations": ["AddColumnOperation"], "unanalyzedSql": 0 }"""));
+            """{ "id": "20260104000000_Fourth", "file": null, "operations": ["AddColumnOperation"], "unanalyzedSql": 0, "foreignKeysOfNewTables": 0 }"""));
         Write("owner_first", Run("owner/first", "done", "exited 0"), result);
 
         string summary = Render();

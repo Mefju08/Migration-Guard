@@ -61,6 +61,8 @@ public class ResultCheckTests
     [InlineData("version", 1)]
     [InlineData("contexts.0.migrations.0.unanalyzedSql", 2)]
     [InlineData("contexts.0.migrations.0.unanalyzedSql", -1)]
+    [InlineData("contexts.0.migrations.0.foreignKeysOfNewTables", -1)]
+    [InlineData("contexts.0.migrations.0.foreignKeysOfNewTables", 10001)]
     [InlineData("contexts.0.runs.0.findings.0.operation", 1)]
     [InlineData("contexts.0.runs.0.findings.0.operation", -1)]
     [InlineData("contexts.0.runs.0.findings.0.line", 0)]
@@ -112,8 +114,8 @@ public class ResultCheckTests
     [InlineData("null")]
     [InlineData("[]")]
     [InlineData("{}")]
-    [InlineData("{\"version\": 2, \"contexts\": null}")]
-    [InlineData("{\"version\": 2, \"contexts\": [null]}")]
+    [InlineData("{\"version\": 3, \"contexts\": null}")]
+    [InlineData("{\"version\": 3, \"contexts\": [null]}")]
     [InlineData("not json")]
     public void SomethingElse_IsRefused(string json) =>
         Assert.Throws<FormatException>(() => ResultCheck.Read(json, Project));
@@ -175,7 +177,7 @@ public class ResultCheckTests
 
     internal static JsonNode Valid() => JsonNode.Parse("""
         {
-          "version": 2,
+          "version": 3,
           "contexts": [{
             "context": "AppDb",
             "engine": "postgresql",
@@ -184,7 +186,7 @@ public class ResultCheckTests
             "errors": ["could not analyze: FileNotFoundException, missing Some.Assembly"],
             "unreadable": ["20260102000000_Second"],
             "migrations": [
-              { "id": "20260101000000_First", "file": "src/Data/Migrations/20260101000000_First.cs", "operations": ["SqlOperation"], "unanalyzedSql": 1 }
+              { "id": "20260101000000_First", "file": "src/Data/Migrations/20260101000000_First.cs", "operations": ["SqlOperation"], "unanalyzedSql": 1, "foreignKeysOfNewTables": 0 }
             ],
             "runs": [
               { "edition": null, "largeTables": false, "findings": [

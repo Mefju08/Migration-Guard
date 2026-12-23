@@ -59,10 +59,8 @@ public static class MigrationCheck
 
         MigrationGuardConfiguration config = options.Build();
 
-        // Load the baseline first so a baselined migration is never instantiated — one whose
-        // dependencies cannot be resolved must not blow up a run that would skip it anyway. Its id comes
-        // from the [Migration] attribute without instantiation; it flows through as an empty MigrationInfo
-        // so it still counts toward BaselinedMigrationCount.
+        // Load the baseline first: a baselined migration is only read as history, so that one whose
+        // dependencies cannot be resolved does not blow up a run that skips it anyway.
         IReadOnlySet<string> baseline = LoadBaseline(config.BaselinePath, typeof(TContext));
 
         IReadOnlyList<Type> migrationTypes =
@@ -78,7 +76,7 @@ public static class MigrationCheck
 
         IReadOnlyList<MigrationInfo> migrations = migrationTypes
             .Select(type => baseline.Contains(MigrationLoader.MigrationIdOf(type))
-                ? new MigrationInfo(MigrationLoader.MigrationIdOf(type), [], [])
+                ? MigrationLoader.ReadSkipped(type, config.Provider.ActiveProvider)
                 : MigrationLoader.Read(type, config.Provider.ActiveProvider))
             .OrderBy(m => m.Id, StringComparer.Ordinal)
             .ToArray();

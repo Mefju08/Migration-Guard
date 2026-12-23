@@ -34,6 +34,14 @@ internal static partial class Ops
         _ => null,
     };
 
+    public static (string? Schema, string Name) NewNameOf(RenameTableOperation rename) =>
+        (rename.NewSchema ?? rename.Schema, rename.NewName ?? rename.Name);
+
+    /// <summary>A table without a schema is in the default one, whose name the migration does not show.</summary>
+    public static bool MayBeSameTable((string? Schema, string? Name) first, (string? Schema, string? Name) second) =>
+        first.Name == second.Name
+        && (first.Schema is null || second.Schema is null || first.Schema == second.Schema);
+
     /// <summary>The same, and the table of an operation that no rule looks at but that locks the table on SQL Server.</summary>
     public static (string? Schema, string? Name)? LockedTableOf(MigrationOperation op) => op switch
     {
@@ -48,7 +56,12 @@ internal static partial class Ops
     /// name. A foreign key locks two tables, so it is left out only when both are new, also when it is part of a
     /// CreateTable. An operation that does not name its table stays in.
     /// </summary>
-    public static IEnumerable<MigrationOperation> OnExistingTables(IEnumerable<MigrationOperation> operations)
+    public static IEnumerable<MigrationOperation> OnExistingTables(IEnumerable<MigrationOperation> operations) =>
+        WithExistingTables(operations).Select(o => o.Operation);
+
+    /// <summary>The same with what makes the operation count: its own table, or the existing parents of its foreign keys.</summary>
+    public static IEnumerable<(MigrationOperation Operation, bool OnExistingTable, string[] ExistingParents)> WithExistingTables(
+        IEnumerable<MigrationOperation> operations)
     {
         var created = new HashSet<(string? Schema, string? Name)>();
         var replaced = new HashSet<(string? Schema, string? Name)>();
@@ -62,7 +75,7 @@ internal static partial class Ops
                     created.Add((create.Schema, create.Name));
                     break;
                 case RenameTableOperation rename:
-                    (string? Schema, string? Name) newName = (rename.NewSchema ?? rename.Schema, rename.NewName ?? rename.Name);
+                    (string? Schema, string? Name) newName = NewNameOf(rename);
                     if (!created.Remove((rename.Schema, rename.Name)))
                         replaced.Add((rename.Schema, rename.Name));
                     else if (!replaced.Contains(newName))
@@ -73,14 +86,15 @@ internal static partial class Ops
                     break;
             }
 
-            bool onExistingParent = op switch
+            IEnumerable<AddForeignKeyOperation> keys = op switch
             {
-                AddForeignKeyOperation key => HasExistingParent(key),
-                CreateTableOperation create => create.ForeignKeys.Any(HasExistingParent),
-                _ => false,
+                AddForeignKeyOperation key => [key],
+                CreateTableOperation create => create.ForeignKeys,
+                _ => [],
             };
-            if (!onNewTable || onExistingParent)
-                yield return op;
+            string[] existingParents = [.. keys.Where(HasExistingParent).Select(key => key.PrincipalTable)];
+            if (!onNewTable || existingParents.Length > 0)
+                yield return (op, !onNewTable, existingParents);
         }
 
         bool HasExistingParent(AddForeignKeyOperation key) => !created.Contains((key.PrincipalSchema, key.PrincipalTable));
@@ -117,23 +131,51 @@ internal static partial class Ops
            or DropPrimaryKeyOperation or AddUniqueConstraintOperation or DropUniqueConstraintOperation
            or AddCheckConstraintOperation or DropCheckConstraintOperation;
 
-    public static bool IsUpdateOrDelete(MigrationOperation op) =>
+    public static bool IsUpdateOrDelete(MigrationOperation op, ProviderProfile provider) =>
         op is UpdateDataOperation or DeleteDataOperation
-        || (op is SqlOperation sql && (StartsStatement(sql.Sql, "UPDATE") || StartsStatement(sql.Sql, "DELETE")));
+        || (op is SqlOperation sql
+            && ExecutedSql(sql, provider) is var text
+            && (StartsStatement(text, "UPDATE") || StartsStatement(text, "DELETE")));
 
-    public static bool IsBackfill(MigrationOperation op) =>
+    public static bool IsBackfill(MigrationOperation op, ProviderProfile provider) =>
         op is UpdateDataOperation
-        || (op is SqlOperation sql && StartsStatement(sql.Sql, "UPDATE"));
+        || (op is SqlOperation sql && StartsStatement(ExecutedSql(sql, provider), "UPDATE"));
 
     /// <summary>True for an operation that destroys data (drop column/table, delete/truncate rows) —
     /// including the raw-SQL forms, so a destructive Down written as <c>migrationBuilder.Sql("DELETE ...")</c>
     /// is caught the same as the typed operation (MC0009).</summary>
-    public static bool IsDestructive(MigrationOperation op) =>
+    public static bool IsDestructive(MigrationOperation op, ProviderProfile provider) =>
         op is DropColumnOperation or DropTableOperation or DeleteDataOperation
         || (op is SqlOperation sql
-            && (StartsStatement(sql.Sql, "DELETE")
-                || StartsStatement(sql.Sql, "DROP")
-                || StartsStatement(sql.Sql, "TRUNCATE")));
+            && ExecutedSql(sql, provider) is var text
+            && (StartsStatement(text, "DELETE")
+                || StartsStatement(text, "TRUNCATE")
+                || StatementsStartingWith(text, "DROP").Any(statement => !DropWithoutData().IsMatch(statement))));
+
+    /// <summary>What the operation runs. The body of a routine only runs when somebody calls it.</summary>
+    public static string ExecutedSql(SqlOperation operation, ProviderProfile provider)
+    {
+        string sql = operation.Sql ?? "";
+        return provider.RoutineBodyEndsWithBatch
+            ? string.Join(";\n", BatchSeparator().Split(sql)
+                .Where(batch => !RoutineDefinition().IsMatch(SkipLeadingComments(batch, hashComments: false))))
+            : sql;
+    }
+
+    /// <summary>The line on which the SQL Server provider of EF Core starts another batch.</summary>
+    [GeneratedRegex(@"^[ \t]*GO(?:[ \t].*)?\r?$", RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex BatchSeparator();
+
+    [GeneratedRegex(
+        @"\A(CREATE(\s+OR\s+ALTER)?|ALTER)\s+(PROC|PROCEDURE|FUNCTION|TRIGGER)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RoutineDefinition();
+
+    /// <summary>A closed list. With CASCADE anything can go, for example the columns of a dropped type. T-SQL needs no
+    /// <c>;</c>, so a statement that does destroy data can follow in the same text.</summary>
+    [GeneratedRegex(
+        @"\ADROP\s+((MATERIALIZED\s+)?VIEW|INDEX|TRIGGER|FUNCTION|PROC|PROCEDURE|TYPE|SEQUENCE|RULE|POLICY|SYNONYM|STATISTICS)\b(?!.*\b(CASCADE|TABLE|DELETE|TRUNCATE)\b)",
+        RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant)]
+    private static partial Regex DropWithoutData();
 
     /// <summary>True for raw SQL no rule can analyze: a <see cref="SqlOperation"/> that is not made only of
     /// the statements the tool itself recommends. Shared by MC0010 and the coverage counts.</summary>
@@ -171,21 +213,13 @@ internal static partial class Ops
     /// but anchoring at a statement start avoids matching the keyword inside DDL — "ON DELETE CASCADE",
     /// "AFTER UPDATE".
     /// </summary>
-    public static bool StartsStatement(string? sql, string keyword)
-    {
-        if (sql is null)
-            return false;
+    public static bool StartsStatement(string sql, string keyword) => StatementsStartingWith(sql, keyword).Any();
 
-        foreach (string statement in SplitStatements(sql))
-        {
-            string trimmed = SkipLeadingComments(statement);
-            if (trimmed.StartsWith(keyword, StringComparison.OrdinalIgnoreCase)
-                && (trimmed.Length == keyword.Length || char.IsWhiteSpace(trimmed[keyword.Length])))
-                return true;
-        }
-
-        return false;
-    }
+    private static IEnumerable<string> StatementsStartingWith(string sql, string keyword) =>
+        SplitStatements(sql)
+            .Select(statement => SkipLeadingComments(statement))
+            .Where(statement => statement.StartsWith(keyword, StringComparison.OrdinalIgnoreCase)
+                && (statement.Length == keyword.Length || char.IsWhiteSpace(statement[keyword.Length])));
 
     /// <summary>
     /// True when every statement of the operation is one the safe alternatives of MC0003, MC0008 or MC0018
@@ -373,14 +407,15 @@ internal static partial class Ops
     public static bool MentionsLockTimeout(string? sql) =>
         Mentions(sql, "lock_timeout") || Mentions(sql, "lock_wait_timeout");
 
-    public static bool LooksLikeCreateIndexWithoutConcurrently(string? sql) =>
-        (Mentions(sql, "CREATE INDEX") || Mentions(sql, "CREATE UNIQUE INDEX"))
-        && !Mentions(sql, "CONCURRENTLY")
-        && !OnlineOption().IsMatch(sql!);
+    /// <summary>True when the text has a CREATE INDEX. Columnstore, full-text and other special ones are left out.</summary>
+    public static bool LooksLikeCreateIndex(string sql) => CreateIndex().IsMatch(sql);
 
-    /// <summary>SQL Server's way to build an index without blocking others.</summary>
-    [GeneratedRegex(@"\bONLINE\s*=\s*ON\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex OnlineOption();
+    [GeneratedRegex(@"\bCREATE\s+(UNIQUE\s+)?((NON)?CLUSTERED\s+)?INDEX\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex CreateIndex();
+
+    /// <summary>True when the text contains the name as a whole word.</summary>
+    public static bool MentionsName(string sql, string name) =>
+        Regex.IsMatch(sql, $@"(?<!\w){Regex.Escape(name)}(?!\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     public static bool Mentions(string? text, string keyword) =>
         text is not null && text.Contains(keyword, StringComparison.OrdinalIgnoreCase);

@@ -115,13 +115,13 @@ public class CreateIndexRuleTests
     [Theory]
     [InlineData("SqlServer:Online", false)]
     [InlineData("Npgsql:CreatedConcurrently", true)]
-    public void Analyze_AnnotationSqlServerDoesNotActOn_StillReportsWarning(string annotation, object? value)
+    public void Analyze_AnnotationSqlServerDoesNotActOn_StillReportsError(string annotation, object? value)
     {
         MigrationInfo migration = Build.Migration(
             "011_Offline",
             [Build.Annotated(Build.CreateIndex("t", "IX_b", "c"), annotation, value)]);
 
-        Assert.Equal(Severity.Warning, Assert.Single(_rule.Analyze(migration, Build.SqlServer())).Severity);
+        Assert.Equal(Severity.Error, Assert.Single(_rule.Analyze(migration, Build.SqlServer())).Severity);
     }
 
     [Fact]

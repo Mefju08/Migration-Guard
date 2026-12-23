@@ -49,7 +49,10 @@ public sealed class MigrationAnalyzer
         ArgumentNullException.ThrowIfNull(migrations);
         ArgumentNullException.ThrowIfNull(ctx);
         options ??= new AnalysisOptions();
-        MigrationInfo[] pending = [.. migrations.Where(migration => !options.Baseline.Contains(migration.Id))];
+        ILookup<bool, MigrationInfo> isSkipped = migrations.ToLookup(migration => options.Baseline.Contains(migration.Id));
+        MigrationInfo[] pending = [.. isSkipped[false]];
+        // The database has the skipped ones already, also one with a later timestamp that another branch brought.
+        ctx = ctx.WithHistory([.. isSkipped[true], .. pending]);
         if (options.DeployedTogether)
             ctx = ctx.ForDeploymentOf(pending);
 

@@ -24,7 +24,7 @@
     "shape": "CreateIndexOperation; message=d0706e3a; schema-change=existing tables; table=existing",
     "first": "True",
     "second": "True",
-    "reason": "The operation builds an index on a table that existed before the migration. The examples set no lock wait timeout, whose default on MySQL is one year. Even an online or instant schema change needs an exclusive metadata lock for a moment, waits for open transactions, and others wait behind it (lock matrix, MySQL section)."
+    "reason": "All 12 sources build a plain index on a table that existed before, and none sets a lock wait timeout. The build itself lets others read and write, but the lock matrix notes for MySQL (citing its documentation) say the statement can need a momentary exclusive metadata lock, and others wait behind it."
   },
   {
     "rule": "MC0008",
@@ -33,16 +33,7 @@
     "shape": "CreateTableOperation; message=d0706e3a; schema-change=existing tables; table=new",
     "first": "True",
     "second": "True",
-    "reason": "The reported operation creates a new table, but both migrations also change existing tables: one builds an index on one, the other drops and adds columns. No lock wait timeout is set, and these changes need an exclusive metadata lock that others can wait behind (lock matrix, MySQL section)."
-  },
-  {
-    "rule": "MC0008",
-    "engine": "mysql",
-    "edition": null,
-    "shape": "CreateTableOperation; message=d0706e3a; schema-change=no; table=new",
-    "first": "False",
-    "second": "False",
-    "reason": "The sources of all 11 examples only create new tables, with foreign keys and indexes among those new tables and seed rows for them; the rest is a database character set change. No table that is in use is touched, so no statement can queue behind the migration on a large table; the lock matrix also shows no lock on an existing table for a plain table creation on MySQL."
+    "reason": "After creating a join table, the migration drops a foreign key, an index and a column of an existing table and adds columns to others, without a lock wait timeout. These statements need an exclusive metadata lock for a moment, for which others can queue (MySQL notes in the lock matrix)."
   },
   {
     "rule": "MC0008",
@@ -51,7 +42,7 @@
     "shape": "CreateTableOperation; message=d0706e3a; schema-change=parent of a new table; table=new",
     "first": "True",
     "second": "True",
-    "reason": "In the sources of all 40 examples a new table has a foreign key to a table the migration did not create, and no lock timeout is set. The lock matrix measures a momentary exclusive metadata lock on that parent on MySQL, and per the MySQL documentation such a lock waits for open transactions while other statements queue behind it; the advised setting limits that wait."
+    "reason": "In all 40 sources the new table has a foreign key to a table that existed before, and no lock wait timeout is set. The lock matrix measured a momentary EXCLUSIVE metadata lock on the parent for this operation on MySQL, so others can queue behind a blocked statement."
   },
   {
     "rule": "MC0008",
@@ -175,9 +166,9 @@
     "engine": "postgresql",
     "edition": null,
     "shape": "CreateIndexOperation; message=fd620f43; schema-change=existing tables; table=existing",
-    "first": "True",
+    "first": "Uncertain",
     "second": "Uncertain",
-    "reason": "The readings differ. True: The operation builds an index on a table that existed before the migration. The examples set no lock timeout, and PostgreSQL waits without a limit by default. A plain build takes a SHARE lock, so writes queue behind it; one example builds concurrently, which still takes a table lock that other schema changes can queue behind. Uncertain: Seven of the eight examples build a normal index on an existing table, whose share lock makes writes wait (lock matrix), so the message is true for them. One example builds all its indexes concurrently, with a lock that lets reads and writes run, so application statements do not queue behind it; the shape does not tell the two apart."
+    "reason": "The findings differ. 26 of the 27 sources build at least one plain index on an existing table, which takes a SHARE lock that writes wait for (lock matrix), and set no timeout. One source, in the dialogporten project, builds only four concurrent indexes; there the matrix shows that reads and writes run, so ordinary statements do not queue."
   },
   {
     "rule": "MC0008",
@@ -201,24 +192,6 @@
     "rule": "MC0008",
     "engine": "postgresql",
     "edition": null,
-    "shape": "CreateTableOperation; data=other-0b183c086d45; message=fd620f43; schema-change=no; table=new",
-    "first": "True",
-    "second": "True",
-    "reason": "The new table itself is harmless, but the raw SQL also creates a trigger on a table made by an earlier migration. The PostgreSQL 16 documentation (explicit locking) says this takes a SHARE ROW EXCLUSIVE lock, and no lock timeout is set."
-  },
-  {
-    "rule": "MC0008",
-    "engine": "postgresql",
-    "edition": null,
-    "shape": "CreateTableOperation; data=other-10e39ba5547c; message=fd620f43; schema-change=no; table=new",
-    "first": "True",
-    "second": "True",
-    "reason": "The raw SQL drops trigger functions with cascade and creates new triggers on eleven tables that this migration did not create. According to the PostgreSQL 16 documentation creating a trigger takes a SHARE ROW EXCLUSIVE lock on the table; no lock timeout is set."
-  },
-  {
-    "rule": "MC0008",
-    "engine": "postgresql",
-    "edition": null,
     "shape": "CreateTableOperation; data=other-114bc4b5aaca; message=fd620f43; schema-change=parent of a new table; table=new",
     "first": "True",
     "second": "True",
@@ -228,19 +201,10 @@
     "rule": "MC0008",
     "engine": "postgresql",
     "edition": null,
-    "shape": "CreateTableOperation; data=other-17f6386bec2e; message=fd620f43; schema-change=no; table=new",
-    "first": "True",
-    "second": "True",
-    "reason": "The new tables refer only to each other, but the raw SQL also deletes rows from two existing tables. Those deletes wait for row locks of others and keep their own until the commit, so other writers of these rows queue (PostgreSQL 16 documentation, explicit locking); no lock timeout is set."
-  },
-  {
-    "rule": "MC0008",
-    "engine": "postgresql",
-    "edition": null,
     "shape": "CreateTableOperation; data=other-1d8148abda0f; message=fd620f43; schema-change=parent of a new table; table=new",
     "first": "True",
     "second": "True",
-    "reason": "One of the new tables has foreign keys to two existing tables; the lock matrix measures a SHARE ROW EXCLUSIVE lock on the parent, so writes wait. The raw SQL only adds a trigger to a new table and sets no lock timeout."
+    "reason": "The lock matrix (create a table with a foreign key to an existing one) measured SHARE ROW EXCLUSIVE on the parent table for PostgreSQL, so writes to the parent queue behind it. The new table in this migration references two tables that existed before, and the migration sets no lock timeout."
   },
   {
     "rule": "MC0008",
@@ -249,34 +213,7 @@
     "shape": "CreateTableOperation; data=other-3ddcc1e1d979; message=fd620f43; schema-change=parent of a new table; table=new",
     "first": "True",
     "second": "True",
-    "reason": "The raw SQL first drops a trigger and two existing tables, and a new table gets a foreign key to the existing profile table; the lock matrix measures a SHARE ROW EXCLUSIVE lock on the parent, so writes wait. No lock timeout is set."
-  },
-  {
-    "rule": "MC0008",
-    "engine": "postgresql",
-    "edition": null,
-    "shape": "CreateTableOperation; data=other-6b92c6063b66; message=fd620f43; schema-change=no; table=new",
-    "first": "False",
-    "second": "False",
-    "reason": "The migration is the first one of its context: every table it creates, indexes or links with foreign keys is new. The only raw SQL grants rights on the EF Core history table and sets default privileges, so no existing table with application data is locked and nothing can queue there."
-  },
-  {
-    "rule": "MC0008",
-    "engine": "postgresql",
-    "edition": null,
-    "shape": "CreateTableOperation; data=other-9cce0e8b8bd7; message=fd620f43; schema-change=parent of a new table; table=new",
-    "first": "True",
-    "second": "True",
-    "reason": "The new table has a foreign key to the existing store table; the lock matrix measures a SHARE ROW EXCLUSIVE lock on the parent, so writes wait. The raw SQL then updates rows of that same existing table, and no lock timeout is set."
-  },
-  {
-    "rule": "MC0008",
-    "engine": "postgresql",
-    "edition": null,
-    "shape": "CreateTableOperation; data=other-e3e9cb57161b; message=fd620f43; schema-change=no; table=new",
-    "first": "False",
-    "second": "False",
-    "reason": "This is the first migration of the project. Every foreign key, seed row and trigger belongs to one of the 94 tables it creates itself, so no table in use is locked."
+    "reason": "The lock matrix (create a table with a foreign key to an existing one) measured SHARE ROW EXCLUSIVE on the parent table for PostgreSQL, so writes to the parent queue behind it. The new table references an existing profile table, and no raw statement of the migration sets a lock timeout."
   },
   {
     "rule": "MC0008",
@@ -294,16 +231,7 @@
     "shape": "CreateTableOperation; message=fd620f43; schema-change=existing tables; table=new",
     "first": "True",
     "second": "True",
-    "reason": "The reported operation creates a new table, but all five migrations also change existing tables, with an index, a foreign key or a dropped column. No lock timeout is set, and those statements take locks that at least block writes (lock matrix), so others queue behind them."
-  },
-  {
-    "rule": "MC0008",
-    "engine": "postgresql",
-    "edition": null,
-    "shape": "CreateTableOperation; message=fd620f43; schema-change=no; table=new",
-    "first": "False",
-    "second": "False",
-    "reason": "The sources of all 43 examples only create new tables, index them, link them to each other and seed them; some also create a schema, a sequence or change database-level types. No existing table is a foreign key parent, and the lock matrix shows no lock on an existing table for creating a table without such a parent on PostgreSQL."
+    "reason": "Both sources touch a table that existed before and set no lock timeout. One drops a foreign key, an index and a column of it, which needs ACCESS EXCLUSIVE on PostgreSQL; the other creates a new table with a foreign key to it, for which the lock matrix measured SHARE ROW EXCLUSIVE, so writes queue."
   },
   {
     "rule": "MC0008",
@@ -312,7 +240,7 @@
     "shape": "CreateTableOperation; message=fd620f43; schema-change=parent of a new table; table=new",
     "first": "True",
     "second": "True",
-    "reason": "In the sources of all 42 examples a new table has a foreign key to a table that existed before, and no lock timeout is set. The lock matrix measures a SHARE ROW EXCLUSIVE lock on the parent on PostgreSQL 16, which waits for open writers and makes later writes wait behind it."
+    "reason": "The lock matrix (create a table with a foreign key to an existing one) measured SHARE ROW EXCLUSIVE on the parent table for PostgreSQL, so writes to the parent queue behind it. All 41 sources have at least one parent that the migration did not create, and none sets a lock timeout."
   },
   {
     "rule": "MC0008",
@@ -447,7 +375,7 @@
     "shape": "AlterColumnOperation; message=66687ec2; schema-change=existing tables; table=existing",
     "first": "True",
     "second": "True",
-    "reason": "The operation alters a column of a table that existed before the migration. The examples set no lock timeout, and SQL Server waits without a limit by default. The statement takes a Sch-M lock on the table, so while it waits all later reads and writes queue behind it."
+    "reason": "The sources alter a column of an existing table, mostly its nullability, type or default, and none sets a lock timeout. ALTER TABLE takes a Sch-M lock on SQL Server, so other statements queue behind it while it waits."
   },
   {
     "rule": "MC0008",
@@ -483,7 +411,7 @@
     "shape": "CreateTableOperation; data=other-032bc3c147b1; message=66687ec2; schema-change=parent of a new table; table=new",
     "first": "True",
     "second": "True",
-    "reason": "The second new table has a foreign key to an existing release table; the SQL only grants permissions and inserts seed rows into a new table; the lock matrix measures a Sch-M lock on the parent, so reads and writes wait. No lock timeout is set."
+    "reason": "The lock matrix measured a Sch-M lock on the parent table for a new table with a foreign key on SQL Server, and reads and writes wait behind it. One new table references an existing table of release versions, and the migration sets no lock timeout."
   },
   {
     "rule": "MC0008",
@@ -528,16 +456,7 @@
     "shape": "CreateTableOperation; data=other-7bca131adc63; message=66687ec2; schema-change=parent of a new table; table=new",
     "first": "True",
     "second": "True",
-    "reason": "One of the two new tables has foreign keys to two existing tables, and the SQL file fills the new tables from those; the lock matrix measures a Sch-M lock on the parent, so reads and writes wait. No lock timeout is set."
-  },
-  {
-    "rule": "MC0008",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "CreateTableOperation; data=other-85197819c473; message=66687ec2; schema-change=no; table=new",
-    "first": "False",
-    "second": "False",
-    "reason": "The migration creates one table without foreign keys, and its raw SQL inserts one constant row into that same table. Nothing that existed before is touched, so no lock wait can hold up others."
+    "reason": "The lock matrix measured a Sch-M lock on the parent table for a new table with a foreign key on SQL Server, and reads and writes wait behind it. The new tables reference two tables that existed before, and the migration sets no lock timeout."
   },
   {
     "rule": "MC0008",
@@ -547,15 +466,6 @@
     "first": "True",
     "second": "True",
     "reason": "The new table has foreign keys to three existing tables, and the SQL file fills it by reading existing ones; the lock matrix measures a Sch-M lock on the parent, so reads and writes wait. No lock timeout is set."
-  },
-  {
-    "rule": "MC0008",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "CreateTableOperation; data=other-d01a1c975640; message=66687ec2; schema-change=no; table=new",
-    "first": "False",
-    "second": "False",
-    "reason": "The migration creates one table without foreign keys, and its raw SQL only grants a permission on that same table. Nothing that existed before is touched, so no lock wait can hold up others."
   },
   {
     "rule": "MC0008",
@@ -573,16 +483,7 @@
     "shape": "CreateTableOperation; message=66687ec2; schema-change=existing tables; table=new",
     "first": "True",
     "second": "True",
-    "reason": "The reported operation creates a new table, but the three migrations also drop or alter existing tables. No lock timeout is set, and those statements take a Sch-M lock (lock matrix), so others queue behind them."
-  },
-  {
-    "rule": "MC0008",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "CreateTableOperation; message=66687ec2; schema-change=no; table=new",
-    "first": "False",
-    "second": "False",
-    "reason": "The sources of all 96 examples only create new tables, with indexes, foreign keys and seed rows among those new tables, and sometimes a schema. No existing table is touched, and the lock matrix shows no lock on an existing table for creating a table without an existing parent on SQL Server, in either edition."
+    "reason": "After creating a join table, the migration drops a foreign key, an index and a column of an existing table and adds columns to others, without a lock timeout. These take Sch-M on SQL Server, and others queue behind it."
   },
   {
     "rule": "MC0008",
@@ -591,7 +492,7 @@
     "shape": "CreateTableOperation; message=66687ec2; schema-change=parent of a new table; table=new",
     "first": "True",
     "second": "True",
-    "reason": "In the sources of all 17 examples a new table has a foreign key to a table that existed before, and no lock timeout is set. The lock matrix measures a Sch-M lock on the parent on SQL Server 2022 in both editions; it stops reads and writes, and it waits for running transactions while others queue behind it."
+    "reason": "The lock matrix measured a Sch-M lock on the parent table for a new table with a foreign key on SQL Server, and reads and writes wait behind it. All 17 sources have at least one parent that the migration did not create, and none sets a lock timeout."
   },
   {
     "rule": "MC0008",
@@ -645,7 +546,7 @@
     "shape": "DropTableOperation; message=66687ec2; schema-change=existing tables; table=existing",
     "first": "True",
     "second": "True",
-    "reason": "The operation drops a table that existed before the migration. The examples set no lock timeout, and SQL Server waits without a limit by default. The statement takes a Sch-M lock on the table, so while it waits all later reads and writes queue behind it."
+    "reason": "All 18 sources drop a table that existed before and set no lock timeout. The lock matrix measured Sch-M for dropping a table on SQL Server, with reads and writes waiting, so statements of the old application version queue behind it."
   },
   {
     "rule": "MC0008",
@@ -717,7 +618,7 @@
     "shape": "AlterColumnOperation; message=66687ec2; schema-change=existing tables; table=existing",
     "first": "True",
     "second": "True",
-    "reason": "The operation alters a column of a table that existed before the migration. The examples set no lock timeout, and SQL Server waits without a limit by default. The statement takes a Sch-M lock on the table, so while it waits all later reads and writes queue behind it."
+    "reason": "The sources alter a column of an existing table, mostly its nullability, type or default, and none sets a lock timeout. ALTER TABLE takes a Sch-M lock on SQL Server, so other statements queue behind it while it waits."
   },
   {
     "rule": "MC0008",
@@ -753,7 +654,7 @@
     "shape": "CreateTableOperation; data=other-032bc3c147b1; message=66687ec2; schema-change=parent of a new table; table=new",
     "first": "True",
     "second": "True",
-    "reason": "The second new table has a foreign key to an existing release table; the SQL only grants permissions and inserts seed rows into a new table; the lock matrix measures a Sch-M lock on the parent, so reads and writes wait. No lock timeout is set."
+    "reason": "The lock matrix measured a Sch-M lock on the parent table for a new table with a foreign key on SQL Server, and reads and writes wait behind it. One new table references an existing table of release versions, and the migration sets no lock timeout."
   },
   {
     "rule": "MC0008",
@@ -798,16 +699,7 @@
     "shape": "CreateTableOperation; data=other-7bca131adc63; message=66687ec2; schema-change=parent of a new table; table=new",
     "first": "True",
     "second": "True",
-    "reason": "One of the two new tables has foreign keys to two existing tables, and the SQL file fills the new tables from those; the lock matrix measures a Sch-M lock on the parent, so reads and writes wait. No lock timeout is set."
-  },
-  {
-    "rule": "MC0008",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "CreateTableOperation; data=other-85197819c473; message=66687ec2; schema-change=no; table=new",
-    "first": "False",
-    "second": "False",
-    "reason": "The migration creates one table without foreign keys, and its raw SQL inserts one constant row into that same table. Nothing that existed before is touched, so no lock wait can hold up others."
+    "reason": "The lock matrix measured a Sch-M lock on the parent table for a new table with a foreign key on SQL Server, and reads and writes wait behind it. The new tables reference two tables that existed before, and the migration sets no lock timeout."
   },
   {
     "rule": "MC0008",
@@ -817,15 +709,6 @@
     "first": "True",
     "second": "True",
     "reason": "The new table has foreign keys to three existing tables, and the SQL file fills it by reading existing ones; the lock matrix measures a Sch-M lock on the parent, so reads and writes wait. No lock timeout is set."
-  },
-  {
-    "rule": "MC0008",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "CreateTableOperation; data=other-d01a1c975640; message=66687ec2; schema-change=no; table=new",
-    "first": "False",
-    "second": "False",
-    "reason": "The migration creates one table without foreign keys, and its raw SQL only grants a permission on that same table. Nothing that existed before is touched, so no lock wait can hold up others."
   },
   {
     "rule": "MC0008",
@@ -843,16 +726,7 @@
     "shape": "CreateTableOperation; message=66687ec2; schema-change=existing tables; table=new",
     "first": "True",
     "second": "True",
-    "reason": "The reported operation creates a new table, but the three migrations also drop or alter existing tables. No lock timeout is set, and those statements take a Sch-M lock (lock matrix), so others queue behind them."
-  },
-  {
-    "rule": "MC0008",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "CreateTableOperation; message=66687ec2; schema-change=no; table=new",
-    "first": "False",
-    "second": "False",
-    "reason": "The sources of all 96 examples only create new tables, with indexes, foreign keys and seed rows among those new tables, and sometimes a schema. No existing table is touched, and the lock matrix shows no lock on an existing table for creating a table without an existing parent on SQL Server, in either edition."
+    "reason": "After creating a join table, the migration drops a foreign key, an index and a column of an existing table and adds columns to others, without a lock timeout. These take Sch-M on SQL Server, and others queue behind it."
   },
   {
     "rule": "MC0008",
@@ -861,7 +735,7 @@
     "shape": "CreateTableOperation; message=66687ec2; schema-change=parent of a new table; table=new",
     "first": "True",
     "second": "True",
-    "reason": "In the sources of all 17 examples a new table has a foreign key to a table that existed before, and no lock timeout is set. The lock matrix measures a Sch-M lock on the parent on SQL Server 2022 in both editions; it stops reads and writes, and it waits for running transactions while others queue behind it."
+    "reason": "The lock matrix measured a Sch-M lock on the parent table for a new table with a foreign key on SQL Server, and reads and writes wait behind it. All 17 sources have at least one parent that the migration did not create, and none sets a lock timeout."
   },
   {
     "rule": "MC0008",
@@ -915,7 +789,7 @@
     "shape": "DropTableOperation; message=66687ec2; schema-change=existing tables; table=existing",
     "first": "True",
     "second": "True",
-    "reason": "The operation drops a table that existed before the migration. The examples set no lock timeout, and SQL Server waits without a limit by default. The statement takes a Sch-M lock on the table, so while it waits all later reads and writes queue behind it."
+    "reason": "All 18 sources drop a table that existed before and set no lock timeout. The lock matrix measured Sch-M for dropping a table on SQL Server, with reads and writes waiting, so statements of the old application version queue behind it."
   },
   {
     "rule": "MC0008",

@@ -259,6 +259,68 @@
       ]
     },
     {
+      "id": "mc0004-repeated",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN note TYPE text; ALTER TABLE orders ALTER COLUMN note SET NOT NULL"
+            }
+          ],
+          "preparation": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN note TYPE text; ALTER TABLE orders ALTER COLUMN note SET NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0004-repeated-with-default",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN note TYPE text; UPDATE orders SET note = '' WHERE note IS NULL; ALTER TABLE orders ALTER COLUMN note SET NOT NULL; ALTER TABLE orders ALTER COLUMN note SET DEFAULT ''"
+            },
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN description TYPE text; UPDATE orders SET description = '' WHERE description IS NULL; ALTER TABLE orders ALTER COLUMN description SET NOT NULL; ALTER TABLE orders ALTER COLUMN description SET DEFAULT ''"
+            }
+          ],
+          "preparation": [
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN note TYPE text; UPDATE orders SET note = '' WHERE note IS NULL; ALTER TABLE orders ALTER COLUMN note SET NOT NULL; ALTER TABLE orders ALTER COLUMN note SET DEFAULT ''"
+            },
+            {
+              "text": "ALTER TABLE orders ALTER COLUMN description TYPE text; UPDATE orders SET description = '' WHERE description IS NULL; ALTER TABLE orders ALTER COLUMN description SET NOT NULL; ALTER TABLE orders ALTER COLUMN description SET DEFAULT ''"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS EXCLUSIVE",
+              "blocksReads": true,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": false,
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
       "id": "mc0004-one-migration",
       "steps": [
         {
@@ -973,6 +1035,42 @@
           "readsEveryRow": false,
           "rewritesTable": false,
           "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
+      "id": "mc0006-new-child-filled",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE order_notes ( id integer NOT NULL, order_id integer NOT NULL, body text )"
+            },
+            {
+              "text": "INSERT INTO order_notes (id, order_id) SELECT id, customer_id FROM orders",
+              "handWritten": true
+            },
+            {
+              "text": "ALTER TABLE order_notes ADD CONSTRAINT fk_order_notes_customers FOREIGN KEY (order_id) REFERENCES customers (id)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ACCESS SHARE",
+              "blocksReads": false,
+              "blocksWrites": false
+            },
+            {
+              "table": "customers",
+              "mode": "SHARE ROW EXCLUSIVE",
+              "blocksReads": false,
+              "blocksWrites": true
+            }
+          ],
+          "readsEveryRow": true,
+          "rewritesTable": false,
+          "workGrowsWithTable": true
         }
       ]
     },

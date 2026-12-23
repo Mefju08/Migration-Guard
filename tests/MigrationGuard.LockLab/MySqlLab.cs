@@ -18,7 +18,7 @@ internal sealed partial class MySqlLab : Lab
         clauses to the statement, starting with the lightest; the server rejects what it cannot do, so the first pair it accepts is
         the result. `LOCK=NONE` and `ALGORITHM=INSTANT` let others read and write, `LOCK=SHARED` lets them only read. The lock on a
         parent table is read from `performance_schema`. A rewrite shows as a new table id or tablespace, growing work as bytes
-        written by InnoDB.
+        that InnoDB wrote or logged.
 
         Not in the table: any of these statements can also need an exclusive metadata lock for a moment, for which it waits until
         open transactions end while others wait behind it
@@ -117,10 +117,10 @@ internal sealed partial class MySqlLab : Lab
         await WaitUntilAsync("dirty pages to be written", async () => await StatusAsync("Innodb_buffer_pool_pages_dirty") == 0);
 
         string? before = await TableIdAsync("orders");
-        long written = await StatusAsync("Innodb_data_written");
+        long written = await WrittenAsync();
         await using MySqlConnection migration = await ConnectAsync();
         await ExecuteStepAsync(migration, sql);
-        written = await StatusAsync("Innodb_data_written") - written;
+        written = await WrittenAsync() - written;
 
         // Without a table of that name it was dropped or renamed, and neither writes a new one.
         string? after = await TableIdAsync("orders");
@@ -277,6 +277,11 @@ internal sealed partial class MySqlLab : Lab
 
     private Task<string?> TableIdAsync(string table) => ScalarAsync<string?>(_observer,
         $"SELECT CONCAT(table_id, '/', space) FROM information_schema.innodb_tables WHERE name = 'lab/{table}'");
+
+    /// <summary>A schema change writes its pages itself. Changed rows reach the disk later, but the redo log grows with
+    /// them at once.</summary>
+    private async Task<long> WrittenAsync() =>
+        await StatusAsync("Innodb_data_written") + await StatusAsync("Innodb_redo_log_current_lsn");
 
     private async Task<long> StatusAsync(string name) => long.Parse(await ScalarAsync<string>(_observer,
         $"SELECT variable_value FROM performance_schema.global_status WHERE variable_name = '{name}'"));

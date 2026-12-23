@@ -110,7 +110,7 @@ public class ToolIntegrationTests
         Assert.Equal(1, exit);
         Assert.DoesNotContain("could not analyze", output);
         Assert.Contains("0 not analyzed", output);
-        Assert.Contains("MC0003 warning:", output);  // SQL Server index build -> Warning, not Error
+        Assert.Contains("MC0003 error:", output);
     }
 
     [Theory]
@@ -122,7 +122,6 @@ public class ToolIntegrationTests
 
         Assert.Equal(1, exit);
         Assert.Equal(fails, output.Contains("Creates index \"IX_Products_Code\" on \"Products\". The migration fails with error 1712", StringComparison.Ordinal));
-        Assert.Equal(fails, output.Contains("MC0003 error:", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -138,11 +137,21 @@ public class ToolIntegrationTests
         Assert.Empty(output);
     }
 
-    private static (int Exit, string Output, string Error) RunOnSqlServer(string config) =>
+    /// <summary>The types are only in the models next to the migrations.</summary>
+    [Fact]
+    public void Run_WhenTheOperationsNameNoType_TakesItFromTheModel()
+    {
+        (int exit, string output, _) = RunOnSqlServer("""{ "provider": "sqlserver", "providerVersion": 2022 }""", "UntypedFixturesContext");
+
+        Assert.Equal(1, exit);
+        Assert.Contains("MC0005 error: Changes the type of column \"Unit\" on \"Readings\".", output);
+    }
+
+    private static (int Exit, string Output, string Error) RunOnSqlServer(string config, string context = "SqlServerFixturesContext") =>
         Run(new RunOptions
         {
             AssemblyPath = FixturesAssemblyPath(),
-            ContextName = "SqlServerFixturesContext",
+            ContextName = context,
             ConfigPath = WriteSqlServerConfig(config),
         });
 
