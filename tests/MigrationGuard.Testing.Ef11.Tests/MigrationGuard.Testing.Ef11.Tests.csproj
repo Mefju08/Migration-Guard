@@ -18,6 +18,13 @@
 
   <ItemGroup>
     <Compile Include="..\MigrationGuard.Testing.Tests\DefaultColumnTypeCheck.cs" />
+    <Compile Include="..\MigrationGuard.Testing.Tests\ReleaseRefTests.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\MigrationGuard.Tool.Tests\ReleaseFixture.cs" />
+    <Compile Include="..\MigrationGuard.Tool.Tests\TempGitRepository.cs" />
+    <ProjectReference Include="..\MigrationGuard.ReleaseFixtures\Ef11\MigrationGuard.ReleaseFixtures.Ef11.csproj" />
   </ItemGroup>
 
   <ItemGroup>

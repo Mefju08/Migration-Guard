@@ -183,6 +183,6 @@ internal sealed partial class GitRepository
         }
     }
 
-    private static InvalidOperationException Failure(int exitCode, string error) =>
-        new($"git failed (exit {exitCode}): {error.Trim()}");
+    private InvalidOperationException Failure(int exitCode, string error) =>
+        new($"git failed (exit {exitCode}): {error.Trim()} (run in '{_workingDirectory}')");
 }

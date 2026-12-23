@@ -25,6 +25,13 @@
     <ProjectReference Include="..\MigrationGuard.SplitFixtures.Migrations\MigrationGuard.SplitFixtures.Migrations.csproj" />
   </ItemGroup>
 
+  <!-- Real migrations of a release, and the repository they were released from. -->
+  <ItemGroup>
+    <Compile Include="..\MigrationGuard.Tool.Tests\ReleaseFixture.cs" />
+    <Compile Include="..\MigrationGuard.Tool.Tests\TempGitRepository.cs" />
+    <ProjectReference Include="..\MigrationGuard.ReleaseFixtures\Ef8\MigrationGuard.ReleaseFixtures.Ef8.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Update="migrationguard.baseline.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

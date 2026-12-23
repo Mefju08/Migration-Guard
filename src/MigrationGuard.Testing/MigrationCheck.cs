@@ -1,13 +1,16 @@
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 using Microsoft.EntityFrameworkCore;
 using MigrationGuard.Core;
+using MigrationGuard.Core.Release;
 
 namespace MigrationGuard.Testing;
 
 /// <summary>
 /// Test-assertion entry point (SPEC §4, ADR-003). Resolves the migrations from the context's
 /// assembly, runs the engine, and throws a <see cref="MigrationGuardException"/> with the full report
-/// when any rule fires at Error severity.
+/// when any rule fires at Error severity, or when the comparison with <see cref="MigrationGuardOptions.ReleaseRef"/>
+/// leaves a doubt.
 /// </summary>
 public static class MigrationCheck
 {
@@ -20,14 +23,37 @@ public static class MigrationCheck
         Assert<TContext>(static _ => { });
 
     /// <summary>Assert with configured options, e.g. provider, large tables, baseline, severities.</summary>
-    /// <exception cref="MigrationGuardException">A rule fired at Error severity; the message is the full report.</exception>
+    /// <exception cref="MigrationGuardException">A rule fired at Error severity, or a finding is a Warning only because of the
+    /// comparison with the release (<see cref="ReleaseVerdict.Unconfirmed"/>) and the severity of its rule was not lowered; the
+    /// message is the full report.</exception>
     /// <exception cref="FileNotFoundException">A baseline path was configured but no such file exists.</exception>
-    public static void Assert<TContext>(Action<MigrationGuardOptions> configure) where TContext : DbContext
-    {
-        AnalysisResult result = Analyze<TContext>(configure);
+    public static void Assert<TContext>(Action<MigrationGuardOptions> configure) where TContext : DbContext =>
+        Assert<TContext>(configure, AppContext.BaseDirectory);
 
-        if (result.HasErrors)
-            throw new MigrationGuardException(result.Diagnostics, DiagnosticFormatter.FormatReport(result));
+    /// <param name="directory">Any directory of the repository with the release.</param>
+    internal static void Assert<TContext>(Action<MigrationGuardOptions> configure, string directory) where TContext : DbContext
+    {
+        (AnalysisResult result, MigrationGuardOptions options) = Run<TContext>(configure, directory);
+
+        IReadOnlyDictionary<string, Severity> severities = options.Build().SeverityOverrides;
+        Diagnostic? doubt = result.Diagnostics.FirstOrDefault(d =>
+            d.Release == ReleaseVerdict.Unconfirmed
+            && severities.GetValueOrDefault(d.RuleId, Severity.Error) == Severity.Error);
+        if (doubt is not null)
+            result = result with
+            {
+                Notes =
+                [
+                    .. result.Notes,
+                    "a Warning from the comparison with the release fails the test too, because a passing test would not show it. " +
+                    $"To let such warnings pass, lower the severity of their rule, e.g. o.Severity(\"{doubt.RuleId}\", Severity.Warning).",
+                ],
+            };
+
+        string report = DiagnosticFormatter.FormatReport(result);
+        options.Report?.Invoke(report);
+        if (result.HasErrors || doubt is not null)
+            throw new MigrationGuardException(result.Diagnostics, report);
     }
 
     /// <summary>
@@ -40,13 +66,26 @@ public static class MigrationCheck
     /// Zero migrations were found — usually the migrations live in a different assembly
     /// (<see cref="MigrationGuardOptions.MigrationsAssembly"/>); reporting that as clean would be a
     /// silent false green. Opt out with <see cref="MigrationGuardOptions.AllowNoMigrations"/>.
+    /// Also when <see cref="MigrationGuardOptions.ReleaseRef"/> cannot be read, e.g. in a shallow clone.
     /// </exception>
     public static AnalysisResult Analyze<TContext>(Action<MigrationGuardOptions>? configure = null)
         where TContext : DbContext
     {
+        (AnalysisResult result, MigrationGuardOptions options) = Run<TContext>(configure, AppContext.BaseDirectory);
+        options.Report?.Invoke(DiagnosticFormatter.FormatReport(result));
+        return result;
+    }
+
+    private static (AnalysisResult Result, MigrationGuardOptions Options) Run<TContext>(
+        Action<MigrationGuardOptions>? configure, string directory) where TContext : DbContext
+    {
         var options = new MigrationGuardOptions();
         configure?.Invoke(options);
         Assembly migrationsAssembly = options.MigrationsAssembly ?? typeof(TContext).Assembly;
+
+        // CI passes an undefined variable as an empty string, which must not turn into "no release".
+        if (options.ReleaseRef is not null && string.IsNullOrWhiteSpace(options.ReleaseRef))
+            throw new ArgumentException("o.ReleaseRef requires a non-empty git ref. Leave it null to compare with no release.");
 
         // Before Build/Load, so that ActiveProvider in a migration is the one of the deployment. An explicit
         // DbProvider.Unknown() is non-null and correctly suppresses detection.
@@ -59,10 +98,6 @@ public static class MigrationCheck
 
         MigrationGuardConfiguration config = options.Build();
 
-        // Load the baseline first so a baselined migration is never instantiated — one whose
-        // dependencies cannot be resolved must not blow up a run that would skip it anyway. Its id comes
-        // from the [Migration] attribute without instantiation; it flows through as an empty MigrationInfo
-        // so it still counts toward BaselinedMigrationCount.
         IReadOnlySet<string> baseline = LoadBaseline(config.BaselinePath, typeof(TContext));
 
         IReadOnlyList<Type> migrationTypes =
@@ -76,18 +111,30 @@ public static class MigrationCheck
                 "o.MigrationsAssembly = typeof(SomeMigration).Assembly. If the project genuinely has no " +
                 "migrations yet, set o.AllowNoMigrations = true.");
 
-        IReadOnlyList<MigrationInfo> migrations = migrationTypes
-            .Select(type => baseline.Contains(MigrationLoader.MigrationIdOf(type))
-                ? new MigrationInfo(MigrationLoader.MigrationIdOf(type), [], [])
-                : MigrationLoader.Read(type, config.Provider.ActiveProvider))
-            .OrderBy(m => m.Id, StringComparer.Ordinal)
-            .ToArray();
+        ReleasedMigrations? released = null;
+        if (options.ReleaseRef is { } releaseRef)
+        {
+            var repository = new GitRepository(directory, Environment.GetEnvironmentVariable("PATH"), "o.ReleaseRef");
+            released = ReleasedMigrations.Read(
+                repository.Resolve(releaseRef), typeof(TContext).Name, [.. migrationTypes.Select(MigrationLoader.MigrationIdOf)]);
+        }
 
-        return new MigrationAnalyzer([.. MigrationAnalyzer.DefaultRules(), .. config.Rules])
+        LoadedMigrations loaded = LoadedMigrations.Read(migrationTypes, config.Provider.ActiveProvider, baseline, released?.Ids);
+        if (loaded.Failures.Count > 0)
+            ExceptionDispatchInfo.Throw(loaded.Failures[0].Error);
+
+        // The process of the test runs on the EF Core that scaffolded the models, so it can read them itself.
+        ReleaseContext? release = released is null
+            ? null
+            : ReleaseContext.Create(
+                options.ReleaseRef!, released, config.Provider, migrationTypes, loaded, baseline, MigrationModelReader.Read);
+
+        AnalysisResult result = new MigrationAnalyzer([.. MigrationAnalyzer.DefaultRules(), .. config.Rules])
             .Analyze(
-                migrations,
-                config.CreateContext(),
+                loaded.Migrations,
+                config.CreateContext().WithRelease(release),
                 config.CreateOptions(baseline, detectionNote is null ? null : [detectionNote]));
+        return (result, options);
     }
 
     /// <summary>
@@ -103,6 +150,8 @@ public static class MigrationCheck
 
         var options = new MigrationGuardOptions();
         configure?.Invoke(options);
+        if (options.ReleaseRef is not null)
+            throw new ArgumentException("o.ReleaseRef cannot be combined with WriteBaseline, which writes every migration id.");
         Assembly migrationsAssembly = options.MigrationsAssembly ?? typeof(TContext).Assembly;
 
         IReadOnlyList<string> ids = MigrationLoader.DiscoverMigrationIds(migrationsAssembly, typeof(TContext));
