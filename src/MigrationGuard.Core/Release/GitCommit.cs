@@ -29,6 +29,13 @@ internal sealed class GitCommit
     /// followed.</summary>
     public IReadOnlyList<TreeFile> Files => _files.Value;
 
+    /// <summary>
+    /// Files of the commit whose content is nowhere in the checkout any more. One that was only moved is not among them.
+    /// Git compares, so line ends that it converts do not count.
+    /// </summary>
+    public IReadOnlyList<string> FilesChangedSince() => Repository.Output(
+        "diff", "--name-only", "-z", "--no-ext-diff", "--ignore-submodules=all", "--find-renames=100%", "--diff-filter=DMT", Sha, "--").Split('\0', StringSplitOptions.RemoveEmptyEntries);
+
     /// <param name="path">Relative to the top directory of the repository.</param>
     public string ReadText(string path) => Repository.Output("cat-file", Blob, $"{Sha}:{path}");
 
@@ -36,7 +43,10 @@ internal sealed class GitCommit
     /// Passes the content of the files on, in their order. A file over <paramref name="maxSize"/> bytes is passed on
     /// as null.
     /// </summary>
-    public void ReadFiles(IReadOnlyCollection<TreeFile> files, int maxSize, Action<TreeFile, byte[]?> onContent) =>
+    /// <param name="timeout">Limit for all of them; the one of the repository by default.</param>
+    /// <exception cref="TimeoutException">It took longer.</exception>
+    public void ReadFiles(
+        IReadOnlyCollection<TreeFile> files, int maxSize, Action<TreeFile, byte[]?> onContent, TimeSpan? timeout = null) =>
         Repository.Stream(
             ["cat-file", "--batch"],
             string.Concat(files.Select(file => file.ObjectId + "\n")),
@@ -46,7 +56,8 @@ internal sealed class GitCommit
                 using var buffered = new BufferedStream(output, 1 << 16);
                 foreach (TreeFile file in files)
                     onContent(file, ReadObject(buffered, file, maxSize));
-            });
+            },
+            timeout);
 
     private IReadOnlyList<TreeFile> ListFiles() =>
     [

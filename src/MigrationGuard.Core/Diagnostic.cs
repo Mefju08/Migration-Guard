@@ -20,4 +20,9 @@ public sealed record Diagnostic(
     string Message,
     string? SafeAlternative = null,
     string? DocsLink = null,
-    SourceLocation? Location = null);
+    SourceLocation? Location = null)
+{
+    /// <summary>What the release says about the object of the operation. Null when no release was given, or when the
+    /// rule does not depend on it.</summary>
+    public ReleaseVerdict? Release { get; init; }
+}

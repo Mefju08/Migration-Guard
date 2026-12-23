@@ -34,6 +34,12 @@ var baselineRefOption = new Option<string?>("--baseline-ref")
 {
     Description = "Skip migrations already present on this git ref (e.g. origin/main). Runs git in the current directory.",
 };
+var releaseRefOption = new Option<string?>("--release-ref")
+{
+    Description = "Git tag or commit of the version that runs on the database. Dropped and renamed objects that it no longer " +
+                  "uses are not reported (MC0001, MC0002), and its migrations are skipped. A branch such as origin/main fits only " +
+                  "when every merge is deployed before the next one. Submodules are not searched. Runs git in the current directory.",
+};
 
 var root = new RootCommand("MigrationGuard — analyze EF Core migrations for production-dangerous operations.")
 {
@@ -44,6 +50,7 @@ var root = new RootCommand("MigrationGuard — analyze EF Core migrations for pr
     reportOption,
     writeBaselineOption,
     baselineRefOption,
+    releaseRefOption,
 };
 
 root.SetAction(parseResult =>
@@ -58,6 +65,7 @@ root.SetAction(parseResult =>
         UseColor = !Console.IsOutputRedirected && Environment.GetEnvironmentVariable("NO_COLOR") is null,
         WriteBaselinePath = parseResult.GetValue(writeBaselineOption),
         BaselineRef = parseResult.GetValue(baselineRefOption),
+        ReleaseRef = parseResult.GetValue(releaseRefOption),
     };
 
     // Before the second run, because that one may not even start.

@@ -38,6 +38,21 @@ public sealed class MigrationGuardOptions
     public string? Baseline { get; set; }
 
     /// <summary>
+    /// Tag or commit of the version that <b>runs</b> on the database, e.g. from a variable of the pipeline. MC0001 and MC0002
+    /// then compare what a migration drops or renames with that version, and its migrations are skipped. Null compares with
+    /// nothing. Needs git and a test that runs inside the repository, e.g. in <c>bin</c>; the commit has to be there, which a
+    /// shallow CI checkout may lack.
+    /// </summary>
+    /// <remarks>With a ref that is older than the running version, an object that only the newer one uses looks unused.</remarks>
+    public string? ReleaseRef { get; set; }
+
+    /// <summary>
+    /// Receives the full report of every run, e.g. <c>output.WriteLine</c>. A passing test shows neither its warnings nor
+    /// what was compared with <see cref="ReleaseRef"/>.
+    /// </summary>
+    public Action<string>? Report { get; set; }
+
+    /// <summary>
     /// Run a project's own rule next to the built-in ones, e.g. <c>o.AddRule(new NoTruncateRule())</c>.
     /// <c>[SafeToRun]</c>, <see cref="Severity"/> and <see cref="Disable"/> work on it by its id; call this
     /// before <see cref="Severity"/> or <see cref="Disable"/> for that id.
