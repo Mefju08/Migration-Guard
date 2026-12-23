@@ -150,7 +150,7 @@ public sealed class MySqlProfile : ProviderProfile
 
     // MC0006 — "The INPLACE algorithm is supported when foreign_key_checks is disabled. Otherwise, only
     // the COPY algorithm is supported." EF migrations run with foreign_key_checks enabled, so the FK is
-    // added with ALGORITHM=COPY, which rebuilds the table and blocks concurrent DML. Warning.
+    // added with ALGORITHM=COPY, which rebuilds the table and blocks concurrent DML. Error.
     public override bool AddForeignKeyValidatesUnderLock => true;
 
     public override string? AddForeignKeyRisk =>
