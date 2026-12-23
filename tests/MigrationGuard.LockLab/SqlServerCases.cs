@@ -201,6 +201,8 @@ public static partial class SqlServerCases
         Operation("mc0004-set-not-null", "Make a column NOT NULL", b => SetNotNull(b, "orders", "note", "nvarchar(100)")),
         Operation("mc0004-as-scaffolded", "The same with the `defaultValue` that `migrations add` writes",
             b => SetNotNullWithDefault(b, "orders", "note", "nvarchar(100)")),
+        Repeated("mc0004-repeated", "Make a column NOT NULL that already is, with the `defaultValue` that `migrations add` writes",
+            b => SetNotNullWithDefault(b, "orders", "note", "nvarchar(100)")),
         Operation("mc0004-new-table", "Make a column of a table from the same migration NOT NULL", b =>
         {
             CreateOrderNotes(b);

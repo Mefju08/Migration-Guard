@@ -69,6 +69,9 @@ while it waits. A rewrite shows as a new file of the table and as a `table_rewri
 | [MC0004](../rules/MC0004.md) | Make a column NOT NULL | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | reads every row | Error | confirmed |
 | [MC0004](../rules/MC0004.md) | Make a column of a table from the same migration NOT NULL | 15–19 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0004](../rules/MC0004.md) | Make a column nullable | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0004](../rules/MC0004.md) | Make a column NOT NULL that already is | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
+| [MC0004](../rules/MC0004.md) | The same for two columns, with the `defaultValue` that `migrations add` writes | 15, 16 | ACCESS EXCLUSIVE | **wait** | **wait** | reads every row | Error | confirmed |
+| [MC0004](../rules/MC0004.md) | The same for two columns, with the `defaultValue` that `migrations add` writes | 17–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
 | [MC0005](../rules/MC0005.md) | Change `integer` to `bigint` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | Error | confirmed |
 | [MC0005](../rules/MC0005.md) | Change `character varying(50)` to `character varying(100)` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
 | [MC0005](../rules/MC0005.md) | Change `character varying(50)` to `character varying(40)` | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | rewrites the table | Error | confirmed |
@@ -91,6 +94,7 @@ while it waits. A rewrite shows as a new file of the table and as a `table_rewri
 | [MC0005](../rules/MC0005.md) | Change the type of a column of a table from the same migration | 15–19 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0006](../rules/MC0006.md) | Add a foreign key | 15–19 | `orders`: SHARE ROW EXCLUSIVE<br>`customers`: SHARE ROW EXCLUSIVE | run | **wait** | reads every row | Error | confirmed |
 | [MC0006](../rules/MC0006.md) | Add a foreign key from a new table to an existing one | 15–19 | `customers`: SHARE ROW EXCLUSIVE | run | **wait** | constant | silent | correct silence |
+| [MC0006](../rules/MC0006.md) | Fill a new table from an existing one, then add its foreign key | 15–19 | `orders`: ACCESS SHARE<br>`customers`: SHARE ROW EXCLUSIVE | run | **wait** | reads every row | Warning | confirmed |
 | [MC0006](../rules/MC0006.md) | Add a foreign key between two tables from the same migration | 15–19 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0006](../rules/MC0006.md) | Create a table with a foreign key to an existing one | 15–19 | `customers`: SHARE ROW EXCLUSIVE | run | **wait** | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with a constant | 15–19 | ACCESS EXCLUSIVE | **wait** | **wait** | constant | silent | correct silence |
@@ -200,7 +204,7 @@ MySQL commits a schema change by itself, so there is no open transaction to look
 clauses to the statement, starting with the lightest; the server rejects what it cannot do, so the first pair it accepts is
 the result. `LOCK=NONE` and `ALGORITHM=INSTANT` let others read and write, `LOCK=SHARED` lets them only read. The lock on a
 parent table is read from `performance_schema`. A rewrite shows as a new table id or tablespace, growing work as bytes
-written by InnoDB.
+that InnoDB wrote or logged.
 
 Not in the table: any of these statements can also need an exclusive metadata lock for a moment, for which it waits until
 open transactions end while others wait behind it
@@ -230,6 +234,8 @@ limit is different for other character sets.
 | [MC0003](../rules/MC0003.md) | Create an index on a table from the same migration<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | | *step 2* | | none on an existing table | run | run | constant | | |
 | [MC0004](../rules/MC0004.md) | Make a column NOT NULL | 8.4, 9.7 | ALGORITHM=INPLACE, LOCK=NONE | run | run | rewrites the table | Warning | confirmed |
+| [MC0004](../rules/MC0004.md) | Make a column NOT NULL and change its type | 8.4, 9.7 | ALGORITHM=COPY, LOCK=SHARED | run | **wait** | rewrites the table | Warning | confirmed |
+| [MC0004](../rules/MC0004.md) | Make a column NOT NULL that already is, with the `defaultValue` that `migrations add` writes | 8.4, 9.7 | ALGORITHM=INSTANT | run | run | constant | silent | correct silence |
 | [MC0004](../rules/MC0004.md) | Make a column of a table from the same migration NOT NULL<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | | *step 2* | | none on an existing table | run | run | constant | | |
 | [MC0004](../rules/MC0004.md) | Create a table with a NOT NULL column | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
@@ -246,6 +252,9 @@ limit is different for other character sets.
 | [MC0006](../rules/MC0006.md) | Add a foreign key | 8.4, 9.7 | `orders`: ALGORITHM=COPY, LOCK=SHARED<br>`customers`: SHARED_READ_ONLY metadata lock | run | **wait** | rewrites the table | Error | confirmed |
 | [MC0006](../rules/MC0006.md) | Add a foreign key from a new table to an existing one<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | | *step 2* | | `customers`: SHARED_READ_ONLY metadata lock | run | **wait** | constant | | |
+| [MC0006](../rules/MC0006.md) | Fill a new table from an existing one, then add its foreign key<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | Warning | confirmed |
+| | *step 2* | | none on an existing table | run | run | grows with the table | | |
+| | *step 3* | | `customers`: SHARED_READ_ONLY metadata lock | run | **wait** | grows with the table | | |
 | [MC0006](../rules/MC0006.md) | Add a foreign key between two tables from the same migration<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | | *step 2* | | none on an existing table | run | run | constant | | |
 | | *step 3* | | none on an existing table | run | run | constant | | |
@@ -254,6 +263,7 @@ limit is different for other character sets.
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `CURRENT_TIMESTAMP(6)` | 8.4, 9.7 | ALGORITHM=INSTANT | run | run | constant | silent | correct silence |
 | [MC0011](../rules/MC0011.md) | Add a NOT NULL column with `(uuid())` | 8.4, 9.7 | – | – | – | error 1674: Statement is unsafe because it uses a system function that may return a different value on the replica. | silent | does not run |
 | [MC0012](../rules/MC0012.md) | Add a check constraint | 8.4, 9.7 | ALGORITHM=COPY, LOCK=SHARED | run | **wait** | rewrites the table | Error | confirmed |
+| [MC0012](../rules/MC0012.md) | Add a check constraint that some rows break | 8.4, 9.7 | – | – | – | error 3819: Check constraint 'ck_orders_quantity' is violated. | Error | confirmed |
 | [MC0012](../rules/MC0012.md) | Add a check constraint to a table from the same migration<br>*step 1* | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
 | | *step 2* | | none on an existing table | run | run | constant | | |
 | [MC0012](../rules/MC0012.md) | Create a table with a check constraint | 8.4, 9.7 | none on an existing table | run | run | constant | silent | correct silence |
@@ -372,6 +382,7 @@ The paid Standard edition before 2025 and Azure SQL were not measured. The opera
 | [MC0003](../rules/MC0003.md) | Update every row, then create an online index on the same table | 2017–2025 Standard | – | – | – | error 1712: not in this edition | Error | confirmed |
 | [MC0004](../rules/MC0004.md) | Make a column NOT NULL | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
 | [MC0004](../rules/MC0004.md) | The same with the `defaultValue` that `migrations add` writes | 2017–2025 | Sch-M | **wait** | **wait** | rewrites the table | Error | confirmed |
+| [MC0004](../rules/MC0004.md) | Make a column NOT NULL that already is, with the `defaultValue` that `migrations add` writes | 2017–2025 | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0004](../rules/MC0004.md) | Make a column of a table from the same migration NOT NULL | 2017–2025 | none on an existing table | run | run | constant | silent | correct silence |
 | [MC0004](../rules/MC0004.md) | Make a column nullable | 2017–2025 | Sch-M | **wait** | **wait** | constant | silent | correct silence |
 | [MC0005](../rules/MC0005.md) | Change `nvarchar(50)` to `nvarchar(100)` | 2017–2025 | Sch-M | **wait** | **wait** | constant | silent | correct silence |

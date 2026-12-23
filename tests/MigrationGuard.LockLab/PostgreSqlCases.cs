@@ -98,6 +98,12 @@ public static class PostgreSqlCases
         }),
         Operation("mc0004-drop-not-null", "Make a column nullable", b => b.AlterColumn<int>(
             "quantity", "orders", "integer", nullable: true, oldClrType: typeof(int), oldType: "integer")),
+        Repeated("mc0004-repeated", "Make a column NOT NULL that already is", b => SetNotNull(b, "orders", "note", "text")),
+        Repeated("mc0004-repeated-with-default", "The same for two columns, with the `defaultValue` that `migrations add` writes", b =>
+        {
+            SetNotNullWithDefault(b, "orders", "note", "text");
+            SetNotNullWithDefault(b, "orders", "description", "text");
+        }),
         Reference("mc0004-one-migration", "`NOT VALID` and `VALIDATE CONSTRAINT` in one migration", b =>
             {
                 b.Sql("ALTER TABLE orders ADD CONSTRAINT ck_orders_note CHECK (note IS NOT NULL) NOT VALID");
@@ -155,6 +161,12 @@ public static class PostgreSqlCases
             CreateOrderNotes(b);
             AddForeignKey(b, "order_notes", "order_id");
         }) with { HasNoLighterWay = true },
+        Operation("mc0006-new-child-filled", "Fill a new table from an existing one, then add its foreign key", b =>
+        {
+            CreateOrderNotes(b);
+            b.Sql("INSERT INTO order_notes (id, order_id) SELECT id, customer_id FROM orders");
+            AddForeignKey(b, "order_notes", "order_id");
+        }),
         Operation("mc0006-new-tables", "Add a foreign key between two tables from the same migration", b =>
         {
             CreateOrderNotes(b);
