@@ -72,18 +72,23 @@ internal static class ConsoleReport
         WriteSuppressed(output, result);
 
         output.WriteLine();
-        output.Write($"Summary: {result.Count(Severity.Error)} error(s), " +
-                     $"{result.Count(Severity.Warning)} warning(s), " +
-                     $"{result.Count(Severity.Info)} info, " +
-                     $"{failures.Count} not analyzed");
-        if (result.Suppressed.Count > 0)
-            output.Write($", {result.Suppressed.Count} acknowledged");
-        if (result.BaselinedMigrationCount > 0)
-            output.Write($", {result.BaselinedMigrationCount} baselined");
-        output.WriteLine(".");
+        output.WriteLine(Summary(result, failures));
         WriteCoverage(output, result);
 
         WriteNotes(output, result, includeSafeToRunHint: result.HasErrors);
+    }
+
+    public static string Summary(AnalysisResult result, IReadOnlyList<string> failures)
+    {
+        string summary = $"Summary: {result.Count(Severity.Error)} error(s), " +
+                         $"{result.Count(Severity.Warning)} warning(s), " +
+                         $"{result.Count(Severity.Info)} info, " +
+                         $"{failures.Count} not analyzed";
+        if (result.Suppressed.Count > 0)
+            summary += $", {result.Suppressed.Count} acknowledged";
+        if (result.BaselinedMigrationCount > 0)
+            summary += $", {result.BaselinedMigrationCount} baselined";
+        return summary + ".";
     }
 
     private static void WriteHeader(TextWriter output, AnalysisResult result)

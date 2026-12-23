@@ -7,6 +7,10 @@ internal sealed class RunOptions
     public required string? ContextName { get; init; }
     public string? ConfigPath { get; init; }
     public string Format { get; init; } = "text";
+
+    /// <summary>Files to write besides the output, each as <c>format=path</c>.</summary>
+    public IReadOnlyList<string> Reports { get; init; } = [];
+
     public bool UseColor { get; init; }
 
     /// <summary>When set, write a baseline file with every discovered migration id and exit (no analysis).</summary>
