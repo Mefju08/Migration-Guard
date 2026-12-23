@@ -66,8 +66,8 @@ public static class MigrationLoader
 
     /// <summary>
     /// The migration id of a type, read from its <c>[Migration]</c> attribute (falling back to the type
-    /// name) — WITHOUT instantiating it. Lets callers check the baseline before deciding whether to
-    /// instantiate, so a baselined migration whose dependencies cannot be resolved is never read.
+    /// name) — WITHOUT instantiating it. Lets callers check the baseline first, so a baselined migration whose
+    /// dependencies cannot be resolved never fails the run.
     /// </summary>
     public static string MigrationIdOf(Type migrationType)
     {
@@ -87,8 +87,7 @@ public static class MigrationLoader
         ArgumentNullException.ThrowIfNull(migrationType);
         ArgumentNullException.ThrowIfNull(activeProvider);
 
-        var migration = (Migration)Activator.CreateInstance(migrationType)!;
-        migration.ActiveProvider = activeProvider;
+        Migration migration = Instantiate(migrationType, activeProvider);
         (IReadOnlyList<MigrationOperation> upOperations, IReadOnlyDictionary<MigrationOperation, SourceLocation> locations) =
             UpMethod.Run(migration);
 
@@ -106,6 +105,41 @@ public static class MigrationLoader
         {
             ReadTargetModel = () => readModel(migrationType),
         };
+    }
+
+    /// <summary>
+    /// Reads a migration that is not judged, only for what it says about the columns that a later one changes. One that
+    /// cannot be read has no operations, which makes the history before it unknown: skipping a migration never fails
+    /// the run (ADR-002).
+    /// </summary>
+    public static MigrationInfo ReadSkipped(Type migrationType, string activeProvider) =>
+        ReadSkipped(migrationType, activeProvider, MigrationModelReader.Read);
+
+    /// <param name="readModel">As for <see cref="Read(Type, string, Func{Type, IReadOnlyList{ModelTable}})"/>.</param>
+    internal static MigrationInfo ReadSkipped(
+        Type migrationType, string activeProvider, Func<Type, IReadOnlyList<ModelTable>> readModel)
+    {
+        ArgumentNullException.ThrowIfNull(migrationType);
+        ArgumentNullException.ThrowIfNull(activeProvider);
+
+        IReadOnlyList<MigrationOperation> operations;
+        try
+        {
+            operations = Instantiate(migrationType, activeProvider).UpOperations;
+        }
+        catch (Exception)
+        {
+            operations = [];
+        }
+
+        return new MigrationInfo(MigrationIdOf(migrationType), operations, []) { ReadTargetModel = () => readModel(migrationType) };
+    }
+
+    private static Migration Instantiate(Type migrationType, string activeProvider)
+    {
+        var migration = (Migration)Activator.CreateInstance(migrationType)!;
+        migration.ActiveProvider = activeProvider;
+        return migration;
     }
 
     /// <summary>

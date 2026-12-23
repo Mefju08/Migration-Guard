@@ -123,7 +123,7 @@ public partial class AddUserIndex : Migration { }
 The reason is mandatory: with a blank one the attribute suppresses nothing and the report names it.
 
 Baseline file: JSON list of migration IDs that existed before the tool was adopted —
-they are skipped entirely.
+they are not judged, only read as the history of the columns that later ones change (ADR-002).
 
 Config file `migrationguard.json`:
 

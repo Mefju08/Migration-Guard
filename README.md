@@ -154,8 +154,9 @@ non-throwing `MigrationCheck.Analyze<AppDbContext>()`, which returns the `Analys
 ## Adopting on an existing project
 
 A repo with existing migrations will light up on the first run — those migrations already shipped, and
-rewriting history helps nobody. Baseline them: list their ids in a JSON file and MigrationGuard skips
-them entirely, so the tool only judges what you write from now on.
+rewriting history helps nobody. Baseline them: list their ids in a JSON file and MigrationGuard
+only judges what you write from now on. It still reads the old migrations, for what they say about the columns that a new
+one changes; one that cannot be read does not fail the run.
 
 ```json
 ["20240101120000_InitialCreate", "20240115090000_AddOrders"]

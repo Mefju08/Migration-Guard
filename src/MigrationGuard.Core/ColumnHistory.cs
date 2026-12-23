@@ -16,8 +16,9 @@ internal static partial class ColumnHistory
 {
     /// <summary>
     /// The state of every altered column right before the change; a column without an entry is unknown. Raw SQL is not
-    /// parsed (SPEC §8), so any that can change the schema makes every column unknown. So does a migration without
-    /// operations: that is how one that is not read arrives, and only the empty ones are the price.
+    /// parsed (SPEC §8), so any that can change the schema makes every column unknown. So does an operation that is not
+    /// one of EF Core's, because only its SQL generator knows what it runs, and a migration without operations: that is
+    /// how one that cannot be read arrives, and only the empty ones are the price.
     /// </summary>
     /// <param name="migrations">In the order they are deployed.</param>
     public static IReadOnlyDictionary<MigrationOperation, ColumnDefinition> Read(IEnumerable<MigrationInfo> migrations)
@@ -40,37 +41,74 @@ internal static partial class ColumnHistory
         return before;
 
         Dictionary<string, ColumnDefinition> ColumnsOf(string? schema, string table) =>
-            tables.TryGetValue((schema, table), out Dictionary<string, ColumnDefinition>? columns)
-                ? columns
-                : tables[(schema, table)] = new Dictionary<string, ColumnDefinition>(StringComparer.Ordinal);
+            tables.TryGetValue((schema, table), out Dictionary<string, ColumnDefinition>? columns) ? columns : [];
+
+        // An operation can leave the schema out, and then the table is in the default one, whose name the migration does not
+        // show. It can also write a name in another case, which only some databases tell apart. So what is known of a table
+        // that may be the same one is out of date after the change.
+        void Change((string? Schema, string Name) table, Dictionary<string, ColumnDefinition> columns)
+        {
+            foreach ((string? Schema, string Name) same in tables.Keys.Where(key => MayBeSame(key, table)).ToArray())
+                tables.Remove(same);
+            tables[table] = columns;
+        }
+
+        static bool MayBeSame((string? Schema, string Name) first, (string? Schema, string Name) second) =>
+            IsSameName(first.Name, second.Name) && (first.Schema is null || second.Schema is null || IsSameName(first.Schema, second.Schema));
+
+        static bool IsSameName(string first, string second) => string.Equals(first, second, StringComparison.OrdinalIgnoreCase);
+
+        static void Forget(Dictionary<string, ColumnDefinition> columns, string name)
+        {
+            foreach (string same in columns.Keys.Where(key => IsSameName(key, name)).ToArray())
+                columns.Remove(same);
+        }
 
         void Apply(MigrationOperation operation, MigrationInfo migration)
         {
+            if (operation.GetType().Assembly != typeof(MigrationOperation).Assembly)
+            {
+                tables.Clear();
+                return;
+            }
+
+            Dictionary<string, ColumnDefinition> columns;
             switch (operation)
             {
                 case CreateTableOperation create:
-                    tables[(create.Schema, create.Name)] = create.Columns.ToDictionary(
-                        column => column.Name, column => new ColumnDefinition(column, migration), StringComparer.Ordinal);
+                    columns = [];
+                    foreach (AddColumnOperation created in create.Columns)
+                        columns[created.Name] = new ColumnDefinition(created, migration);
+                    Change((create.Schema, create.Name), columns);
                     break;
                 case DropTableOperation drop:
-                    tables.Remove((drop.Schema, drop.Name));
+                    Change((drop.Schema, drop.Name), []);
                     break;
                 case RenameTableOperation rename:
-                    tables.Remove((rename.Schema, rename.Name), out Dictionary<string, ColumnDefinition>? moved);
-                    tables[Ops.NewNameOf(rename)] = moved ?? [];
+                    columns = ColumnsOf(rename.Schema, rename.Name);
+                    Change((rename.Schema, rename.Name), []);
+                    Change(Ops.NewNameOf(rename), columns);
                     break;
                 case AddColumnOperation or AlterColumnOperation:
                     var column = (ColumnOperation)operation;
-                    ColumnsOf(column.Schema, column.Table)[column.Name] = new ColumnDefinition(column, migration);
+                    columns = ColumnsOf(column.Schema, column.Table);
+                    Forget(columns, column.Name);
+                    columns[column.Name] = new ColumnDefinition(column, migration);
+                    Change((column.Schema, column.Table), columns);
                     break;
                 case DropColumnOperation drop:
-                    ColumnsOf(drop.Schema, drop.Table).Remove(drop.Name);
+                    columns = ColumnsOf(drop.Schema, drop.Table);
+                    Forget(columns, drop.Name);
+                    Change((drop.Schema, drop.Table), columns);
                     break;
                 case RenameColumnOperation rename:
-                    Dictionary<string, ColumnDefinition> columns = ColumnsOf(rename.Schema, rename.Table);
-                    columns.Remove(rename.NewName);
-                    if (columns.Remove(rename.Name, out ColumnDefinition? renamed))
+                    columns = ColumnsOf(rename.Schema, rename.Table);
+                    ColumnDefinition? renamed = columns.GetValueOrDefault(rename.Name);
+                    Forget(columns, rename.Name);
+                    Forget(columns, rename.NewName);
+                    if (renamed is not null)
                         columns[rename.NewName] = renamed;
+                    Change((rename.Schema, rename.Table), columns);
                     break;
                 case SqlOperation sql when CanChangeSchema(sql):
                     tables.Clear();

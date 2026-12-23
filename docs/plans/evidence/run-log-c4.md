@@ -55,6 +55,17 @@ Próg z ADR-006 jest miernikiem, a nie celem. Najpierw poprawiana jest reguła a
 - 2026-12-23: **test poziomów** `SeveritiesAgainstCorpusTests` porównuje poziomy reguł z raportem korpusu. Ręczne podniesienie dowolnej pary, której raport nie popiera, daje czerwony test. Poziomy Error, które opierają się na samym laboratorium, bo próbka jest mała, są w teście wymienione z nazwy, a wpis przestaje być dozwolony, gdy próbka urośnie.
 - 2026-12-23: **klucze obce nowych tabel (`mc0006-inline`)** w korpusie: 131 w 14,8% migracji na MySQL, 189 w 14,1% na PostgreSQL i 77 w 6,3% na SQL Server.
 
+## Pominięte migracje jako historia (uwaga orkiestratora do PR 31)
+
+- 2026-12-23: **problem.** `ToolRunner` i `MigrationCheck` podawały silnikowi migracje z baseline i z `--baseline-ref` bez operacji, a pusta migracja czyści `ColumnHistory`. W zalecanym przebiegu CI powtórzone `NOT NULL` wracało więc jako MC0004, choć pełny przebieg go nie zgłaszał. Korpus tego nie pokazał, bo analizuje całą historię bez baseline.
+- 2026-12-23: **decyzja.** Pominięta migracja jest czytana (tylko `Up`), ale nie oceniana. Robi to nowa publiczna metoda `MigrationLoader.ReadSkipped`, wspólna dla CLI i paczki testowej; jest publiczna, bo paczka testowa nie ma dostępu do wnętrza Core. Każdy wyjątek daje migrację bez operacji, czyli nieznaną historię. Kod wyjścia, liczby, pokrycie i noty się nie zmieniają (ADR-002).
+- 2026-12-23: **kolejność.** W historii najpierw są wszystkie pominięte migracje, także z późniejszym znacznikiem czasu, bo baza już je ma.
+- 2026-12-23: **operacja własnego typu** czyści całą historię, bo tylko generator SQL projektu wie, co wykonuje. Dotyczy to też klas dziedziczących po operacjach EF Core i operacji z paczek dostawców.
+- 2026-12-23: **zapis nazw.** Zmiana tabeli zapisanej raz ze schematem, a raz bez, albo inną wielkością liter, unieważnia wcześniejszy wpis. Cena to dodatkowe zgłoszenie na bazie, która te nazwy rozróżnia; odwrotny wybór dawałby ciszę.
+- 2026-12-23: **niezmiennik.** Migracja oceniana z poprzednimi w baseline daje te same znaleziska co pełny przebieg: 16 par kontekst i baza w testach CLI i 5 w testach paczki, dla każdej liczby pominiętych. Z plikiem baseline nie ma żadnego wyjątku. Z `--baseline-ref` na EF Core 9 wdrażane migracje mają wspólną transakcję i różnić się mogą tylko trzy reguły: MC0003 (indeks online czeka za blokadą z wcześniejszej migracji), MC0007 (zmiana danych trwa, gdy wcześniejsza migracja trzyma blokady schematu) i MC0010 (surowy SQL z `ONLINE = ON` po takiej blokadzie nie jest już zalecaną postacią). Test sprawdza, że różnią się dokładnie te trzy.
+- 2026-12-23: **czas.** 1000 wygenerowanych migracji po 8 operacji, 999 w baseline, mediana z czterech przebiegów CLI: 0,26 s przed poprawką i 0,88 s po. Pełny przebieg wszystkich 1000 trwał 1,39 s.
+- 2026-12-23: **przegląd kodu** znalazł dwie wady naprawione z testami: pominięta migracja z dwiema kolumnami o tej samej nazwie kończyła przebieg kodem 2, a zmiana zapisana inną wielkością liter nie docierała do historii. Zostawione: `Up` pominiętej migracji może pisać na standardowe wyjście (tak samo jak ocenianej), a oceniana migracja, której nie da się odczytać, nie zostawia luki w historii (przebieg i tak kończy się kodem 2).
+
 ## Przed i po
 
 Udział zgłoszeń niepotwierdzonych (False i Uncertain), w nawiasie liczba zgłoszeń; „mała” oznacza próbkę poniżej progu ADR-006.
