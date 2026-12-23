@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-22
-- **Related**: ADR-001 (semantic model), ADR-004 (baseline), SPEC §5 (rule facts policy), §8 (dependencies),
+- **Related**: ADR-001 (semantic model), ADR-004 (baseline), ADR-007 (release context), SPEC §5 (rule facts policy), §8 (dependencies),
   [lock matrix](../evidence/lock-matrix.md)
 
 ## Context
@@ -47,6 +47,8 @@ They apply to a pair of rule and database engine and, where needed, to a shape o
 
 - An Error has to be true for everyone it is shown to. When it depends on something the migration does not say, such as the
   time zone of the session, it is a Warning.
+- A finding of MC0001 or MC0002 that the release context could not confirm is a Warning without the 10% limit (ADR-007). It is an
+  Error lowered by a doubt about one operation, and says nothing about how often the rule is wrong. The corpus has to count it apart.
 - Until the corpus exists, an Error rests on the lab alone. An Error without a measurement becomes a Warning.
 - Fewer than 20 independent findings or fewer than 3 projects are a small sample: the severity stays with the lab's result.
 - The 10% limit is the one Google uses for checks shown in code review
