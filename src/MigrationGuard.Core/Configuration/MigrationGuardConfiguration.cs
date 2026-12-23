@@ -21,6 +21,9 @@ public sealed class MigrationGuardConfiguration
     /// built-in ones. Always empty for a configuration read from <c>migrationguard.json</c>.</summary>
     public IReadOnlyList<IMigrationRule> Rules { get; internal init; } = Array.Empty<IMigrationRule>();
 
+    internal bool IsDisabled(string ruleId) =>
+        SeverityOverrides.TryGetValue(ruleId, out Severity severity) && severity == Severity.None;
+
     public AnalysisContext CreateContext() => new(Provider, LargeTables);
 
     public AnalysisOptions CreateOptions(

@@ -129,10 +129,13 @@ public static class MigrationCheck
             : ReleaseContext.Create(
                 options.ReleaseRef!, released, config.Provider, migrationTypes, loaded, baseline, MigrationModelReader.Read);
 
+        ColumnsLeftBehind? leftBehind = ColumnsLeftBehind.Find(
+            config, typeof(TContext), migrationsAssembly, migrationTypes, loaded, baseline, released?.Ids, MigrationModelReader.Read);
+
         AnalysisResult result = new MigrationAnalyzer([.. MigrationAnalyzer.DefaultRules(), .. config.Rules])
             .Analyze(
                 loaded.Migrations,
-                config.CreateContext().WithRelease(release),
+                config.CreateContext().With(release, leftBehind),
                 config.CreateOptions(baseline, detectionNote is null ? null : [detectionNote]));
         return (result, options);
     }

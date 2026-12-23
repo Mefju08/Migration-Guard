@@ -46,6 +46,18 @@ internal readonly record struct DatabaseObject(string? Schema, string Table, str
         return this == after ? earlier : [.. earlier, this];
     }
 
+    /// <summary>The name of the object after the operation; null when the operation drops it.</summary>
+    public DatabaseObject? After(MigrationOperation operation) => operation switch
+    {
+        DropColumnOperation drop when MayBe(new DatabaseObject(drop.Schema, drop.Table, drop.Name)) => null,
+        DropTableOperation drop when MayBe(new DatabaseObject(drop.Schema, drop.Name, Column)) => null,
+        RenameColumnOperation rename when MayBe(new DatabaseObject(rename.Schema, rename.Table, rename.Name)) =>
+            this with { Column = rename.NewName },
+        RenameTableOperation rename when MayBe(new DatabaseObject(rename.Schema, rename.Name, Column)) =>
+            this with { Schema = rename.NewSchema, Table = rename.NewName ?? rename.Name },
+        _ => this,
+    };
+
     public bool MayBe(DatabaseObject other) =>
         (Schema is null || other.Schema is null || IsSame(Schema, other.Schema)) && IsSame(Table, other.Table) && IsSame(Column, other.Column);
 

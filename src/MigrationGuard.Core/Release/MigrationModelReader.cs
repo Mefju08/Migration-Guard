@@ -7,24 +7,26 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace MigrationGuard.Core.Release;
 
 /// <summary>
-/// Reads which tables and columns the model of a migration maps (<see cref="Migration.TargetModel"/>). The model is
-/// built by the EF Core the migration was scaffolded with, so the CLI runs this class in a second copy of the assembly
-/// next to that EF Core and passes the result on as JSON.
+/// Reads which tables and columns the model of a migration (<see cref="Migration.TargetModel"/>) or the current one
+/// (<see cref="ModelSnapshot.Model"/>) maps. The model is built by the EF Core the migration was scaffolded with, so the
+/// CLI runs this class in a second copy of the assembly next to that EF Core and passes the result on as JSON.
 /// </summary>
 internal static class MigrationModelReader
 {
     /// <summary>The column of a type stored as JSON; set on the outermost owned entity type or complex type.</summary>
     private const string JsonColumn = RelationalAnnotationNames.ContainerColumnName;
 
-    public static string ReadAsJson(Type migrationType) => JsonSerializer.Serialize(Read(migrationType));
+    public static string ReadAsJson(Type modelSource) => JsonSerializer.Serialize(Read(modelSource));
 
+    /// <param name="modelSource">Type of a migration or of a snapshot.</param>
     /// <exception cref="InvalidOperationException">The model maps something in a way this class does not know, so it
     /// cannot say what the release uses.</exception>
-    public static IReadOnlyList<ModelTable> Read(Type migrationType)
+    public static IReadOnlyList<ModelTable> Read(Type modelSource)
     {
-        var migration = (Migration)Activator.CreateInstance(migrationType)!;
+        object source = Activator.CreateInstance(modelSource)!;
+        IReadOnlyModel model = source is ModelSnapshot snapshot ? snapshot.Model : ((Migration)source).TargetModel;
         var tables = new Dictionary<StoreObjectIdentifier, Table>();
-        foreach (IReadOnlyEntityType entity in migration.TargetModel.GetEntityTypes())
+        foreach (IReadOnlyEntityType entity in model.GetEntityTypes())
         {
             // None when the entity is mapped to a view, a query or a function only.
             StoreObjectIdentifier[] stores =

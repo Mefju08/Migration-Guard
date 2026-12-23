@@ -41,6 +41,7 @@ public sealed class MigrationAnalyzer
         new JsonColumnRule(),          // MC0016
         new WideIndexRule(),           // MC0017
         new DropIndexRule(),           // MC0018
+        new RequiredColumnLeftBehindRule(), // MC0019
     ];
 
     public AnalysisResult Analyze(
@@ -63,7 +64,7 @@ public sealed class MigrationAnalyzer
         var diagnostics = new List<Diagnostic>();
         var suppressed = new List<SuppressedDiagnostic>();
         var unused = new List<Diagnostic>();
-        var notes = new List<string>([.. options.Notes, .. release?.Notes ?? []]);
+        var notes = new List<string>([.. options.Notes, .. release?.Notes ?? [], .. ctx.LeftBehind?.Notes ?? []]);
         int operations = 0;
         int unanalyzedSql = 0;
 

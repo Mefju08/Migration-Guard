@@ -34,16 +34,17 @@ public class DropColumnOrTableRuleTests
         Assert.Contains("Users", diagnostic.Message);
     }
 
-    /// <summary>Tried on PostgreSQL, MySQL and SQL Server: without a default in the database every INSERT of the version that
-    /// no longer maps a required column fails.</summary>
+    /// <summary>Without a default in the database every INSERT of the version that no longer maps a required column fails
+    /// (docs/evidence/rolling-deployment.md).</summary>
     [Fact]
     public void Advice_ForAColumn_CoversTheRequiredColumnThatStaysBehind()
     {
         string advice = Assert.Single(_rule.Analyze(Build.Migration("001", [Build.DropColumn("Users", "Email")]), Build.UnknownProvider())).SafeAlternative!;
 
-        Assert.Contains("remove the property, delete only DropColumn from the generated migration", advice);
-        Assert.Contains("NOT NULL without a default in the database", advice);
-        Assert.Contains("every INSERT of the new version fails", advice);
+        Assert.Contains("(1) Remove the property and add a migration. Delete only DropColumn from it", advice);
+        Assert.Contains("NOT NULL and has no default in the database, put AlterColumn with defaultValue in its place", advice);
+        Assert.Contains("the new version cannot insert rows. (2) Deploy it everywhere.", advice);
+        Assert.Contains("(3) In the next release add an empty migration and write DropColumn in it.", advice);
         Assert.DoesNotContain("nullable", advice); // the old version cannot read NULL
     }
 

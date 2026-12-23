@@ -164,10 +164,10 @@ internal static class ToolRunner
         ];
         string? failureHint = loaded.Failures.Select(failure => DescribeMissingDependency(failure.Error)).FirstOrDefault(hint => hint is not null);
 
+        var models = new ReleaseModelLoadContext(loadContext);
         ReleaseContext? release = null;
         if (released is not null)
         {
-            var models = new ReleaseModelLoadContext(loadContext);
             try
             {
                 release = ReleaseContext.Create(
@@ -189,10 +189,19 @@ internal static class ToolRunner
         AnalysisResult result;
         try
         {
+            ColumnsLeftBehind? leftBehind = ColumnsLeftBehind.Find(
+                config,
+                contextType,
+                targetAssembly,
+                migrationTypes,
+                loaded,
+                baseline,
+                released?.Ids,
+                type => models.Read(type.FullName!));
             result = (analyzer ?? MigrationAnalyzer.CreateDefault())
                 .Analyze(
                     loaded.Migrations,
-                    config.CreateContext().WithRelease(release),
+                    config.CreateContext().With(release, leftBehind),
                     // What the ref does not have is what this change deploys.
                     config.CreateOptions(baseline, notes, deployedTogether: options.BaselineRef is not null));
             if (release is null && result.Diagnostics.Any(d => d.RuleId is RuleIds.MC0001 or RuleIds.MC0002))

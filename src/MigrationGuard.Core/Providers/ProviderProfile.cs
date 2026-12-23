@@ -143,7 +143,7 @@ public abstract class ProviderProfile
     /// True when the new column is an identity or auto-increment one. EF Core has no property for that, only an
     /// annotation of the provider (e.g. Npgsql's <c>Npgsql:ValueGenerationStrategy</c>).
     /// </summary>
-    public virtual bool IsIdentityColumn(AddColumnOperation operation) => false;
+    public virtual bool IsIdentityColumn(ColumnOperation operation) => false;
     public virtual string? AddIdentityColumnSafeAlternative => null;
 
     // MC0015 — ADD UNIQUE CONSTRAINT ---------------------------------------
@@ -157,4 +157,20 @@ public abstract class ProviderProfile
     /// <summary>True when the column type is one the provider's documentation discourages (PG's <c>json</c>).</summary>
     public virtual bool IsDiscouragedJsonColumnType(string? columnType) => false;
     public virtual string? JsonColumnSafeAlternative => null;
+
+    // MC0019 — required column that is no longer mapped ----------------------
+    /// <summary>Severity of an INSERT without a column that is NOT NULL and has no default.</summary>
+    public virtual Severity InsertWithoutRequiredColumnSeverity => Severity.Warning;
+
+    /// <summary>What such an INSERT does, as a sentence.</summary>
+    public virtual string InsertWithoutRequiredColumnEffect => "Every INSERT of the new version into the table fails.";
+
+    /// <summary>Severity of a NULL in a column that the running version requires.</summary>
+    public virtual Severity NullInRequiredColumnSeverity => Severity.Warning;
+
+    /// <summary>True when the server fills a NOT NULL column of this type although it has no default.</summary>
+    internal virtual bool HasImplicitDefault(string? columnType) => false;
+
+    /// <summary>True when a default can survive an AlterColumn that does not name one.</summary>
+    internal virtual bool AlterColumnCanKeepDefault => true;
 }

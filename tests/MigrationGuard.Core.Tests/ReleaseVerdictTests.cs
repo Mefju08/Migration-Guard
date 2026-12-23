@@ -110,7 +110,7 @@ public class ReleaseVerdictTests
                     : new Dictionary<string, Severity>(),
             });
 
-    private static AnalysisContext Context(ReleaseVerdict verdict) => Build.PostgreSql().WithRelease(new ReleaseContext(
+    private static AnalysisContext Context(ReleaseVerdict verdict) => Build.PostgreSql().With(new ReleaseContext(
         "v1",
         "abc1234",
         new HashSet<string> { "1_Released" },
@@ -119,5 +119,5 @@ public class ReleaseVerdictTests
         {
             [Drop] = new(verdict, "Because."),
             [Rename] = new(verdict, "Because."),
-        }));
+        }), leftBehind: null);
 }

@@ -7,7 +7,7 @@ migrations and fails the build when one contains an operation that is risky on a
 20260716160227_DropCustomerBio
   MC0001 error: Drops column "Bio" from "Customers". During a rolling deploy, old app instances still read/write this column.
       at: tests/MigrationGuard.Fixtures/Migrations/20260716160227_DropCustomerBio.cs:13
-      safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration. For the first step remove the property, delete only DropColumn from the generated migration, and if the column is NOT NULL without a default in the database, add one there with AlterColumn: otherwise every INSERT of the new version fails.
+      safe: Expand → migrate → contract, in two releases. (1) Remove the property and add a migration. Delete only DropColumn from it; if the column is NOT NULL and has no default in the database, put AlterColumn with defaultValue in its place, otherwise the new version cannot insert rows. (2) Deploy it everywhere. (3) In the next release add an empty migration and write DropColumn in it.
       docs: https://github.com/Mefju08/Migration-Guard/blob/v0.7.0/docs/rules/MC0001.md
 ```
 
@@ -58,7 +58,7 @@ MigrationGuard found 23 issues in 17 of 25 migrations:
 20260716160227_DropCustomerBio
   MC0001 error: Drops column "Bio" from "Customers". During a rolling deploy, old app instances still read/write this column.
       at: /src/tests/MigrationGuard.Fixtures/Migrations/20260716160227_DropCustomerBio.cs:13
-      safe: Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration. …
+      safe: Expand → migrate → contract, in two releases. (1) Remove the property and add a migration. Delete only DropColumn from it; if the column is NOT NULL and has no default in the database, put AlterColumn with defaultValue in its place, otherwise the new version cannot insert rows. …
       docs: https://github.com/Mefju08/Migration-Guard/blob/v0.7.0/docs/rules/MC0001.md
 
 …

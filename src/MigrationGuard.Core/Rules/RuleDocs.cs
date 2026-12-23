@@ -84,6 +84,9 @@ public static class RuleDocs
         [RuleIds.MC0018] = (
             "Dropping an index",
             "Dropping an index can block reads and writes on the table until it finishes."),
+        [RuleIds.MC0019] = (
+            "Required column left behind",
+            "The new version no longer writes a required column that stays in the database, so its inserts fail or break the old version."),
     };
 
     private static string ComputeDocsRef()

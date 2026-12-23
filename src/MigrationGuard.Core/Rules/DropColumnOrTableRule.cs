@@ -9,11 +9,12 @@ namespace MigrationGuard.Core;
 /// </summary>
 internal sealed class DropColumnOrTableRule : IMigrationRule
 {
-    // The default is not optional: tried on PostgreSQL, MySQL and SQL Server (docs/rules/MC0001.md).
+    // Measured on PostgreSQL, MySQL and SQL Server, as two releases (docs/evidence/rolling-deployment.md).
     private const string ColumnAdvice =
-        "Expand → migrate → contract: stop using the column and deploy first, then drop it in a later migration. For the first " +
-        "step remove the property, delete only DropColumn from the generated migration, and if the column is NOT NULL without a " +
-        "default in the database, add one there with AlterColumn: otherwise every INSERT of the new version fails.";
+        "Expand → migrate → contract, in two releases. (1) Remove the property and add a migration. Delete only DropColumn from " +
+        "it; if the column is NOT NULL and has no default in the database, put AlterColumn with defaultValue in its place, " +
+        "otherwise the new version cannot insert rows. (2) Deploy it everywhere. (3) In the next release add an empty migration " +
+        "and write DropColumn in it.";
 
     public string Id => RuleIds.MC0001;
 

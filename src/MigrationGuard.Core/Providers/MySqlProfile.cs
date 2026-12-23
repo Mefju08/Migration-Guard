@@ -188,7 +188,7 @@ public sealed class MySqlProfile : ProviderProfile
     // Annotation names are case-sensitive: the first is from Pomelo and Microting, the second from Oracle's provider.
     // The latter leaves AUTO_INCREMENT out when the column also has a default, and `migrations add` writes one for
     // every column of an existing table (measured). What is left is a plain column.
-    public override bool IsIdentityColumn(AddColumnOperation operation) =>
+    public override bool IsIdentityColumn(ColumnOperation operation) =>
         Ops.HasIdentityStrategy(operation, "MySql:ValueGenerationStrategy")
         || (operation is { DefaultValue: null, DefaultValueSql: null }
             && Ops.HasIdentityStrategy(operation, "MySQL:ValueGenerationStrategy"));
@@ -197,4 +197,18 @@ public sealed class MySqlProfile : ProviderProfile
         "Adding an AUTO_INCREMENT column blocks concurrent writes and rebuilds the table. A plain column that is " +
         "backfilled first only moves the cost: making it AUTO_INCREMENT later copies the table and blocks writes, " +
         "too. Run that step in a low-traffic window.";
+
+    // MC0019 — measured: error 1364 in strict mode only, so the severity stays a Warning; InvalidCastException when the old
+    // version reads the NULL.
+    public override string InsertWithoutRequiredColumnEffect =>
+        "Every INSERT of the new version into the table fails, unless the server runs without strict mode.";
+
+    public override Severity NullInRequiredColumnSeverity => Severity.Error;
+
+    // Also in strict mode: the first value of the type.
+    internal override bool HasImplicitDefault(string? columnType) =>
+        columnType?.TrimStart().StartsWith("enum", StringComparison.OrdinalIgnoreCase) == true;
+
+    // EF Core writes MODIFY COLUMN, which replaces the whole definition.
+    internal override bool AlterColumnCanKeepDefault => false;
 }
