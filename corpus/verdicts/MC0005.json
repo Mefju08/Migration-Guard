@@ -345,100 +345,10 @@
     "rule": "MC0005",
     "engine": "sqlserver",
     "edition": "enterprise",
-    "shape": "AlterColumnOperation; column=other-3722a5c5ab79; from=nvarchar(max); message=6182756d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the unlimited Unicode text type). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AlterColumnOperation; column=other-4771e863fe69; from=nvarchar(max); message=6182756d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the unlimited Unicode text type). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AlterColumnOperation; column=other-496deebbebd0; from=nvarchar(max); message=6182756d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the unlimited Unicode text type). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AlterColumnOperation; column=other-6c54af1f66b7; from=nvarchar(max); message=6182756d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the unlimited Unicode text type). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AlterColumnOperation; column=other-800ae6b75fe5; from=nvarchar(450); message=6182756d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the Unicode text type with 450 characters, because the column is indexed). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AlterColumnOperation; column=other-913e4bd762dc; from=nvarchar(max); message=6182756d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the unlimited Unicode text type). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AlterColumnOperation; column=other-9200107f372d; from=nvarchar(max); message=6182756d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the unlimited Unicode text type). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AlterColumnOperation; column=other-d34cb75835d3; from=nvarchar(max); message=6182756d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the unlimited Unicode text type). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AlterColumnOperation; column=other-db52d647a27b; from=nvarchar(max); message=6182756d; table=existing; to=not named, string",
+    "shape": "AlterColumnOperation; column=other-db52d647a27b; from=nvarchar(max); message=3a7e38b8; table=existing; to=not named, string",
     "first": "True",
     "second": "True",
-    "reason": "The column becomes a part of the primary key, and the model after the migration gives it a limit of 450 characters instead of the unlimited type. The lock matrix measured such a change from unlimited to limited text as a rewrite under Sch-M with waiting reads and writes."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AlterColumnOperation; column=other-efd6528221a3; from=nvarchar(max); message=6182756d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the unlimited Unicode text type). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AlterColumnOperation; column=other-fbb78e0291de; from=nvarchar(450); message=6182756d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the Unicode text type with 450 characters, because the column is indexed). Only the nullability changes, so the message that the type changes is not true."
+    "reason": "The model after the migration gives the column a limited length of 450 because it joins the primary key, and an earlier migration created it with unlimited length. The lock matrix measured this class of change (unlimited to limited nvarchar) as a rewrite under a Sch-M lock that blocks reads and writes."
   },
   {
     "rule": "MC0005",
@@ -448,15 +358,6 @@
     "first": "True",
     "second": "True",
     "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (datetime2 to datetimeoffset)."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AlterColumnOperation; from=int by default; message=3a7e38b8; table=existing; to=nvarchar(max)",
-    "first": "False",
-    "second": "False",
-    "reason": "The type does not change: the same migration added the column as nvarchar(max) just before, and this step only makes it NOT NULL with the same type. The analyzer took the old type from the CLR type. The step still rewrites the table, but because of NOT NULL, not a change of type."
   },
   {
     "rule": "MC0005",
@@ -475,33 +376,6 @@
     "first": "True",
     "second": "True",
     "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (int to float)."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AlterColumnOperation; from=not named, string; message=6182756d; table=existing; to=nvarchar(450)",
-    "first": "False",
-    "second": "False",
-    "reason": "The type does not change: the same migration added the column with the same nvarchar(450) type a few steps before, and this step only makes it NOT NULL. The cost of that is a matter of nullability, not of the unnamed old type."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AlterColumnOperation; from=not named, string; message=6182756d; table=existing; to=nvarchar(max)",
-    "first": "False",
-    "second": "False",
-    "reason": "The step just before in the same migration adds the column as NOT NULL nvarchar(max), and this one repeats that type and nullability with another default. The type does not change and no rewrite follows from it; the lock matrix measured an unchanged type as constant work."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "AlterColumnOperation; from=not named, string; message=6182756d; table=existing; to=uniqueidentifier",
-    "first": "False",
-    "second": "False",
-    "reason": "The type does not change: the same migration added the column as uniqueidentifier a few steps before, and this step only makes it NOT NULL. The cost of that is a matter of nullability, not of the unnamed old type."
   },
   {
     "rule": "MC0005",
@@ -579,100 +453,10 @@
     "rule": "MC0005",
     "engine": "sqlserver",
     "edition": "standard",
-    "shape": "AlterColumnOperation; column=other-3722a5c5ab79; from=nvarchar(max); message=8dd3e69d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the unlimited Unicode text type). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "AlterColumnOperation; column=other-4771e863fe69; from=nvarchar(max); message=8dd3e69d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the unlimited Unicode text type). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "AlterColumnOperation; column=other-496deebbebd0; from=nvarchar(max); message=8dd3e69d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the unlimited Unicode text type). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "AlterColumnOperation; column=other-6c54af1f66b7; from=nvarchar(max); message=8dd3e69d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the unlimited Unicode text type). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "AlterColumnOperation; column=other-800ae6b75fe5; from=nvarchar(450); message=8dd3e69d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the Unicode text type with 450 characters, because the column is indexed). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "AlterColumnOperation; column=other-913e4bd762dc; from=nvarchar(max); message=8dd3e69d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the unlimited Unicode text type). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "AlterColumnOperation; column=other-9200107f372d; from=nvarchar(max); message=8dd3e69d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the unlimited Unicode text type). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "AlterColumnOperation; column=other-d34cb75835d3; from=nvarchar(max); message=8dd3e69d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the unlimited Unicode text type). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "AlterColumnOperation; column=other-db52d647a27b; from=nvarchar(max); message=8dd3e69d; table=existing; to=not named, string",
+    "shape": "AlterColumnOperation; column=other-db52d647a27b; from=nvarchar(max); message=83f22fe9; table=existing; to=not named, string",
     "first": "True",
     "second": "True",
-    "reason": "The column becomes a part of the primary key, and the model after the migration gives it a limit of 450 characters instead of the unlimited type. The lock matrix measured such a change from unlimited to limited text as a rewrite under Sch-M with waiting reads and writes."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "AlterColumnOperation; column=other-efd6528221a3; from=nvarchar(max); message=8dd3e69d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the unlimited Unicode text type). Only the nullability changes, so the message that the type changes is not true."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "AlterColumnOperation; column=other-fbb78e0291de; from=nvarchar(450); message=8dd3e69d; table=existing; to=not named, string",
-    "first": "False",
-    "second": "False",
-    "reason": "The model after the migration gives the column the same type as the old one named in the migration (the Unicode text type with 450 characters, because the column is indexed). Only the nullability changes, so the message that the type changes is not true."
+    "reason": "Same fact as for the other edition: the model after the migration has a limited length of 450, before it was unlimited. The lock matrix shows a rewrite under a Sch-M lock that blocks reads and writes on SQL Server 2017 to 2025, without a difference between editions."
   },
   {
     "rule": "MC0005",
@@ -682,15 +466,6 @@
     "first": "True",
     "second": "True",
     "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (datetime2 to datetimeoffset)."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "AlterColumnOperation; from=int by default; message=83f22fe9; table=existing; to=nvarchar(max)",
-    "first": "False",
-    "second": "False",
-    "reason": "The type does not change: the same migration added the column as nvarchar(max) just before, and this step only makes it NOT NULL with the same type. The analyzer took the old type from the CLR type. The step still rewrites the table, but because of NOT NULL, not a change of type."
   },
   {
     "rule": "MC0005",
@@ -709,33 +484,6 @@
     "first": "True",
     "second": "True",
     "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (int to float)."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "AlterColumnOperation; from=not named, string; message=8dd3e69d; table=existing; to=nvarchar(450)",
-    "first": "False",
-    "second": "False",
-    "reason": "The type does not change: the same migration added the column with the same nvarchar(450) type a few steps before, and this step only makes it NOT NULL. The cost of that is a matter of nullability, not of the unnamed old type."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "AlterColumnOperation; from=not named, string; message=8dd3e69d; table=existing; to=nvarchar(max)",
-    "first": "False",
-    "second": "False",
-    "reason": "The step just before in the same migration adds the column as NOT NULL nvarchar(max), and this one repeats that type and nullability with another default. The type does not change and no rewrite follows from it; the lock matrix measured an unchanged type as constant work."
-  },
-  {
-    "rule": "MC0005",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "AlterColumnOperation; from=not named, string; message=8dd3e69d; table=existing; to=uniqueidentifier",
-    "first": "False",
-    "second": "False",
-    "reason": "The type does not change: the same migration added the column as uniqueidentifier a few steps before, and this step only makes it NOT NULL. The cost of that is a matter of nullability, not of the unnamed old type."
   },
   {
     "rule": "MC0005",

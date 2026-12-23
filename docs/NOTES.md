@@ -583,3 +583,18 @@ miała wartości domyślnej w bazie. Rozpoznanie takiej migracji przez osobną r
 Zostało zdanie o pierwowzorze, a sekcja „Limits” mówi, czego narzędzie nie robi. Samo zestawienie jest wyżej w tych notatkach.
 
 **Czego nie zmierzono:** MariaDB, Azure SQL, zmiany collation i surowego SQL użytkownika.
+
+## Wydanie 0.8.0: reguły sprawdzone na prawdziwych projektach (2026-12-23)
+
+Plan i dzienniki etapów: `docs/plans/evidence/` (c1–c5) i `docs/plans/release-context/` (r1 i r2, raporty dla CI). Zmiany łamiące i
+kroki po aktualizacji: `docs/releases/v0.8.0.md`. Wyniki: `docs/evidence/corpus-report.md`, próbka dla człowieka:
+`docs/evidence/verdict-sample.md`.
+
+**Poziom podnosi się dopiero z liczbami.** Sześć par reguły i bazy przeszło na Error, bo korpus nie ma dla nich ani jednego zgłoszenia
+fałszywego albo niepewnego. `SeveritiesAgainstCorpusTests` nie pozwala podnieść poziomu ręcznie.
+
+**Reguły znają historię kolumny.** Migracja z gałęzi scalonej później często powtarza zmianę, którą baza już ma. Dlatego migracje z baseline
+są czytane, choć nie są oceniane (ADR-002).
+
+**Ograniczenia liczb są przy liczbach**, w README i w nocie: publiczne projekty wybrane celowo, oba odczyty modelu językowego, reguły
+poprawione na tych samych projektach. Dopóki człowiek nie obejrzy próbki, raport mówi, że oceniał tylko model.

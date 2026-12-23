@@ -90,7 +90,8 @@ internal static partial class ContextAnalysis
                 migration.Id,
                 migration.Location is { } location ? files.Relative(location.FilePath) : null,
                 [.. migration.UpOperations.Select(operation => operation.GetType().Name)],
-                new MigrationAnalyzer([]).Analyze([migration], withoutRules).UnanalyzedSqlCount))],
+                new MigrationAnalyzer([]).Analyze([migration], withoutRules).UnanalyzedSqlCount,
+                Ops.WithExistingTables(migration.UpOperations).Where(o => !o.OnExistingTable).Sum(o => o.ExistingParents.Length)))],
             runs);
 
         RunOptions Options(string? baseline) => new()
@@ -130,7 +131,10 @@ internal static partial class ContextAnalysis
                 .Select((operation, index) => (operation, index))
                 .DistinctBy(o => o.operation)
                 .ToDictionary(o => o.operation, o => new SourceLocation("", o.index)),
-            migration.EfCoreVersion))];
+            migration.EfCoreVersion)
+        {
+            ReadTargetModel = migration.ReadTargetModel,
+        })];
 
         return
         [

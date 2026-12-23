@@ -47,20 +47,6 @@ public sealed record Resolution(string Stage, string Note);
 /// </summary>
 public static class KnownDiscrepancies
 {
-    private static readonly Resolution InlineForeignKey = new("c4",
-        "The rule looks only at foreign keys added by an operation of their own. Whether to report this one is decided "
-        + "together with the numbers from real projects.");
-
-    public static IReadOnlyDictionary<Discrepancy, Resolution> All { get; } = new Dictionary<Discrepancy, Resolution>(
-    [
-        new(new(LabEngine.PostgreSql.Name, "mc0006-inline", DiscrepancyKind.MissedRisk), InlineForeignKey),
-
-        .. OnSqlServer(InlineForeignKey, DiscrepancyKind.MissedRisk, SqlServerLab.Editions, "mc0006-inline"),
-    ]);
-
-    private static IEnumerable<KeyValuePair<Discrepancy, Resolution>> OnSqlServer(
-        Resolution resolution, DiscrepancyKind kind, string[] editions, params string[] caseIds) =>
-        from caseId in caseIds
-        from edition in editions
-        select KeyValuePair.Create(new Discrepancy(LabEngine.SqlServer.Name, caseId, kind, edition), resolution);
+    /// <summary>Empty since stage c4: the last entry was the foreign key inside a CREATE TABLE (docs/rules/MC0006.md).</summary>
+    public static IReadOnlyDictionary<Discrepancy, Resolution> All { get; } = new Dictionary<Discrepancy, Resolution>();
 }

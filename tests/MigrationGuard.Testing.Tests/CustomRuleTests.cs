@@ -56,7 +56,7 @@ public class CustomRuleTests
         foreach (string id in new[]
                  {
                      RuleIds.MC0001, RuleIds.MC0002, RuleIds.MC0003, RuleIds.MC0004, RuleIds.MC0005,
-                     RuleIds.MC0012, RuleIds.MC0013, RuleIds.MC0014, RuleIds.MC0015, RuleIds.MC0018,
+                     RuleIds.MC0006, RuleIds.MC0012, RuleIds.MC0013, RuleIds.MC0014, RuleIds.MC0015, RuleIds.MC0018,
                  })
             o.Severity(id, Severity.Warning);
     }

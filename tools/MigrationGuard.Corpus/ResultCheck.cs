@@ -14,6 +14,9 @@ internal static partial class ResultCheck
     /// <summary>Errors are printed, and GitHub drops a summary of more than 1 MiB with the numbers of every project.</summary>
     public const int MaxErrors = 50;
 
+    /// <summary>Far more than a migration has.</summary>
+    private const int MaxForeignKeys = 10_000;
+
     public static ProjectResult Read(string json, CorpusProject project)
     {
         ProjectResult result = Parse<ProjectResult>(json);
@@ -74,6 +77,7 @@ internal static partial class ResultCheck
             Require(IsFile(migration.File), "file of a migration");
             Require(migration.Operations.All(kind => kind is not null && TypeName().IsMatch(kind)), "kind of an operation");
             Require(migration.UnanalyzedSql >= 0 && migration.UnanalyzedSql <= migration.Operations.Count, "number of raw SQL operations");
+            Require(migration.ForeignKeysOfNewTables is >= 0 and <= MaxForeignKeys, "number of foreign keys");
         }
 
         IReadOnlyList<RunConfiguration> configurations = RunConfiguration.Of(context.Engine);

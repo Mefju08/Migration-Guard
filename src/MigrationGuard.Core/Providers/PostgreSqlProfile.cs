@@ -31,6 +31,11 @@ public sealed class PostgreSqlProfile : ProviderProfile
 
     public override bool SchemaChangesAreTransactional => true;
 
+    internal override string? RawIndexHint(string sql) =>
+        Ops.LooksLikeCreateIndex(sql) && !Ops.Mentions(sql, "CONCURRENTLY")
+            ? "the SQL appears to CREATE INDEX without CONCURRENTLY."
+            : null;
+
     // PostgreSQL rejects CONCURRENTLY in a transaction.
     public override bool RunsOutsideTransaction(MigrationOperation operation, MigrationInfo migration) => operation switch
     {
@@ -64,8 +69,8 @@ public sealed class PostgreSqlProfile : ProviderProfile
     public override Severity DropIndexSeverity => Severity.Warning;
 
     public override string? DropIndexRisk =>
-        "On PostgreSQL a normal DROP INDEX acquires an ACCESS EXCLUSIVE lock on the table. The lock is short, " +
-        "but it waits for running queries, and every new query then waits behind it.";
+        "On PostgreSQL a normal DROP INDEX acquires an ACCESS EXCLUSIVE lock on the table and keeps it until the transaction ends. " +
+        "The drop itself is quick, but it waits for running queries, and every new query then waits behind it.";
 
     public override string? ConcurrentDropIndexSafeAlternative =>
         "Drop the index without blocking: migrationBuilder.Sql(\"DROP INDEX CONCURRENTLY ...\", " +
@@ -84,6 +89,12 @@ public sealed class PostgreSqlProfile : ProviderProfile
 
     public override string? SetNotNullRisk =>
         "On PostgreSQL this scans the whole table under an ACCESS EXCLUSIVE lock.";
+
+    /// <summary>PostgreSQL 17 leaves out a condition on NULL in a column that is NOT NULL.</summary>
+    private const int NotNullAwarePlannerVersion = 17;
+
+    // Measured: the provider writes ALTER COLUMN ... TYPE before the update, so the scan runs under ACCESS EXCLUSIVE.
+    public override bool BackfillReadsNotNullColumn => Version < NotNullAwarePlannerVersion;
 
     public override string? SetNotNullSafeAlternative =>
         "ADD CONSTRAINT ... CHECK (col IS NOT NULL) NOT VALID, then VALIDATE CONSTRAINT in the next migration " +

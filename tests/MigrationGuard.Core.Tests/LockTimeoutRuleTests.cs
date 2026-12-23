@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using MigrationGuard.Core.Tests.Support;
 
 namespace MigrationGuard.Core.Tests;
@@ -56,6 +57,32 @@ public class LockTimeoutRuleTests
             [Build.Sql("SET SESSION lock_wait_timeout = 5"), Build.AddColumn("users", "age")]);
 
         Assert.Empty(_rule.Analyze(migration, Build.MySql(8, "users")));
+    }
+
+    [Fact]
+    public void Analyze_LargeTableFromTheSameMigration_IsSilent()
+    {
+        // Nobody waits for a table that nobody uses yet.
+        MigrationInfo migration = Build.Migration("007_New", [Build.CreateTable("users"), Build.CreateIndex("users", "ix_users_age", "age")]);
+
+        Assert.Empty(_rule.Analyze(migration, Build.PostgreSql(16, "users")));
+    }
+
+    [Fact]
+    public void Analyze_ForeignKeyToALargeTable_IsReported()
+    {
+        // Both ways lock the parent, and MC0006 does not report a new table.
+        CreateTableOperation inline = Build.CreateTable("orders");
+        inline.ForeignKeys.Add(Build.AddForeignKey("orders", "fk_orders_users", "users"));
+        MigrationOperation[][] migrations =
+            [[inline], [Build.CreateTable("orders"), Build.AddForeignKey("orders", "fk_orders_users", "users")]];
+
+        Assert.All(migrations, up =>
+        {
+            MigrationInfo migration = Build.Migration("008_Parent", up);
+            Assert.Single(_rule.Analyze(migration, Build.PostgreSql(16, "users")));
+            Assert.Empty(_rule.Analyze(migration, Build.PostgreSql(16, "orders")));
+        });
     }
 
     [Fact]

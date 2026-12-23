@@ -75,6 +75,55 @@
       ]
     },
     {
+      "id": "mc0004-type-change",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` MODIFY `note` varchar(60) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=COPY, LOCK=SHARED",
+              "blocksReads": false,
+              "blocksWrites": true
+            }
+          ],
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0004-repeated",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` MODIFY `note` varchar(100) NOT NULL DEFAULT ''"
+            }
+          ],
+          "preparation": [
+            {
+              "text": "ALTER TABLE `orders` MODIFY `note` varchar(100) NOT NULL DEFAULT ''"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=INSTANT",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
       "id": "mc0004-new-table",
       "steps": [
         {

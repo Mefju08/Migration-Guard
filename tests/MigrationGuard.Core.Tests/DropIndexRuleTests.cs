@@ -18,6 +18,8 @@ public class DropIndexRuleTests
         Assert.Equal(RuleIds.MC0018, diagnostic.RuleId);
         Assert.Equal(Severity.Warning, diagnostic.Severity);
         Assert.Contains("ACCESS EXCLUSIVE", diagnostic.Message);
+        Assert.Contains("keeps it until the transaction ends", diagnostic.Message);
+        Assert.DoesNotContain("lock is short", diagnostic.Message);
         Assert.Contains("DROP INDEX CONCURRENTLY", diagnostic.SafeAlternative);
         Assert.Contains("suppressTransaction", diagnostic.SafeAlternative);
     }

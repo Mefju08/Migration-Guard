@@ -10,7 +10,8 @@ namespace MigrationGuard.Core;
 /// operation (<see cref="ProviderProfile.NonBlockingIndexAnnotation"/>); when it is <c>true</c>, the
 /// provider generates the non-blocking build and the rule stays silent, unless that build shares a transaction with an
 /// earlier operation that keeps a lock, or the server rejects it
-/// (<see cref="ProviderProfile.NonBlockingIndexFailure"/>). Default severity: Error.
+/// (<see cref="ProviderProfile.NonBlockingIndexFailure"/>). Default severity: Error, for
+/// an online build that shares its transaction Warning.
 /// </summary>
 internal sealed class CreateIndexRule : IMigrationRule
 {
@@ -26,13 +27,15 @@ internal sealed class CreateIndexRule : IMigrationRule
             Ops.OnExistingTables(migration.UpOperations).ToHashSet<MigrationOperation>(ReferenceEqualityComparer.Instance);
         foreach (CreateIndexOperation index in migration.UpOperations.OfType<CreateIndexOperation>())
         {
-            string? failure = IsBuiltOnline(index, ctx) ? ctx.Provider.NonBlockingIndexFailure : null;
+            bool isOnline = IsBuiltOnline(index, ctx);
+            string? failure = isOnline ? ctx.Provider.NonBlockingIndexFailure : null;
             if ((failure ?? (onExistingTables.Contains(index) ? RiskOf(index, migration, ctx) : null)) is not { } risk)
                 continue;
 
             yield return new Diagnostic(
                 Id,
-                failure is null ? ctx.Provider.IndexCreationSeverity : Severity.Error,
+                // Raw SQL and data changes before an online build only may lock a table, and no project of the corpus has one.
+                isOnline && failure is null ? Severity.Warning : Severity.Error,
                 migration.Id,
                 $"Creates index \"{index.Name}\" on \"{index.Table}\". {risk}",
                 ctx.Provider.ConcurrentIndexSafeAlternative,
