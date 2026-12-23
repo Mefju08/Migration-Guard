@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -150,6 +151,38 @@ public class ReleaseModelTests
         ModelTable customers = Assert.Single(MigrationModelReader.Read(typeof(UntypedModel)));
 
         Assert.Equal([null, null], customers.Columns.Select(column => column.Type));
+    }
+
+    [Fact]
+    public void Read_ColumnWithFacets_KeepsThemThroughJson()
+    {
+        ModelTable[] tables = JsonSerializer.Deserialize<ModelTable[]>(MigrationModelReader.ReadAsJson(typeof(ModelWithFacets)))!;
+
+        Assert.Equal(
+            [
+                new ColumnFacets(),
+                new ColumnFacets(MaxLength: 100, IsUnicode: false, IsFixedLength: true),
+                new ColumnFacets(Precision: 18, Scale: 4),
+                new ColumnFacets(IsRowVersion: true),
+            ],
+            Assert.Single(tables).Columns.OrderBy(column => column.Name).Select(column => column.Facets));
+    }
+
+    private sealed class ModelWithFacets : Migration
+    {
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+        }
+
+        protected override void BuildTargetModel(ModelBuilder modelBuilder) => modelBuilder.Entity("Shop.Customer", customer =>
+        {
+            customer.Property<int>("A");
+            customer.Property<string>("B").HasMaxLength(100).IsUnicode(false).IsFixedLength();
+            customer.Property<decimal>("C").HasPrecision(18, 4);
+            customer.Property<byte[]>("D").IsRowVersion();
+            customer.HasKey("A");
+            customer.ToTable("Customers");
+        });
     }
 
     /// <summary>EF Core 2 wrote only the types that the project chose.</summary>

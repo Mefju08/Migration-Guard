@@ -79,39 +79,12 @@ internal static partial class ColumnHistory
         }
     }
 
-    /// <summary>
-    /// The store type of the column after the operation, or null when nothing names it. The model of the migration
-    /// describes the state after its last operation, so it counts only when nothing touches the column in between.
-    /// </summary>
-    public static string? NamedTypeOf(ColumnDefinition definition)
-    {
-        (ColumnOperation column, MigrationInfo migration) = definition;
-        return column.ColumnType ?? (IsLastChangeOf(column, migration) ? migration.TypeInTargetModel(column.Schema, column.Table, column.Name) : null);
-    }
+    /// <summary>The store type of the column after the operation, or null when nothing names it.</summary>
+    public static string? NamedTypeOf(ColumnDefinition definition) =>
+        definition.Column.ColumnType ?? definition.Migration.TypeInTargetModel(definition.Column);
 
-    private static bool IsLastChangeOf(ColumnOperation column, MigrationInfo migration)
-    {
-        return !migration.UpOperations
-            .SkipWhile(operation => operation != column && (operation as CreateTableOperation)?.Columns.Contains(column) != true)
-            .Skip(1)
-            .Any(operation => operation switch
-            {
-                AlterColumnOperation later => IsSameTable(later.Schema, later.Table) && later.Name == column.Name,
-                DropColumnOperation drop => IsSameTable(drop.Schema, drop.Table) && drop.Name == column.Name,
-                RenameColumnOperation rename =>
-                    IsSameTable(rename.Schema, rename.Table) && (rename.Name == column.Name || rename.NewName == column.Name),
-                RenameTableOperation rename =>
-                    IsSameTable(rename.Schema, rename.Name) || Ops.NewNameOf(rename) == (column.Schema, column.Table),
-                DropTableOperation drop => IsSameTable(drop.Schema, drop.Name),
-                SqlOperation sql => CanChangeSchema(sql),
-                _ => false,
-            });
-
-        bool IsSameTable(string? schema, string table) => (schema, table) == (column.Schema, column.Table);
-    }
-
-    /// <summary>A procedure can do anything, too.</summary>
-    [GeneratedRegex(@"\b(ALTER|CREATE|DROP|RENAME|sp_rename|EXEC|EXECUTE|CALL|DO|INTO)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    /// <summary>A procedure can do anything, too. <c>SELECT INTO</c> only makes a table that does not exist yet.</summary>
+    [GeneratedRegex(@"\b(ALTER|CREATE|DROP|RENAME|sp_rename|EXEC|EXECUTE|CALL|DO)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SchemaChange();
 
     private static bool CanChangeSchema(SqlOperation sql) => SchemaChange().IsMatch(sql.Sql ?? "");

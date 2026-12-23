@@ -71,13 +71,19 @@ public sealed class MigrationInfo
         return _operationLocations?.GetValueOrDefault(operation);
     }
 
-    /// <summary>The store type of a column after this migration, or null when the model does not tell it.</summary>
-    internal string? TypeInTargetModel(string? schema, string table, string column)
+    /// <summary>
+    /// The store type EF Core gives a column whose operation names none, or null when the model does not tell it. Like
+    /// EF Core (<c>MigrationsSqlGenerator.GetColumnType</c>) it asks the model after the whole migration, whatever comes
+    /// after the operation, and only takes the type when the operation agrees with the model about the rest.
+    /// </summary>
+    internal string? TypeInTargetModel(ColumnOperation column)
     {
         // An operation has no schema for a table in the default one.
         ModelTable[] tables =
-            [.. _targetModel.Value.Where(t => Ops.MayBeSameTable((t.Schema, t.Name), (schema, table)))];
-        return tables is [var only] ? only.Columns.FirstOrDefault(c => c.Name == column)?.Type : null;
+            [.. _targetModel.Value.Where(t => Ops.MayBeSameTable((t.Schema, t.Name), (column.Schema, column.Table)))];
+        var facets = new ColumnFacets(
+            column.MaxLength, column.Precision, column.Scale, column.IsUnicode, column.IsFixedLength, column.IsRowVersion);
+        return tables is [var only] ? only.Columns.FirstOrDefault(c => c.Name == column.Name && c.Facets == facets)?.Type : null;
     }
 
     /// <summary>The model only adds detail to a finding. Without it the type stays unknown, which the rules say, so a mapping

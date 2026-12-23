@@ -69,12 +69,14 @@ public class ColumnHistoryTests
             Build.Migration("002_Rename", [Build.RenameColumn("Users", "Email", "Mail"), Build.RenameTable("Users", "People")]),
             Build.Migration("003_Again", [NotNull("People", "Mail")])));
 
-    [Fact]
-    public void NotNull_OnlyDataChangesInBetween_IsSilent() =>
+    [Theory]
+    [InlineData("UPDATE \"Users\" SET \"Email\" = 'x', \"CreatedBy\" = 'migration'")]
+    [InlineData("INSERT INTO \"Users\" (\"Email\") VALUES ('x')")]
+    public void NotNull_OnlyDataChangesInBetween_IsSilent(string sql) =>
         Assert.Equal(["001_Required"], NotNullFindings(
             "postgresql",
             MakesEmailRequired,
-            Build.Migration("002_Data", [Build.Sql("UPDATE \"Users\" SET \"Email\" = 'x', \"CreatedBy\" = 'migration'")]),
+            Build.Migration("002_Data", [Build.Sql(sql)]),
             Repeats("003_Again")));
 
     [Fact]
@@ -154,28 +156,45 @@ public class ColumnHistoryTests
         Assert.Equal(expected, Findings(RuleIds.MC0005, Build.SqlServer(), migration).SingleOrDefault()?.Severity);
     }
 
-    public static TheoryData<string, MigrationOperation> LaterChangesOfTheColumn => new()
+    // EF Core looks up a type that an operation does not name in the model of the migration, by the name of the column.
+    // It does so for every operation, also when a later one changes the column again.
+    [Fact]
+    public void TypeChange_ColumnIsAddedAndAlteredWithoutAType_BothHaveTheOneOfTheModel()
     {
-        { "altered again", NotNull("Users", "Email") },
-        { "renamed", Build.RenameColumn("Users", "Email", "Mail") },
-        { "its name taken", Build.RenameColumn("Users", "Mail", "Email") },
-        { "table renamed", Build.RenameTable("Users", "People") },
-        { "raw SQL", Build.Sql("ALTER TABLE Users ALTER COLUMN Email nvarchar(100)") },
-    };
+        AlterColumnOperation alter = NotNull("Users", "Kind");
+        alter.OldColumn.ColumnType = "nvarchar(450)";
+        MigrationInfo migration = WithModel(
+            "001_Kind",
+            [Column("Users", "Kind", isNullable: true), Build.Sql("UPDATE Users SET Kind = 'x'"), alter],
+            new ModelTable(null, "Users", ["User"], [new ModelColumn("Kind", ["Kind"], true, "nvarchar(450)")]));
 
-    [Theory]
-    [MemberData(nameof(LaterChangesOfTheColumn))]
-    public void TypeChange_ModelDescribesALaterStateOfTheColumn_SaysThatTheTypeIsUnknown(string change, MigrationOperation later)
+        Assert.Empty(Findings(RuleIds.MC0005, Build.SqlServer(), migration));
+    }
+
+    [Fact]
+    public void TypeChange_ColumnIsRenamedLater_ModelDoesNotKnowTheName_SaysThatTheTypeIsUnknown()
     {
         AlterColumnOperation alter = NotNull("Users", "Email");
         alter.OldColumn.ColumnType = "nvarchar(450)";
-        MigrationInfo migration = WithModel("001_Email", [alter, later], new ModelTable(
-            null, "Users", ["User"], [new ModelColumn("Email", ["Email"], true, "nvarchar(450)")]));
+        MigrationInfo migration = WithModel("001_Email", [alter, Build.RenameColumn("Users", "Email", "Mail")], new ModelTable(
+            null, "Users", ["User"], [new ModelColumn("Mail", ["Mail"], true, "nvarchar(450)")]));
 
-        Diagnostic diagnostic = Findings(RuleIds.MC0005, Build.SqlServer(), migration).First();
+        Diagnostic diagnostic = Assert.Single(Findings(RuleIds.MC0005, Build.SqlServer(), migration));
 
-        Assert.True(diagnostic.Severity == Severity.Warning, change);
+        Assert.Equal(Severity.Warning, diagnostic.Severity);
         Assert.Contains("does not name the column type", diagnostic.Message);
+    }
+
+    // Then EF Core does not take the type of the model: without a length the new type is nvarchar(max).
+    [Fact]
+    public void TypeChange_OperationLeavesOutTheLengthOfTheModel_DoesNotTakeTheTypeOfTheModel()
+    {
+        AlterColumnOperation alter = NotNull("Users", "Email");
+        alter.OldColumn.ColumnType = "nvarchar(100)";
+        MigrationInfo migration = WithModel("001_Email", [alter], new ModelTable(
+            null, "Users", ["User"], [new ModelColumn("Email", ["Email"], true, "nvarchar(100)") { Facets = new(MaxLength: 100) }]));
+
+        Assert.NotEmpty(Findings(RuleIds.MC0005, Build.SqlServer(), migration));
     }
 
     [Fact]
