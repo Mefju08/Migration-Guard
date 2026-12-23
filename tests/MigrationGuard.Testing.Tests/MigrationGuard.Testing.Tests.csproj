@@ -16,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\MigrationGuard.Testing\MigrationGuard.Testing.csproj" />
     <ProjectReference Include="..\MigrationGuard.Fixtures\MigrationGuard.Fixtures.csproj" />
+    <ProjectReference Include="..\MigrationGuard.FixturesHistory\MigrationGuard.FixturesHistory.csproj" />
     <!-- The same context for two providers, so the types need an alias. -->
     <ProjectReference Include="..\MigrationGuard.FixturesPomelo\MigrationGuard.FixturesPomelo.csproj" Aliases="Pomelo" />
     <ProjectReference Include="..\MigrationGuard.FixturesOracle\MigrationGuard.FixturesOracle.csproj" Aliases="Oracle" />

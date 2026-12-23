@@ -83,4 +83,25 @@ promise more than its kind.
 
 ## Raised severities
 
-None so far.
+On 2026-12-23, from Warning to Error, for release 0.8.0. The lab confirms the effect on every supported version (Standard before
+SQL Server 2025 is measured on Express, see the matrix), and the
+[corpus](../evidence/corpus-report.md) has no finding that is false or uncertain:
+
+| Rule | Database | Findings | Independent findings | Projects |
+|---|---|---|---|---|
+| MC0003 | SQL Server | 219 | 91 | 5 |
+| MC0004 | SQL Server | 74 | 38 | 4 |
+| MC0006 | PostgreSQL | 155 | 68 | 9 |
+| MC0006 | MySQL | 62 | 36 | 4 |
+| MC0006 | SQL Server | 105 | 68 | 5 |
+| MC0011 | SQL Server Standard | 174 | 135 | 5 |
+
+Not raised:
+
+- MC0011 on PostgreSQL has one finding, and on SQL Server Enterprise 15 independent ones. Without a configured edition the
+  rule does not know whether the change is online.
+- MC0004 on MySQL has 9 independent findings.
+- An online index on SQL Server that shares its transaction with an operation before it: the corpus has no online index.
+
+`SeveritiesAgainstCorpusTests` compares the severities of the rules with the report, so a severity that is raised without such
+numbers fails the tests.

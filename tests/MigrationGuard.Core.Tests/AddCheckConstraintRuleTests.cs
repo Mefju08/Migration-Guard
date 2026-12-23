@@ -51,6 +51,7 @@ public class AddCheckConstraintRuleTests
 
         Assert.Equal(Severity.Error, diagnostic.Severity);
         Assert.Contains("copies the table", diagnostic.Message);
+        Assert.Contains("error 3819", diagnostic.Message); // measured: MySQL refuses rows that break the condition
         Assert.Contains("NOT ENFORCED only moves the cost", diagnostic.SafeAlternative);
     }
 

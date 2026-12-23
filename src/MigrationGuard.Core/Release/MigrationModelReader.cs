@@ -59,7 +59,7 @@ internal static class MigrationModelReader
                    table.Key.Schema,
                    table.Key.Name,
                    [.. table.Value.Entities.Order(StringComparer.Ordinal)],
-                   [.. table.Value.Columns.Select(column => new ModelColumn(column.Key, [.. column.Value.Properties], column.Value.IsRequired))]),
+                   [.. table.Value.Columns.Select(column => new ModelColumn(column.Key, [.. column.Value.Properties], column.Value.IsRequired, column.Value.Type) { Facets = column.Value.Facets })]),
         ];
     }
 
@@ -86,7 +86,7 @@ internal static class MigrationModelReader
         foreach (IReadOnlyProperty property in type.GetProperties())
         {
             if (property.GetColumnName(store) is { } column)
-                table.Add(column, property.Name, !isOptional && !property.IsColumnNullable(store));
+                table.Add(column, property.Name, !isOptional && !property.IsColumnNullable(store), property.GetColumnType(store), FacetsOf(property, store));
         }
 
         foreach (IReadOnlyComplexProperty property in type.GetComplexProperties())
@@ -98,6 +98,14 @@ internal static class MigrationModelReader
                 AddColumns(table, property.ComplexType, store, isOptionalHere);
         }
     }
+
+    private static ColumnFacets FacetsOf(IReadOnlyProperty property, StoreObjectIdentifier store) => new(
+        property.GetMaxLength(store),
+        property.GetPrecision(store),
+        property.GetScale(store),
+        property.IsUnicode(store),
+        property.IsFixedLength(store),
+        property is { IsConcurrencyToken: true, ValueGenerated: ValueGenerated.OnAddOrUpdate });
 
     /// <summary>The rows of the base type and of its other subtypes then leave the column empty.</summary>
     private static bool SharesTableWithBaseType(IReadOnlyTypeBase type, StoreObjectIdentifier store) =>
@@ -133,15 +141,17 @@ internal static class MigrationModelReader
     {
         public HashSet<string> Entities { get; } = new(StringComparer.Ordinal);
 
-        public Dictionary<string, (HashSet<string> Properties, bool IsRequired)> Columns { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, (HashSet<string> Properties, bool IsRequired, string? Type, ColumnFacets Facets)> Columns { get; } = new(StringComparer.Ordinal);
 
         /// <summary>Several types can share a column; it is required as soon as one of them requires it.</summary>
-        public void Add(string column, string property, bool isRequired)
+        public void Add(string column, string property, bool isRequired, string? type = null, ColumnFacets? facets = null)
         {
             if (!Columns.TryGetValue(column, out var known))
-                known = (new HashSet<string>(StringComparer.Ordinal), false);
+                known = (new HashSet<string>(StringComparer.Ordinal), false, type, facets ?? new ColumnFacets());
+            else if (known.Type is null)
+                (known.Type, known.Facets) = (type, facets ?? known.Facets);
             known.Properties.Add(property);
-            Columns[column] = (known.Properties, known.IsRequired || isRequired);
+            Columns[column] = (known.Properties, known.IsRequired || isRequired, known.Type, known.Facets);
         }
     }
 }

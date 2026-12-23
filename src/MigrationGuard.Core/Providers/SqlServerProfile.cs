@@ -54,6 +54,13 @@ public sealed class SqlServerProfile : ProviderProfile
 
     public override bool SchemaChangesAreTransactional => true;
 
+    internal override bool RoutineBodyEndsWithBatch => true;
+
+    internal override string? RawIndexHint(string sql) =>
+        !Ops.LooksLikeCreateIndex(sql) || SqlServerOnlineStatement.HasOnlineOption(sql) ? null
+        : HasNoOnlineOperations ? "the SQL appears to CREATE INDEX, which blocks writes until the index is built."
+        : "the SQL appears to CREATE INDEX without ONLINE = ON.";
+
     private bool HasNoOnlineOperations => Edition == SqlServerEdition.Standard;
 
     private bool AltersColumnsOnline => Version >= OnlineAlterColumnVersion && !HasNoOnlineOperations;
@@ -74,11 +81,8 @@ public sealed class SqlServerProfile : ProviderProfile
     };
 
     // MC0003 — an offline index build (ONLINE = OFF, the default) blocks writes until the transaction ends.
-    // Error would be right by the measurement, but a severity is raised only with numbers from real projects (ADR-006).
     // https://learn.microsoft.com/sql/t-sql/statements/create-index-transact-sql
     public override bool IndexCreationBlocksWrites => true;
-
-    public override Severity IndexCreationSeverity => Severity.Warning;
 
     public override string? ConcurrentIndexSafeAlternative => HasNoOnlineOperations
         ? "Create the index in a maintenance window and without IsCreatedOnline(): " + StandardHasNoOnline
@@ -93,10 +97,8 @@ public sealed class SqlServerProfile : ProviderProfile
           "edition, has no online operations."
         : null;
 
-    // MC0004 — tightening nullability reads every row, or rewrites it, under Sch-M. Warning for the same reason as MC0003.
+    // MC0004 — tightening nullability reads every row, or rewrites it, under Sch-M.
     public override bool AnalyzesSetNotNull => true;
-
-    public override Severity SetNotNullSeverity => Severity.Warning;
 
     public override string? SetNotNullRisk => $"On SQL Server this reads every row under {SchemaLock}.";
 
@@ -195,6 +197,8 @@ public sealed class SqlServerProfile : ProviderProfile
         !KeepsDefaultInMetadata ? RewriteRisk.Certain
         : Edition == SqlServerEdition.Enterprise && SqlServerNewColumn.ChangesOnlyMetadata(columnType, defaultValueSql) ? RewriteRisk.None
         : RewriteRisk.Possible;
+
+    public override Severity AddNotNullColumnWithDefaultSeverity => HasNoOnlineOperations ? Severity.Error : Severity.Warning;
 
     public override string? AddNotNullColumnWithDefaultSafeAlternative =>
         (!KeepsDefaultInMetadata

@@ -1,0 +1,74 @@
+[
+  {
+    "rule": "MC0001",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "DropColumnOperation; column=existing; message=32841adc; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The column belongs to a table that existed before the migration, checked in the example sources, so a running old version can still use it. The lock matrix measured that the running version fails after a dropped column on this database."
+  },
+  {
+    "rule": "MC0001",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "DropTableOperation; message=f58c75dd; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The dropped table existed before the migration and is not created earlier in it, checked in the example sources. The lock matrix measured that the running version fails after a dropped table on this database."
+  },
+  {
+    "rule": "MC0001",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "DropColumnOperation; column=existing; message=32841adc; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The column belongs to a table that existed before the migration, checked in the example sources, so a running old version can still use it. The lock matrix measured that the running version fails after a dropped column on this database."
+  },
+  {
+    "rule": "MC0001",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "DropTableOperation; message=f58c75dd; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The dropped table existed before the migration and is not created earlier in it, checked in the example sources. The lock matrix measured that the running version fails after a dropped table on this database."
+  },
+  {
+    "rule": "MC0001",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "DropColumnOperation; column=existing; message=32841adc; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The column belongs to a table that existed before the migration, checked in the example sources, so a running old version can still use it. The lock matrix measured that the running version fails after a dropped column on this database."
+  },
+  {
+    "rule": "MC0001",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "DropTableOperation; message=f58c75dd; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The dropped table existed before the migration and is not created earlier in it, checked in the example sources. The lock matrix measured that the running version fails after a dropped table on this database."
+  },
+  {
+    "rule": "MC0001",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "DropColumnOperation; column=existing; message=32841adc; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The column belongs to a table that existed before the migration, checked in the example sources, so a running old version can still use it. The lock matrix measured that the running version fails after a dropped column on this database."
+  },
+  {
+    "rule": "MC0001",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "DropTableOperation; message=f58c75dd; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The dropped table existed before the migration and is not created earlier in it, checked in the example sources. The lock matrix measured that the running version fails after a dropped table on this database."
+  }
+]

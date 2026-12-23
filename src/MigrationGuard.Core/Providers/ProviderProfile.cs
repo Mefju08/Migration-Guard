@@ -20,6 +20,10 @@ public abstract class ProviderProfile
     /// it commits. MySQL commits every one of them on its own.</summary>
     public virtual bool SchemaChangesAreTransactional => false;
 
+    /// <summary>True when every schema change commits what was before it and itself, so that a migration that fails in the
+    /// middle keeps its first half.</summary>
+    internal virtual bool CommitsEverySchemaChange => false;
+
     /// <summary>True when EF Core runs the operation outside of the migration's transaction. It commits what was before
     /// the operation, and what follows gets a new transaction.</summary>
     public virtual bool RunsOutsideTransaction(MigrationOperation operation, MigrationInfo migration) =>
@@ -31,7 +35,6 @@ public abstract class ProviderProfile
 
     // MC0003 — CREATE INDEX ------------------------------------------------
     public virtual bool IndexCreationBlocksWrites => false;
-    public virtual Severity IndexCreationSeverity => Severity.Error;
     public virtual string? ConcurrentIndexSafeAlternative => null;
 
     /// <summary>
@@ -51,6 +54,14 @@ public abstract class ProviderProfile
     /// <summary>Provider-specific sentence describing why tightening nullability hurts (appended to the message).</summary>
     public virtual string? SetNotNullRisk => null;
     public virtual string? SetNotNullSafeAlternative => null;
+
+    /// <summary>The same when one statement also changes the type of the column.</summary>
+    /// <param name="typeChange">What the change of the type does to the table.</param>
+    public virtual string? SetNotNullRiskWith(RewriteRisk typeChange) => SetNotNullRisk;
+
+    /// <summary>True when the update that EF Core puts before SET NOT NULL, for a change with a default, reads the whole table
+    /// even if the column cannot hold a NULL.</summary>
+    public virtual bool BackfillReadsNotNullColumn => false;
 
     // MC0005 — ALTER COLUMN ... TYPE ---------------------------------------
     public virtual bool AnalyzesColumnTypeChange => false;
@@ -98,13 +109,20 @@ public abstract class ProviderProfile
     /// while it works as long as nothing earlier in its transaction keeps a lock.</summary>
     internal virtual bool IsAdvisedOnlineStatement(string statement) => false;
 
+    /// <summary>What to add to the notice when the SQL builds an index in a way that blocks writes, or null.</summary>
+    internal virtual string? RawIndexHint(string sql) => null;
+
+    /// <summary>True when a CREATE PROCEDURE, FUNCTION or TRIGGER takes everything up to the end of the batch as its body.</summary>
+    internal virtual bool RoutineBodyEndsWithBatch => false;
+
     // MC0011 — ADD NOT NULL column with a default --------------------------
     public virtual bool AnalyzesAddNotNullColumnWithDefault => false;
 
-    /// <param name="columnType">The store type of the new column, when the migration names it.</param>
+    /// <param name="columnType">The store type of the new column, or null when nothing tells it.</param>
     /// <param name="defaultValueSql">The whole default expression, or null when the default is a constant value.</param>
     public virtual RewriteRisk AddNotNullColumnWithDefaultRewrites(string? columnType, string? defaultValueSql) =>
         RewriteRisk.Possible;
+    public virtual Severity AddNotNullColumnWithDefaultSeverity => Severity.Warning;
     public virtual string? AddNotNullColumnWithDefaultSafeAlternative => null;
 
     // MC0012 — ADD CHECK CONSTRAINT ----------------------------------------

@@ -119,18 +119,19 @@ public static class MigrationCheck
                 repository.Resolve(releaseRef), typeof(TContext).Name, [.. migrationTypes.Select(MigrationLoader.MigrationIdOf)]);
         }
 
-        LoadedMigrations loaded = LoadedMigrations.Read(migrationTypes, config.Provider.ActiveProvider, baseline, released?.Ids);
+        // The process of the test runs on the EF Core that scaffolded the models, so it can read them itself.
+        LoadedMigrations loaded = LoadedMigrations.Read(
+            migrationTypes, config.Provider.ActiveProvider, baseline, released?.Ids, MigrationModelReader.Read);
         if (loaded.Failures.Count > 0)
             ExceptionDispatchInfo.Throw(loaded.Failures[0].Error);
 
-        // The process of the test runs on the EF Core that scaffolded the models, so it can read them itself.
         ReleaseContext? release = released is null
             ? null
             : ReleaseContext.Create(
-                options.ReleaseRef!, released, config.Provider, migrationTypes, loaded, baseline, MigrationModelReader.Read);
+                options.ReleaseRef!, released, config.Provider, loaded, baseline);
 
         ColumnsLeftBehind? leftBehind = ColumnsLeftBehind.Find(
-            config, typeof(TContext), migrationsAssembly, migrationTypes, loaded, baseline, released?.Ids, MigrationModelReader.Read);
+            config, typeof(TContext), migrationsAssembly, loaded, baseline, released?.Ids);
 
         AnalysisResult result = new MigrationAnalyzer([.. MigrationAnalyzer.DefaultRules(), .. config.Rules])
             .Analyze(

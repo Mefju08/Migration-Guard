@@ -38,20 +38,19 @@ public sealed class BaselineRefTests : BaselineRefTestBase
     [Fact]
     public void Run_PendingMigrationsOnEfCore9_NamesTheOneThatSharesTheTransaction()
     {
-        // 3_Backfill updates rows, and 4_CreateIndexConcurrently starts with a schema change.
+        // 1_AddColumn locks the table on which 2_CreateIndexOnline builds an index.
+        File.WriteAllText(ConfigPath, """{ "provider": "sqlserver", "providerVersion": 2022 }""");
         Repository.Commit();
 
         (_, string together, string error) = RunEfCore9("main");
         (_, string history, _) = RunEfCore9(gitRef: null);
 
         Assert.Empty(error);
-        Assert.Contains("MC0007 warning: Runs a data change", together);
-        Assert.Contains("4_CreateIndexConcurrently\"", together);
-        Assert.Contains("MC0007 warning: Runs a data change", history);
-        Assert.DoesNotContain("4_CreateIndexConcurrently\"", history);
+        Assert.Contains("AddColumn on \"orders\" in migration \"1_AddColumn\"", together);
+        Assert.DoesNotContain("MC0003", history);
 
         (int, string, string) RunEfCore9(string? gitRef) => Run(
-            gitRef, assemblyPath: Net8AssemblyPath("MigrationGuard.LockLab.Ef9"), contextName: "BoundariesContext");
+            gitRef, assemblyPath: Net8AssemblyPath("MigrationGuard.LockLab.Ef9"), contextName: "SqlServerNextMigrationContext");
     }
 
     [Fact]

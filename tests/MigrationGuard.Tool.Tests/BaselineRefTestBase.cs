@@ -31,7 +31,8 @@ public abstract class BaselineRefTestBase : IDisposable
         string? writeBaselinePath = null,
         string format = "text",
         string? assemblyPath = null,
-        string contextName = "FixturesContext")
+        string contextName = "FixturesContext",
+        string? releaseRef = null)
     {
         var output = new StringWriter();
         var error = new StringWriter();
@@ -44,6 +45,7 @@ public abstract class BaselineRefTestBase : IDisposable
                 Format = format,
                 WriteBaselinePath = writeBaselinePath,
                 BaselineRef = gitRef,
+                ReleaseRef = releaseRef,
                 WorkingDirectory = workingDirectory ?? Repository.Root,
                 GitSearchPath = gitSearchPath ?? Environment.GetEnvironmentVariable("PATH"),
             },
@@ -61,5 +63,5 @@ public abstract class BaselineRefTestBase : IDisposable
     internal static string Net8AssemblyPath(string project) => Path.Combine(
         TempGitRepository.TestsDirectory(), project, "bin",
         Directory.GetParent(Path.GetDirectoryName(typeof(BaselineRefTestBase).Assembly.Location)!)!.Name, // Debug / Release
-        "net8.0", $"{project}.dll");
+        "net8.0", $"{project.Replace('/', '.')}.dll");
 }

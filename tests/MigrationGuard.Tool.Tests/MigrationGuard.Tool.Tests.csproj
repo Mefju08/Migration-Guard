@@ -25,6 +25,8 @@
                       ReferenceOutputAssembly="false" Private="false" />
     <!-- Split layout: the migrations assembly is the analyze target; its referenced Domain assembly
          (which declares the context) is copied next to it. Built, not loaded into this process. -->
+    <ProjectReference Include="..\MigrationGuard.FixturesHistory\MigrationGuard.FixturesHistory.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="..\MigrationGuard.SplitFixtures.Migrations\MigrationGuard.SplitFixtures.Migrations.csproj"
                       ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>

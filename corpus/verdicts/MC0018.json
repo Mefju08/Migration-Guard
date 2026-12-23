@@ -1,0 +1,11 @@
+[
+  {
+    "rule": "MC0018",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "DropIndexOperation; build=plain; message=06318714; table=existing; transaction=shared",
+    "first": "True",
+    "second": "True",
+    "reason": "The sources drop a plain index of an existing table in the transaction of the migration; none of the reported drops is concurrent. The lock matrix measured ACCESS EXCLUSIVE with reads and writes waiting and constant work for PostgreSQL 15 to 19, which is what the message says."
+  }
+]

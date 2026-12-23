@@ -21,25 +21,18 @@ internal sealed record ReleaseContext(
     /// <param name="gitRef">The git ref as the caller named it.</param>
     /// <param name="released">What the ref has of the migrations.</param>
     /// <param name="provider">The provider the migrations were read for.</param>
-    /// <param name="migrationTypes">All migrations of the context.</param>
-    /// <param name="loaded">The same, read with <see cref="ReleasedMigrations.Ids"/> as released.</param>
+    /// <param name="loaded">All migrations of the context, read with <see cref="ReleasedMigrations.Ids"/> as released.</param>
     /// <param name="baseline">Ids that are skipped. Those the release does not have are history.</param>
-    /// <param name="readModel">Reads the model of a migration with the EF Core that scaffolded it.</param>
     /// <param name="searchTimeout">Limit for reading the sources of the release; two minutes by default.</param>
     public static ReleaseContext Create(
         string gitRef,
         ReleasedMigrations released,
         ProviderProfile provider,
-        IReadOnlyList<Type> migrationTypes,
         LoadedMigrations loaded,
         IReadOnlySet<string> baseline,
-        Func<Type, IReadOnlyList<ModelTable>> readModel,
         TimeSpan? searchTimeout = null)
     {
         GitCommit commit = released.Commit;
-        Dictionary<string, Type> types = migrationTypes
-            .DistinctBy(MigrationLoader.MigrationIdOf)
-            .ToDictionary(MigrationLoader.MigrationIdOf, StringComparer.Ordinal);
         string release = $"release {gitRef} ({commit.ShortSha})";
         List<string> notes =
         [
@@ -48,7 +41,7 @@ internal sealed record ReleaseContext(
                 : $"{release} has {released.Ids.Count} of the migrations, the last one {released.LastId}; they were skipped.",
         ];
 
-        string? obstacle = FindObstacle(released, provider, loaded.UnreadableId, id => readModel(types[id]), out IReadOnlyList<ModelTable> lastModel);
+        string? obstacle = FindObstacle(released, provider, loaded);
         if (obstacle is not null)
         {
             notes.Add($"MC0001 and MC0002 were not compared with {release}: {obstacle}.");
@@ -76,33 +69,27 @@ internal sealed record ReleaseContext(
         var comparer = new ReleaseComparer(
             release,
             released.Ids,
-            id => id == released.LastId ? lastModel : readModel(types[id]),
+            loaded.ModelOf,
             ReadModelSource,
-            id => MigrationLoader.Read(types[id], provider.ActiveProvider),
+            loaded.Get,
             Search);
         MigrationInfo[] unreleased = [.. loaded.Migrations.Where(migration => !released.Ids.Contains(migration.Id))];
         return new ReleaseContext(gitRef, commit.ShortSha, released.Ids, notes, comparer.Compare(unreleased, baseline));
     }
 
-    private static string? FindObstacle(
-        ReleasedMigrations released,
-        ProviderProfile provider,
-        string? unreadableId,
-        Func<string, IReadOnlyList<ModelTable>> readModel,
-        out IReadOnlyList<ModelTable> lastModel)
+    private static string? FindObstacle(ReleasedMigrations released, ProviderProfile provider, LoadedMigrations loaded)
     {
-        lastModel = [];
         // A migration can run SQL for one provider only, and without a provider that SQL is not among its operations.
         if (ProviderDetector.IsUnconfigured(provider))
             return "the database provider is not known, and a migration can run SQL for one provider only";
-        if (unreadableId is not null)
+        if (loaded.Ids.FirstOrDefault(id => !released.Ids.Contains(id) && !loaded.CanRead(id)) is { } unreadableId)
             return $"the migration {unreadableId}, which the release does not have, could not be read";
         if (released.Uncertainty is not null)
             return released.Uncertainty;
 
         try
         {
-            lastModel = readModel(released.LastId!);
+            _ = loaded.ModelOf(released.LastId!);
             return null;
         }
         catch (Exception ex)

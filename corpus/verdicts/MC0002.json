@@ -1,0 +1,92 @@
+[
+  {
+    "rule": "MC0002",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "RenameColumnOperation; column=existing; message=ff96fabc; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The examples rename existing columns to really different names, not only to another letter case. The old name is gone for the running version, and the lock matrix measured that this version then fails."
+  },
+  {
+    "rule": "MC0002",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "RenameTableOperation; change=name; message=90677eb4; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The only example renames an existing table to its plural form. No view with the old name is left behind, so the running version fails, as the lock matrix measured for a renamed table."
+  },
+  {
+    "rule": "MC0002",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "RenameColumnOperation; column=existing; message=ff96fabc; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The examples rename existing columns to really different names, not only to another letter case. The old name is gone for the running version, and the lock matrix measured that this version then fails."
+  },
+  {
+    "rule": "MC0002",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "RenameTableOperation; change=name; message=90677eb4; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The examples rename existing tables to really different names and leave no view or synonym with the old name. The lock matrix measured that the running version fails after a table rename."
+  },
+  {
+    "rule": "MC0002",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "RenameColumnOperation; column=existing; message=ff96fabc; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The examples rename existing columns to really different names, not only to another letter case. The old name is gone for the running version, and the lock matrix measured that this version then fails."
+  },
+  {
+    "rule": "MC0002",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "RenameTableOperation; change=name; message=90677eb4; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The examples rename existing tables to really different names and leave no view or synonym with the old name. The lock matrix measured that the running version fails after a table rename."
+  },
+  {
+    "rule": "MC0002",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "RenameTableOperation; change=schema; message=660c98b6; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The opened examples come from one migration that moves existing tables to another schema and leaves nothing under the old schema. The running version addresses the tables with the old schema, so its queries fail."
+  },
+  {
+    "rule": "MC0002",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "RenameColumnOperation; column=existing; message=ff96fabc; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The examples rename existing columns to really different names, not only to another letter case. The old name is gone for the running version, and the lock matrix measured that this version then fails."
+  },
+  {
+    "rule": "MC0002",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "RenameTableOperation; change=name; message=90677eb4; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The examples rename existing tables to really different names and leave no view or synonym with the old name. The lock matrix measured that the running version fails after a table rename."
+  },
+  {
+    "rule": "MC0002",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "RenameTableOperation; change=schema; message=660c98b6; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The opened examples come from one migration that moves existing tables to another schema and leaves nothing under the old schema. The running version addresses the tables with the old schema, so its queries fail."
+  }
+]

@@ -77,7 +77,8 @@ migrations that are not released yet are undone first. Names are compared ignori
 
 ### What is analyzed
 
-- Migrations on the ref are deployed, so they are skipped like those of a baseline. With `--baseline-ref` as well, both sets are.
+- Migrations on the ref are deployed, so they are skipped like those of a baseline: not judged, but read as history (ADR-002). With
+  `--baseline-ref` as well, both sets are.
 - A migration that is not released, but skipped by the baseline, is still read, because it may have renamed or created the object. If
   it cannot be read, the comparison is not possible; the run does not fail because of it.
 - Everything the release does not have is taken as deployed together (ADR-004, "One deployment"), also what the baseline skips.

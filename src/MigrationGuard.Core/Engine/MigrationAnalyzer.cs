@@ -53,9 +53,13 @@ public sealed class MigrationAnalyzer
         ArgumentNullException.ThrowIfNull(ctx);
         options ??= new AnalysisOptions();
         ReleaseContext? release = ctx.Release;
-        MigrationInfo[] unreleased = [.. migrations.Where(migration => release?.MigrationIds.Contains(migration.Id) != true)];
-        MigrationInfo[] pending = [.. unreleased.Where(migration => !options.Baseline.Contains(migration.Id))];
-        // What the release does not have is deployed with the next one, also when the baseline skips it.
+        ILookup<bool, MigrationInfo> isReleased = migrations.ToLookup(migration => release?.MigrationIds.Contains(migration.Id) == true);
+        MigrationInfo[] unreleased = [.. isReleased[false]];
+        ILookup<bool, MigrationInfo> isSkipped = unreleased.ToLookup(migration => options.Baseline.Contains(migration.Id));
+        MigrationInfo[] pending = [.. isSkipped[false]];
+        // The database has the skipped ones already, also one with a later timestamp that another branch brought. A release
+        // says exactly which ones it has; the others are deployed with the next one, also when the baseline skips them.
+        ctx = ctx.WithHistory(release is null ? [.. isSkipped[true], .. pending] : [.. isReleased[true], .. unreleased]);
         if (release is not null)
             ctx = ctx.ForDeploymentOf(unreleased);
         else if (options.DeployedTogether)

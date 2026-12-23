@@ -67,7 +67,8 @@ jobs:
             name: $name, commit: $commit, license: "MIT", status: "included", note: null, sdk: "11.0", hosts: {},
             targets: [
               { project: "tests/MigrationGuard.Fixtures/MigrationGuard.Fixtures.csproj", framework: "net8.0",
-                contexts: [{ name: "FixturesContext", engine: "postgresql" }, { name: "MySqlFixturesContext", engine: "mysql" }] },
+                contexts: [{ name: "FixturesContext", engine: "postgresql" }, { name: "MySqlFixturesContext", engine: "mysql" },
+                  { name: "SqlServerFixturesContext", engine: "sqlserver" }] },
               { project: "tools/MigrationGuard.Corpus.WebFixture/MigrationGuard.Corpus.WebFixture.csproj", framework: "net10.0",
                 contexts: [{ name: "WebContext", engine: "postgresql" }] }
             ]

@@ -37,7 +37,7 @@ public sealed record AnalysisResult
     /// <summary>Number of migrations analyzed (baselined ones excluded). 0 when unknown (hand-built results).</summary>
     public int AnalyzedMigrationCount { get; init; }
 
-    /// <summary>Number of migrations skipped entirely because the baseline lists them or the release has them.</summary>
+    /// <summary>Number of migrations that were not judged because the baseline lists them or the release has them.</summary>
     public int BaselinedMigrationCount { get; init; }
 
     /// <summary>

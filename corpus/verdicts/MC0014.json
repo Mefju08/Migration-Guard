@@ -1,0 +1,29 @@
+[
+  {
+    "rule": "MC0014",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AddColumnOperation; message=2c72dea7; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The example adds an identity column to an existing table; the Npgsql 8.0.11 source shows that the generated default is left out, so the statement is a plain identity column. The lock matrix measured a table rewrite for it."
+  },
+  {
+    "rule": "MC0014",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AddColumnOperation; message=70e143cb; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The example adds an identity column to an existing table with the older annotation. The lock matrix measured exactly this annotation: the table is rewritten under a Sch-M lock and reads and writes wait."
+  },
+  {
+    "rule": "MC0014",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AddColumnOperation; message=70e143cb; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The example adds an identity column to an existing table with the older annotation. The lock matrix measured exactly this annotation: the table is rewritten under a Sch-M lock and reads and writes wait."
+  }
+]

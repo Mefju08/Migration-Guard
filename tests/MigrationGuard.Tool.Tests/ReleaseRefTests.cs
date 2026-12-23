@@ -373,25 +373,27 @@ public sealed class ReleaseRefTests : IDisposable
     [Fact]
     public void WithABaselineRef_AMergedMigrationIsSkippedButStillDeployedWithTheNewOnes()
     {
-        // 3_Backfill updates rows, and 4_CreateIndexConcurrently, which is merged already, starts with a schema change.
-        _repository.Write("src/1.cs", "[Migration(\"1_WidenColumn\")] [Migration(\"2_SuppressTransaction\")]");
+        // 1_AddColumn, which is merged already, locks the table on which 2_CreateIndexOnline builds an index.
+        _repository.Write("src/0.cs", "// nothing is deployed yet");
         _repository.Commit();
-        _repository.Write("src/4.cs", "[Migration(\"4_CreateIndexConcurrently\")]");
+        _repository.Write("src/1.cs", "[Migration(\"1_AddColumn\")]");
         _repository.Commit();
+        File.WriteAllText(_configPath, """{ "provider": "sqlserver", "providerVersion": 2022, "edition": "enterprise" }""");
 
         (int exit, string output, string error) = ToolIntegrationTests.Run(new RunOptions
         {
             AssemblyPath = BaselineRefTestBase.Net8AssemblyPath("MigrationGuard.LockLab.Ef9"),
-            ContextName = "BoundariesContext",
-            ConfigPath = WriteConfig(only: null, Ef8, Shop, severity: null),
+            ContextName = "SqlServerNextMigrationContext",
+            ConfigPath = _configPath,
             BaselineRef = "HEAD",
             ReleaseRef = "HEAD~1",
             WorkingDirectory = _repository.Root,
         });
 
         Assert.Empty(error);
-        Assert.Contains("MC0007 warning: Runs a data change", output);
-        Assert.Contains("4_CreateIndexConcurrently\"", output);
+        Assert.Contains("MC0003 warning: ", output);
+        Assert.Contains("1_AddColumn", output);
+        Assert.Contains("1 baselined", output);
         Assert.NotEqual(2, exit);
     }
 

@@ -16,6 +16,16 @@ public class RunConfigurationTests
             Assert.Equal(configuration.LargeTables ? ["Orders", "a \"quoted\" name"] : [], config.LargeTables);
         });
 
+    /// <summary>The repository of a project does not say which edition its database has.</summary>
+    [Fact]
+    public void SqlServer_IsAnalyzedOnceForEveryEdition()
+    {
+        Assert.Equal(
+            [("enterprise", false), ("enterprise", true), ("standard", false), ("standard", true)],
+            RunConfiguration.Of("sqlserver").Select(run => (run.Edition, run.LargeTables)));
+        Assert.Equal([(null, false), (null, true)], RunConfiguration.Of("mysql").Select(run => (run.Edition, run.LargeTables)));
+    }
+
     [Fact]
     public void AnEdition_IsWrittenOnlyWhenThereIsOne()
     {

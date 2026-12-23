@@ -299,6 +299,28 @@ surfaces, and so do `TypeLoadException`, `MissingMemberException`, `IOException`
 `TypeInitializationException`, wherever they were thrown: this is how .NET reports what the loader could not find, and such
 a migration must never read as clean.
 
+## Skipped migrations as history (2026-12-23)
+
+MC0004 and MC0005 compare a change with what the earlier migrations made of the column. A baselined migration used to reach
+the engine without operations, so in the recommended pull request run (`--baseline-ref`) the rules knew no history and
+reported a repeated `NOT NULL` that a run over all migrations did not. Now:
+
+- **A skipped migration is read, but not judged.** Only its `Up` runs. When that fails, for whatever reason, the migration
+  has no operations, the history before it counts as unknown, and the rules report as if there were none. The run, its exit
+  code and its counts stay the same: a skipped migration still never causes exit 2.
+- **The skipped ones come first,** also when a judged one has an earlier timestamp. The database has them already.
+- **Cost:** 0.6 s more for 999 skipped migrations with 8 operations each (0.26 s before, 0.88 s after; median of four
+  runs of the CLI). Models are read only for a column whose operation names no type.
+- **An applied migration that was edited later** is read as it is now, although the database has the older version.
+- **A migration that the release has** (`--release-ref`, ADR-007) is history in the same way. The release says exactly what the database
+  has, so its migrations come first, and what the baseline skips but the release does not have keeps its place in the order.
+- **One reading for everybody.** `LoadedMigrations` holds the operations and models of a run. History, MC0019 and the comparison with a
+  release ask it, so no `Up` runs and no model is built twice.
+
+`BaselineHistoryTests` compares the findings of a run over the whole history with those of runs that skip the first
+migrations, for every number of them. With a baseline file there is no difference. With `--baseline-ref` or `--release-ref` on EF Core 9
+the judged migrations share a transaction, so MC0003, MC0007 and MC0010 can say something else, by design (ADR-004).
+
 ## Decision
 
 **The ALC loading path is viable, not fragile. Proceed to Phase 1.**

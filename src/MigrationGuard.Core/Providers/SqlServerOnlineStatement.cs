@@ -21,6 +21,12 @@ internal static partial class SqlServerOnlineStatement
     /// <summary>MC0004 and MC0005. Without NULL or NOT NULL the column becomes nullable, which nobody advises.</summary>
     public static bool AltersColumn(string statement) => Ops.IsWhole(Column().Match(statement), statement);
 
+    /// <summary>True when the text asks for an online build anywhere.</summary>
+    public static bool HasOnlineOption(string sql) => Option().IsMatch(sql);
+
+    [GeneratedRegex(@"\bONLINE\s*=\s*ON\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Option();
+
     [GeneratedRegex(
         $@"\ACREATE\s+(UNIQUE\s+)?(NONCLUSTERED\s+)?INDEX\s+{Name}\s+ON\s+{Table}\s*{Columns}(\s*INCLUDE\s*{Columns})?(\s*WHERE\s+{Name}\s+IS\s+NOT\s+NULL)?{Online}",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

@@ -63,7 +63,7 @@ public partial class OperationShapeTests
     {
         Assert.Equal(
             "AlterColumnOperation; from=integer by default; table=existing; to=not named, datetime",
-            Shape("MC0005", builder => builder.AlterColumn<DateTime>("Name", "Orders", oldClrType: typeof(int))));
+            WithoutColumn().Replace(Shape("MC0005", builder => builder.AlterColumn<DateTime>("Name", "Orders", oldClrType: typeof(int))), ""));
         Assert.EndsWith(
             "to=not named, datetime",
             Shape("MC0005", builder => builder.AlterColumn<DateTime?>("Name", "Orders", oldClrType: typeof(int))));
@@ -76,6 +76,19 @@ public partial class OperationShapeTests
     }
 
     private enum DayOfWeekOfTheProject;
+
+    /// <summary>Only the model of the project knows the new type then, so every column has to be looked up.</summary>
+    [Fact]
+    public void ColumnsWhoseNewTypeIsNotNamed_AreToldApart()
+    {
+        static string Of(string column, string? type) => Shape("MC0005", builder =>
+            builder.AlterColumn<string>(column, "Orders", type, oldClrType: typeof(string), oldType: "nvarchar(max)"),
+            DbProvider.SqlServer(2022));
+
+        Assert.Matches("^AlterColumnOperation; column=other-[0-9a-f]{12}; from=nvarchar\\(max\\); table=existing; to=not named, string$", Of("Secret", null));
+        Assert.NotEqual(Of("Secret", null), Of("Other", null));
+        Assert.Equal(Of("Secret", "nvarchar(50)"), Of("Other", "nvarchar(50)"));
+    }
 
     [Fact]
     public void TwoUnknownTexts_AreToldApart()
@@ -117,13 +130,81 @@ public partial class OperationShapeTests
     {
         Assert.Equal("CreateIndexOperation; build=plain; table=existing; transaction=alone",
             Shape("MC0003", builder => builder.CreateIndex("IX", "Orders", "Id")));
-        Assert.Equal("CreateIndexOperation; build=non-blocking; table=existing; transaction=shared",
-            Shape("MC0003", builder =>
-            {
-                builder.AddColumn<int>("Count", "Orders", nullable: true);
-                builder.CreateIndex("IX", "Orders", "Count").Annotation("SqlServer:Online", true);
-            }, DbProvider.SqlServer(2022)));
+        Assert.Equal("CreateIndexOperation; before=addcolumn; build=non-blocking; table=existing; transaction=shared",
+            OnlineIndexAfter(builder => builder.AddColumn<int>("Count", "Orders", nullable: true)));
     }
+
+    /// <summary>An online build blocks others only through a lock that an earlier operation keeps.</summary>
+    [Fact]
+    public void AnOnlineIndex_NamesTheFirstEarlierOperationOnAnExistingTable()
+    {
+        Assert.Contains("; before=nothing;", OnlineIndexAfter(_ => { }));
+        Assert.Contains("; before=nothing;", OnlineIndexAfter(builder =>
+        {
+            builder.CreateTable("Notes", table => new { Id = table.Column<int>() });
+            builder.AddColumn<int>("Count", "Notes", nullable: true);
+            builder.InsertData("Orders", "Id", 1);
+        }));
+        Assert.Contains("; before=dropcolumn;", OnlineIndexAfter(builder =>
+        {
+            builder.CreateTable("Notes", table => new { Id = table.Column<int>() });
+            builder.DropColumn("A", "Customers");
+            builder.AddColumn<int>("Count", "Orders", nullable: true);
+        }));
+        Assert.Contains("; before=createtable;", OnlineIndexAfter(builder => builder.CreateTable(
+            "Notes",
+            table => new { OrderId = table.Column<int>() },
+            constraints: table => table.ForeignKey("FK", note => note.OrderId, "Orders", "Id"))));
+        Assert.Contains("; before=altertable;", OnlineIndexAfter(builder => builder.AlterTable("Orders", comment: "c")));
+        Assert.DoesNotContain("before=", Shape("MC0003", builder =>
+        {
+            builder.DropColumn("A", "Orders");
+            builder.CreateIndex("IX", "Orders", "Id");
+        }, DbProvider.SqlServer(2022)));
+    }
+
+    [Fact]
+    public void ADroppedIndex_DoesNotDependOnEarlierOperations() =>
+        Assert.Equal("DropIndexOperation; build=non-blocking; table=existing; transaction=shared", Shape("MC0018", builder =>
+        {
+            builder.DropColumn("A", "Orders");
+            builder.DropIndex("IX", "Orders").Annotation("Npgsql:CreatedConcurrently", true);
+        }));
+
+    /// <summary>Whether raw SQL locks a table is in its text only.</summary>
+    [Fact]
+    public void AnOnlineIndex_AfterRawSql_DependsOnTheText()
+    {
+        static string After(params string[] statements) => OnlineIndexAfter(builder =>
+        {
+            foreach (string sql in statements)
+                builder.Sql(sql);
+        });
+
+        Assert.Contains("; before=other-", After("UPDATE secret SET a = 1"));
+        Assert.NotEqual(After("UPDATE secret SET a = 1"), After("SELECT 1"));
+        Assert.NotEqual(After("SELECT 1"), After("SELECT 1", "UPDATE secret SET a = 1"));
+        Assert.Contains("; before=other-", OnlineIndexAfter(builder =>
+        {
+            builder.Sql("SELECT 1");
+            builder.DropColumn("A", "Orders");
+        }));
+    }
+
+    [Fact]
+    public void AnOnlineIndex_DoesNotDependOnAnotherTransaction() =>
+        Assert.Equal("CreateIndexOperation; before=nothing; build=non-blocking; table=existing; transaction=alone",
+            OnlineIndexAfter(builder =>
+            {
+                builder.DropColumn("A", "Orders");
+                builder.Sql("SELECT 1", suppressTransaction: true);
+            }));
+
+    private static string OnlineIndexAfter(Action<MigrationBuilder> earlier) => Shape("MC0003", builder =>
+    {
+        earlier(builder);
+        builder.CreateIndex("IX", "Orders", "Count").Annotation("SqlServer:Online", true);
+    }, DbProvider.SqlServer(2022));
 
     [Fact]
     public void AForeignKey_NamesTheStateOfBothTables()
@@ -170,7 +251,27 @@ public partial class OperationShapeTests
             builder.CreateTable("Orders", table => new { Id = table.Column<int>() });
             builder.Sql("UPDATE \"orders\" SET a = 1");
         });
-        Assert.StartsWith("SqlOperation; schema-change=yes; sql=other-", named);
+        Assert.StartsWith("SqlOperation; schema-change=new tables; sql=other-", named);
+    }
+
+    /// <summary>The lock of a schema change is held during a data change only when the schema change comes first.</summary>
+    [Fact]
+    public void ADataChange_SaysWhenTheSchemaOfAnExistingTableChanges()
+    {
+        static void Data(MigrationBuilder builder) => builder.Sql("UPDATE a SET b = 1");
+        static void Schema(MigrationBuilder builder) => builder.DropColumn("A", "Orders");
+        static string Of(int operation, params Action<MigrationBuilder>[] steps) =>
+            Shape("MC0007", builder => Array.ForEach(steps, step => step(builder)), operation: operation);
+
+        Assert.Equal("SqlOperation; schema-change=before; sql=existing tables", Of(1, Schema, Data));
+        Assert.Equal("SqlOperation; schema-change=after; sql=existing tables", Of(0, Data, Schema));
+        Assert.Equal("SqlOperation; schema-change=between data changes; sql=existing tables",
+            Of(0, Data, Schema, builder => builder.DeleteData("Orders", "Id", 1)));
+        Assert.StartsWith("SqlOperation; schema-change=other-", Of(0, Data, Schema, builder => builder.Sql("CREATE VIEW v AS SELECT 1")));
+        Assert.NotEqual(Of(0, Data, Schema, Data), Of(0, Data, Schema, builder => builder.Sql("CREATE VIEW v AS SELECT 1")));
+        Assert.Equal("SqlOperation; schema-change=after; sql=existing tables", Of(0, Data, Data, Schema));
+        Assert.StartsWith("SqlOperation; schema-change=other-",
+            Of(1, builder => builder.Sql("ALTER TABLE a ADD c int"), Data, Schema));
     }
 
     [Fact]
@@ -185,6 +286,41 @@ public partial class OperationShapeTests
         }, operation: 0));
     }
 
+    /// <summary>A foreign key locks its parent, also when CREATE TABLE makes it.</summary>
+    [Fact]
+    public void ALockTimeout_OfANewTable_SaysWhatElseIsTouched()
+    {
+        static string Of(Action<MigrationBuilder>? more = null, bool parentIsNew = false) => Shape("MC0008", builder =>
+        {
+            builder.CreateTable("Customers2", table => new { Id = table.Column<int>() });
+            if (parentIsNew || more is null)
+            {
+                builder.CreateTable("Orders", table => new { Id = table.Column<int>() },
+                    constraints: table => table.ForeignKey("FK", row => row.Id, parentIsNew ? "Customers2" : "Customers", "Id"));
+            }
+
+            more?.Invoke(builder);
+        }, operation: 0);
+
+        Assert.Equal("CreateTableOperation; schema-change=parent of a new table; table=new", Of());
+        Assert.Equal("CreateTableOperation; schema-change=no; table=new", Of(_ => { }, parentIsNew: true));
+        Assert.Equal("CreateTableOperation; schema-change=parent of a new table; table=new",
+            Of(builder => builder.AddForeignKey("FK2", "Customers2", "Id", "Customers", principalColumn: "Id")));
+        Assert.Equal("CreateTableOperation; data=changed; schema-change=no; table=new",
+            Of(builder => builder.DeleteData("Customers", "Id", 1)));
+        Assert.Equal("CreateTableOperation; data=inserted; schema-change=no; table=new",
+            Of(builder => builder.InsertData("Customers", "Id", 1)));
+        Assert.Equal("CreateTableOperation; schema-change=no; table=new",
+            Of(builder => builder.InsertData("Customers2", "Id", 1)));
+        Assert.StartsWith("CreateTableOperation; data=other-", Of(builder => builder.Sql("UPDATE secret SET a = 1")));
+    }
+
+    [Fact]
+    public void ANewTableWithAForeignKeyToItself_TouchesNoExistingTable() =>
+        Assert.Equal("CreateTableOperation; schema-change=no; table=new", Shape("MC0008", builder =>
+            builder.CreateTable("Orders", table => new { Id = table.Column<int>(), Parent = table.Column<int>() }, schema: "sales",
+                constraints: table => table.ForeignKey("FK", row => row.Parent, "Orders", "Id", principalSchema: "sales"))));
+
     /// <summary>EF Core does not say that these operations have a table.</summary>
     [Fact]
     public void ADroppedIndex_IsASchemaChangeOfItsTable()
@@ -195,15 +331,27 @@ public partial class OperationShapeTests
             Shape("MC0018", builder => builder.DropIndex("IX")));
     }
 
+    /// <summary>A backfill with the value that the column already has loses nothing, and neither does one of a row that Down
+    /// keeps. Only the values and the keys show that.</summary>
     [Fact]
-    public void ABackfill_IsOneShape_OnlyWhenTheNamesSayWhatDownDestroys()
+    public void Backfills_WithOtherValuesOrRows_AreToldApart()
     {
-        string typed = Shape("MC0009",
-            up => up.UpdateData("Orders", "Id", 1, "A", 2), down: down => down.DropColumn("A", "Orders"));
+        static string Of(int value = 2, int deleted = 1, bool renames = false) => Shape("MC0009",
+            up =>
+            {
+                if (renames)
+                    up.RenameColumn("Old", "Orders", "A");
+                up.UpdateData("Orders", "Id", 1, "A", value);
+            },
+            down: down => down.DeleteData("Orders", "Id", deleted));
         string raw = Shape("MC0009",
             up => up.Sql("UPDATE secret SET a = 1"), down: down => down.DropColumn("A", "Orders"));
 
-        Assert.Equal("UpdateDataOperation; down=same names; table=existing", typed);
+        Assert.Matches("^UpdateDataOperation; down=other-[0-9a-f]{12}; table=existing$", Of());
+        Assert.Equal(Of(), Of());
+        Assert.NotEqual(Of(), Of(value: 0));
+        Assert.NotEqual(Of(), Of(deleted: 5));
+        Assert.NotEqual(Of(renames: true), Of(value: 0, renames: true));
         Assert.StartsWith("SqlOperation; down=other-", raw);
     }
 
@@ -243,7 +391,7 @@ public partial class OperationShapeTests
         static void Alter(MigrationBuilder builder) =>
             builder.AlterColumn<int>("A", "Orders", nullable: false, oldClrType: typeof(int), oldNullable: true);
 
-        Assert.Equal("AlterColumnOperation; check=no; table=existing", Shape("MC0004", builder =>
+        Assert.Equal("AlterColumnOperation; check=no; table=existing; type=same", Shape("MC0004", builder =>
         {
             builder.Sql("UPDATE a SET b = 1");
             Alter(builder);
@@ -259,6 +407,17 @@ public partial class OperationShapeTests
             Alter(builder);
         }));
     }
+
+    /// <summary>One statement does both, and a new type can need far more work than NOT NULL.</summary>
+    [Theory]
+    [InlineData("varchar(50)", "varchar(50)", "same")]
+    [InlineData("longtext", "varchar(50)", "changed")]
+    [InlineData("varchar(50) CHARACTER SET latin1", "varchar(50) CHARACTER SET utf8mb4", "changed")]
+    [InlineData("int", null, "same")]
+    public void ANotNullColumn_SaysWhetherItsTypeChangesToo(string before, string? after, string expected) =>
+        Assert.Equal($"AlterColumnOperation; check=no; table=existing; type={expected}",
+            Shape("MC0004", builder => builder.AlterColumn<int>("A", "Orders", after, nullable: false,
+                oldClrType: typeof(int), oldType: before, oldNullable: true), DbProvider.MySql(8)));
 
     [Fact]
     public void TwoBackfills_WhereNamesProveNothing_AreToldApart()
@@ -277,6 +436,9 @@ public partial class OperationShapeTests
 
     private static Diagnostic Finding(string rule, string message, string? advice = null) =>
         new(rule, Severity.Error, "20260101000000_First", message, advice, "https://example.com");
+
+    [GeneratedRegex("; column=other-[0-9a-f]{12}")]
+    private static partial Regex WithoutColumn();
 
     [GeneratedRegex("; message=[0-9a-f]{8}")]
     private static partial Regex WithoutMessage();

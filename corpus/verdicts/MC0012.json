@@ -1,0 +1,38 @@
+[
+  {
+    "rule": "MC0012",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AddCheckConstraintOperation; message=cba5f5f6; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "Both sources add a check constraint to an existing table, with no other algorithm. The lock matrix measured ALGORITHM=COPY with LOCK=SHARED for this on MySQL 8.4 and 9.7, so the table is copied and writes wait, and error 3819 when a row breaks the condition."
+  },
+  {
+    "rule": "MC0012",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AddCheckConstraintOperation; message=6304a700; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The examples add a validated check to tables that existed before the migration, without the option to skip the scan. The lock matrix measured an ACCESS EXCLUSIVE lock while every row is read."
+  },
+  {
+    "rule": "MC0012",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AddCheckConstraintOperation; message=32a2e1e2; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "Both examples add a check to an existing table, and the provider generates it with validation. The lock matrix measured a Sch-M lock where reads and writes wait while every row is read."
+  },
+  {
+    "rule": "MC0012",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AddCheckConstraintOperation; message=32a2e1e2; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "Both examples add a check to an existing table, and the provider generates it with validation. The lock matrix measured a Sch-M lock where reads and writes wait while every row is read."
+  }
+]

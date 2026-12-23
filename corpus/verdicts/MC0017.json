@@ -1,0 +1,74 @@
+[
+  {
+    "rule": "MC0017",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "CreateIndexOperation; columns=4; message=cea1baf3; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "All 4 examples are non-unique indexes with 4 key columns, so the count is right. The rest is the general guideline described in the rule document, and nothing in the sources contradicts it."
+  },
+  {
+    "rule": "MC0017",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "CreateIndexOperation; columns=4; message=cea1baf3; table=new",
+    "first": "True",
+    "second": "True",
+    "reason": "All 4 examples are non-unique indexes with 4 key columns, so the count is right. That the table is new does not matter, because the guideline is about the width of the index and not about locks."
+  },
+  {
+    "rule": "MC0017",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "CreateIndexOperation; columns=6; message=500dbf37; table=new",
+    "first": "True",
+    "second": "True",
+    "reason": "The only example is a non-unique index with 6 key columns, so the count is right. That the table is new does not matter, because the guideline is about the width of the index and not about locks."
+  },
+  {
+    "rule": "MC0017",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "CreateIndexOperation; columns=4; message=cea1baf3; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "The 8 examples are non-unique indexes with 4 key columns; included columns are not counted, so the number is right. The rest is the general guideline described in the rule document."
+  },
+  {
+    "rule": "MC0017",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "CreateIndexOperation; columns=4; message=cea1baf3; table=new",
+    "first": "True",
+    "second": "True",
+    "reason": "All 4 examples are non-unique indexes with 4 key columns, so the count is right. That the table is new does not matter, because the guideline is about the width of the index and not about locks."
+  },
+  {
+    "rule": "MC0017",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "CreateIndexOperation; columns=6; message=500dbf37; table=new",
+    "first": "True",
+    "second": "True",
+    "reason": "The only example is a non-unique index with 6 key columns, so the count is right. That the table is new does not matter, because the guideline is about the width of the index and not about locks."
+  },
+  {
+    "rule": "MC0017",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "CreateIndexOperation; columns=4; message=cea1baf3; table=new",
+    "first": "True",
+    "second": "True",
+    "reason": "All 4 examples are non-unique indexes with 4 key columns, so the count is right. That the table is new does not matter, because the guideline is about the width of the index and not about locks."
+  },
+  {
+    "rule": "MC0017",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "CreateIndexOperation; columns=4; message=cea1baf3; table=new",
+    "first": "True",
+    "second": "True",
+    "reason": "All 4 examples are non-unique indexes with 4 key columns, so the count is right. That the table is new does not matter, because the guideline is about the width of the index and not about locks."
+  }
+]

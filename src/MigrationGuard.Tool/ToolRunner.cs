@@ -157,28 +157,22 @@ internal static class ToolRunner
             return Fail(error, ex.Message);
         }
 
-        LoadedMigrations loaded = LoadedMigrations.Read(migrationTypes, config.Provider.ActiveProvider, baseline, released?.Ids);
+        var models = new ReleaseModelLoadContext(loadContext);
+        LoadedMigrations loaded = LoadedMigrations.Read(
+            migrationTypes, config.Provider.ActiveProvider, baseline, released?.Ids, type => models.Read(type.FullName!));
         string[] failures =
         [
             .. loaded.Failures.Select(failure => $"{failure.Migration.FullName}: {failure.Error.GetType().Name}: {failure.Error.Message}"),
         ];
         string? failureHint = loaded.Failures.Select(failure => DescribeMissingDependency(failure.Error)).FirstOrDefault(hint => hint is not null);
 
-        var models = new ReleaseModelLoadContext(loadContext);
         ReleaseContext? release = null;
         if (released is not null)
         {
             try
             {
                 release = ReleaseContext.Create(
-                    options.ReleaseRef!,
-                    released,
-                    config.Provider,
-                    migrationTypes,
-                    loaded,
-                    baseline,
-                    type => models.Read(type.FullName!),
-                    options.SourceSearchTimeout);
+                    options.ReleaseRef!, released, config.Provider, loaded, baseline, options.SourceSearchTimeout);
             }
             catch (Exception ex)
             {
@@ -190,14 +184,7 @@ internal static class ToolRunner
         try
         {
             ColumnsLeftBehind? leftBehind = ColumnsLeftBehind.Find(
-                config,
-                contextType,
-                targetAssembly,
-                migrationTypes,
-                loaded,
-                baseline,
-                released?.Ids,
-                type => models.Read(type.FullName!));
+                config, contextType, targetAssembly, loaded, baseline, released?.Ids);
             result = (analyzer ?? MigrationAnalyzer.CreateDefault())
                 .Analyze(
                     loaded.Migrations,

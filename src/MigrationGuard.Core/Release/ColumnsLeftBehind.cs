@@ -8,39 +8,32 @@ namespace MigrationGuard.Core.Release;
 /// <param name="Notes">What could not be judged, for the report.</param>
 internal sealed record ColumnsLeftBehind(IReadOnlyList<ColumnLeftBehind> Columns, IReadOnlyList<string> Notes)
 {
-    /// <param name="migrationTypes">All migrations of the context.</param>
-    /// <param name="loaded">The same, read with <paramref name="releasedIds"/> as released.</param>
+    /// <param name="loaded">All migrations of the context, read with <paramref name="releasedIds"/> as released.</param>
     /// <param name="baseline">Ids that are skipped.</param>
     /// <param name="releasedIds">Ids that the release has; null when there is none to compare with.</param>
-    /// <param name="readModel">Reads the model of a migration or of the snapshot with the EF Core that scaffolded it.</param>
     /// <returns>Null when the rule is turned off.</returns>
     public static ColumnsLeftBehind? Find(
         MigrationGuardConfiguration config,
         Type contextType,
         Assembly migrationsAssembly,
-        IReadOnlyList<Type> migrationTypes,
         LoadedMigrations loaded,
         IReadOnlySet<string> baseline,
-        IReadOnlySet<string>? releasedIds,
-        Func<Type, IReadOnlyList<ModelTable>> readModel)
+        IReadOnlySet<string>? releasedIds)
     {
         if (config.IsDisabled(RuleIds.MC0019))
             return null;
 
-        Dictionary<string, Type> types = migrationTypes
-            .DistinctBy(MigrationLoader.MigrationIdOf)
-            .ToDictionary(MigrationLoader.MigrationIdOf, StringComparer.Ordinal);
         MigrationInfo[] judged =
         [
             .. loaded.Migrations.Where(migration => !baseline.Contains(migration.Id) && releasedIds?.Contains(migration.Id) != true),
         ];
         return new LeftBehindFinder(
             config.Provider,
-            types.Keys,
+            loaded.Ids,
             judged,
-            () => readModel(FindSnapshot(migrationsAssembly, contextType)),
-            id => readModel(types[id]),
-            id => MigrationLoader.Read(types[id], config.Provider.ActiveProvider)).Find();
+            () => loaded.ReadModel(FindSnapshot(migrationsAssembly, contextType)),
+            loaded.ModelOf,
+            loaded.Get).Find();
     }
 
     private static Type FindSnapshot(Assembly assembly, Type contextType) =>

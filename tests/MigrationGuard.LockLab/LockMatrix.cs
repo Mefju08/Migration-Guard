@@ -59,6 +59,8 @@ public static class LockMatrix
         ("MC0019", "What two versions of an application can do with one table is measured apart: [two versions on one table](rolling-deployment.md)."),
     ];
 
+    internal static IEnumerable<string> RulesWithoutACase => NotInTheLab.Select(row => row.Rules);
+
     public static string Render(IReadOnlyList<Evidence> evidence, IReadOnlyList<TransactionEvidence> transactions)
     {
         var page = new StringBuilder(Intro);

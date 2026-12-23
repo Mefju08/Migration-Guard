@@ -1,0 +1,560 @@
+[
+  {
+    "rule": "MC0005",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=char(36); message=e813df59; table=existing; to=longtext",
+    "first": "True",
+    "second": "True",
+    "reason": "The table comes from an earlier migration. The MySQL manual (InnoDB online DDL operations) says a change of the data type only works with the COPY algorithm, rebuilds the table and blocks concurrent writes; a GUID stored as fixed text becomes a long text here."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=int; message=e813df59; table=existing; to=double",
+    "first": "True",
+    "second": "True",
+    "reason": "The table comes from an earlier migration. The MySQL manual (InnoDB online DDL operations) says a change of the data type only works with the COPY algorithm, rebuilds the table and blocks concurrent writes; a whole number becomes a double in every example."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=int; message=e813df59; table=existing; to=longtext",
+    "first": "True",
+    "second": "True",
+    "reason": "The table comes from an earlier migration. The MySQL manual (InnoDB online DDL operations) says a change of the data type only works with the COPY algorithm, rebuilds the table and blocks concurrent writes; a whole number becomes a long text here."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=longtext; message=e813df59; table=existing; to=varchar(128)",
+    "first": "True",
+    "second": "True",
+    "reason": "The table comes from an earlier migration. The MySQL manual (InnoDB online DDL operations) says a change of the data type only works with the COPY algorithm, rebuilds the table and blocks concurrent writes; every example really changes a long text to a text with a length, and nothing empties the table first."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=longtext; message=e813df59; table=existing; to=varchar(255)",
+    "first": "True",
+    "second": "True",
+    "reason": "The table comes from an earlier migration. The MySQL manual (InnoDB online DDL operations) says a change of the data type only works with the COPY algorithm, rebuilds the table and blocks concurrent writes; every example really changes a long text to a text with a length, and nothing empties the table first."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=longtext; message=e813df59; table=existing; to=varchar(3000)",
+    "first": "True",
+    "second": "True",
+    "reason": "The table comes from an earlier migration. The MySQL manual (InnoDB online DDL operations) says a change of the data type only works with the COPY algorithm, rebuilds the table and blocks concurrent writes; every example really changes a long text to a text with a length, and nothing empties the table first."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=longtext; message=e813df59; table=existing; to=varchar(34)",
+    "first": "True",
+    "second": "True",
+    "reason": "The table comes from an earlier migration. The MySQL manual (InnoDB online DDL operations) says a change of the data type only works with the COPY algorithm, rebuilds the table and blocks concurrent writes; every example really changes a long text to a text with a length, and nothing empties the table first."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=longtext; message=e813df59; table=existing; to=varchar(36)",
+    "first": "True",
+    "second": "True",
+    "reason": "The table comes from an earlier migration. The MySQL manual (InnoDB online DDL operations) says a change of the data type only works with the COPY algorithm, rebuilds the table and blocks concurrent writes; every example really changes a long text to a text with a length, and nothing empties the table first."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=longtext; message=e813df59; table=existing; to=varchar(50)",
+    "first": "True",
+    "second": "True",
+    "reason": "The table comes from an earlier migration. The MySQL manual (InnoDB online DDL operations) says a change of the data type only works with the COPY algorithm, rebuilds the table and blocks concurrent writes; every example really changes a long text to a text with a length, and nothing empties the table first."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=tinyint unsigned; message=e813df59; table=existing; to=smallint",
+    "first": "True",
+    "second": "True",
+    "reason": "The table comes from an earlier migration. The MySQL manual (InnoDB online DDL operations) says a change of the data type only works with the COPY algorithm, rebuilds the table and blocks concurrent writes; an unsigned one-byte number becomes a two-byte number here."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=varchar(2000); message=e813df59; table=existing; to=longtext",
+    "first": "True",
+    "second": "True",
+    "reason": "The table comes from an earlier migration. The MySQL manual (InnoDB online DDL operations) says a change of the data type only works with the COPY algorithm, rebuilds the table and blocks concurrent writes; a text with a length becomes a long text here, which is another type and not a longer length."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=varchar(255); message=e813df59; table=existing; to=longtext",
+    "first": "True",
+    "second": "True",
+    "reason": "The table comes from an earlier migration. The MySQL manual (InnoDB online DDL operations) says a change of the data type only works with the COPY algorithm, rebuilds the table and blocks concurrent writes; a text with a length becomes a long text here, which is another type and not a longer length."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=varchar(255); message=e813df59; table=existing; to=varchar(50)",
+    "first": "True",
+    "second": "True",
+    "reason": "The column gets shorter on an existing table. The lock matrix measured a shorter varchar on MySQL as a table copy where writes wait, and the MySQL manual says the same."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=varchar(256); message=e813df59; table=existing; to=longtext",
+    "first": "True",
+    "second": "True",
+    "reason": "The table comes from an earlier migration. The MySQL manual (InnoDB online DDL operations) says a change of the data type only works with the COPY algorithm, rebuilds the table and blocks concurrent writes; a text with a length becomes a long text here, which is another type and not a longer length."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=varchar(50); message=e813df59; table=existing; to=varchar(300)",
+    "first": "True",
+    "second": "True",
+    "reason": "The length grows from 50 to 300 characters. With utf8mb4 this crosses 255 bytes, and the lock matrix measured such a growth as a table copy where writes wait; even with one byte per character it crosses the limit."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=character varying(20); message=e8c68bc3; table=existing; to=character varying(10) by default",
+    "first": "True",
+    "second": "True",
+    "reason": "The limit of the text becomes smaller on an existing table. The lock matrix measured a shorter character varying on PostgreSQL as a rewrite under ACCESS EXCLUSIVE."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=character varying(256); message=e8c68bc3; table=existing; to=character varying(64)",
+    "first": "True",
+    "second": "True",
+    "reason": "The limit of the text becomes smaller on an existing table. The lock matrix measured a shorter character varying on PostgreSQL as a rewrite under ACCESS EXCLUSIVE."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=character varying; message=e8c68bc3; table=existing; to=character varying(100)",
+    "first": "True",
+    "second": "True",
+    "reason": "The column had no length limit and gets one, on an existing table. The lock matrix measured the equal case, text to a limited character varying, as a rewrite under ACCESS EXCLUSIVE; the PostgreSQL release notes free only a longer or removed limit."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=character varying; message=e8c68bc3; table=existing; to=character varying(128)",
+    "first": "True",
+    "second": "True",
+    "reason": "The column had no length limit and gets one, on an existing table. The lock matrix measured the equal case, text to a limited character varying, as a rewrite under ACCESS EXCLUSIVE; the PostgreSQL release notes free only a longer or removed limit."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=character varying; message=e8c68bc3; table=existing; to=character varying(32)",
+    "first": "True",
+    "second": "True",
+    "reason": "The column had no length limit and gets one, on an existing table. The lock matrix measured the equal case, text to a limited character varying, as a rewrite under ACCESS EXCLUSIVE; the PostgreSQL release notes free only a longer or removed limit."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=character varying; message=e8c68bc3; table=existing; to=character varying(320)",
+    "first": "True",
+    "second": "True",
+    "reason": "The column had no length limit and gets one, on an existing table. The lock matrix measured the equal case, text to a limited character varying, as a rewrite under ACCESS EXCLUSIVE; the PostgreSQL release notes free only a longer or removed limit."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=character varying; message=e8c68bc3; table=existing; to=character varying(40)",
+    "first": "True",
+    "second": "True",
+    "reason": "The column had no length limit and gets one, on an existing table. The lock matrix measured the equal case, text to a limited character varying, as a rewrite under ACCESS EXCLUSIVE; the PostgreSQL release notes free only a longer or removed limit."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=character varying; message=e8c68bc3; table=existing; to=character varying(64)",
+    "first": "True",
+    "second": "True",
+    "reason": "The column had no length limit and gets one, on an existing table. The lock matrix measured the equal case, text to a limited character varying, as a rewrite under ACCESS EXCLUSIVE; the PostgreSQL release notes free only a longer or removed limit."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=date; message=e8c68bc3; table=existing; to=timestamp with time zone",
+    "first": "True",
+    "second": "True",
+    "reason": "A date becomes a timestamp with time zone on an existing table. The types are not binary coercible, so by the PostgreSQL documentation of ALTER TABLE the table is rewritten, under ACCESS EXCLUSIVE and with any session time zone."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=text; message=e8c68bc3; table=existing; to=character varying(10)",
+    "first": "True",
+    "second": "True",
+    "reason": "An unlimited text on an existing table gets a length limit. The lock matrix measured exactly this change on PostgreSQL as a rewrite under ACCESS EXCLUSIVE, and nothing in the migrations avoids it."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=text; message=e8c68bc3; table=existing; to=character varying(16)",
+    "first": "True",
+    "second": "True",
+    "reason": "An unlimited text on an existing table gets a length limit. The lock matrix measured exactly this change on PostgreSQL as a rewrite under ACCESS EXCLUSIVE, and nothing in the migrations avoids it."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=text; message=e8c68bc3; table=existing; to=character varying(25)",
+    "first": "True",
+    "second": "True",
+    "reason": "An unlimited text on an existing table gets a length limit. The lock matrix measured exactly this change on PostgreSQL as a rewrite under ACCESS EXCLUSIVE, and nothing in the migrations avoids it."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=text; message=e8c68bc3; table=existing; to=character varying(250) by default",
+    "first": "True",
+    "second": "True",
+    "reason": "The new type is not named, but the length of 250 gives a limited character varying in Npgsql, and the old type is unlimited text. The lock matrix measured this change as a rewrite under ACCESS EXCLUSIVE."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=text; message=e8c68bc3; table=existing; to=character varying(255)",
+    "first": "True",
+    "second": "True",
+    "reason": "An unlimited text on an existing table gets a length limit. The lock matrix measured exactly this change on PostgreSQL as a rewrite under ACCESS EXCLUSIVE, and nothing in the migrations avoids it."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=text; message=e8c68bc3; table=existing; to=character varying(3000)",
+    "first": "True",
+    "second": "True",
+    "reason": "An unlimited text on an existing table gets a length limit. The lock matrix measured exactly this change on PostgreSQL as a rewrite under ACCESS EXCLUSIVE, and nothing in the migrations avoids it."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=text; message=e8c68bc3; table=existing; to=character varying(34)",
+    "first": "True",
+    "second": "True",
+    "reason": "An unlimited text on an existing table gets a length limit. The lock matrix measured exactly this change on PostgreSQL as a rewrite under ACCESS EXCLUSIVE, and nothing in the migrations avoids it."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=text; message=e8c68bc3; table=existing; to=character varying(4)",
+    "first": "True",
+    "second": "True",
+    "reason": "An unlimited text on an existing table gets a length limit. The lock matrix measured exactly this change on PostgreSQL as a rewrite under ACCESS EXCLUSIVE, and nothing in the migrations avoids it."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=text; message=e8c68bc3; table=existing; to=character varying(4096)",
+    "first": "True",
+    "second": "True",
+    "reason": "An unlimited text on an existing table gets a length limit. The lock matrix measured exactly this change on PostgreSQL as a rewrite under ACCESS EXCLUSIVE, and nothing in the migrations avoids it."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=text; message=e8c68bc3; table=existing; to=character varying(50)",
+    "first": "True",
+    "second": "True",
+    "reason": "An unlimited text on an existing table gets a length limit. The lock matrix measured exactly this change on PostgreSQL as a rewrite under ACCESS EXCLUSIVE, and nothing in the migrations avoids it."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=text; message=e8c68bc3; table=existing; to=character varying(64)",
+    "first": "True",
+    "second": "True",
+    "reason": "An unlimited text on an existing table gets a length limit. The lock matrix measured exactly this change on PostgreSQL as a rewrite under ACCESS EXCLUSIVE, and nothing in the migrations avoids it."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=timestamp with time zone; message=e8c68bc3; table=existing; to=date",
+    "first": "True",
+    "second": "True",
+    "reason": "A timestamp with time zone becomes a date on existing tables in both examples. The stored value changes, so by the PostgreSQL documentation of ALTER TABLE the table is rewritten under ACCESS EXCLUSIVE."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=timestamp without time zone; message=8a7bf374; table=existing; to=timestamp with time zone",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured no rewrite with a UTC session and a rewrite with another zone, under ACCESS EXCLUSIVE, which is what the message says. The two migrations of the eight examples do not set the time zone themselves."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; from=uuid; message=e8c68bc3; table=existing; to=text",
+    "first": "True",
+    "second": "True",
+    "reason": "A uuid becomes text on an existing table in both examples. The types are not binary coercible, so by the PostgreSQL documentation of ALTER TABLE the table is rewritten under ACCESS EXCLUSIVE."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; column=other-db52d647a27b; from=nvarchar(max); message=3a7e38b8; table=existing; to=not named, string",
+    "first": "True",
+    "second": "True",
+    "reason": "The model after the migration gives the column a limited length of 450 because it joins the primary key, and an earlier migration created it with unlimited length. The lock matrix measured this class of change (unlimited to limited nvarchar) as a rewrite under a Sch-M lock that blocks reads and writes."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; from=datetime2; message=3a7e38b8; table=existing; to=datetimeoffset",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (datetime2 to datetimeoffset)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; from=int; message=3a7e38b8; table=existing; to=decimal(18,2)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (int to decimal)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; from=int; message=3a7e38b8; table=existing; to=float",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (int to float)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; from=nvarchar(50); message=3a7e38b8; table=existing; to=nvarchar(20)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (nvarchar to a shorter nvarchar)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; from=nvarchar(81); message=3a7e38b8; table=existing; to=nvarchar(51)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (nvarchar to a shorter nvarchar)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; from=nvarchar(max); message=3a7e38b8; table=existing; to=nvarchar(13)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (nvarchar(max) to nvarchar with a length)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; from=nvarchar(max); message=3a7e38b8; table=existing; to=nvarchar(20)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (nvarchar(max) to nvarchar with a length)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; from=nvarchar(max); message=3a7e38b8; table=existing; to=nvarchar(2048)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (nvarchar(max) to nvarchar with a length)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; from=nvarchar(max); message=3a7e38b8; table=existing; to=nvarchar(21)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (nvarchar(max) to nvarchar with a length)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; from=nvarchar(max); message=3a7e38b8; table=existing; to=nvarchar(25)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (nvarchar(max) to nvarchar with a length)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; from=nvarchar(max); message=3a7e38b8; table=existing; to=nvarchar(450)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (nvarchar(max) to nvarchar with a length)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; column=other-db52d647a27b; from=nvarchar(max); message=83f22fe9; table=existing; to=not named, string",
+    "first": "True",
+    "second": "True",
+    "reason": "Same fact as for the other edition: the model after the migration has a limited length of 450, before it was unlimited. The lock matrix shows a rewrite under a Sch-M lock that blocks reads and writes on SQL Server 2017 to 2025, without a difference between editions."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; from=datetime2; message=83f22fe9; table=existing; to=datetimeoffset",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (datetime2 to datetimeoffset)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; from=int; message=83f22fe9; table=existing; to=decimal(18,2)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (int to decimal)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; from=int; message=83f22fe9; table=existing; to=float",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (int to float)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; from=nvarchar(50); message=83f22fe9; table=existing; to=nvarchar(20)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (nvarchar to a shorter nvarchar)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; from=nvarchar(81); message=83f22fe9; table=existing; to=nvarchar(51)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (nvarchar to a shorter nvarchar)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; from=nvarchar(max); message=83f22fe9; table=existing; to=nvarchar(13)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (nvarchar(max) to nvarchar with a length)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; from=nvarchar(max); message=83f22fe9; table=existing; to=nvarchar(20)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (nvarchar(max) to nvarchar with a length)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; from=nvarchar(max); message=83f22fe9; table=existing; to=nvarchar(2048)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (nvarchar(max) to nvarchar with a length)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; from=nvarchar(max); message=83f22fe9; table=existing; to=nvarchar(21)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (nvarchar(max) to nvarchar with a length)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; from=nvarchar(max); message=83f22fe9; table=existing; to=nvarchar(25)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (nvarchar(max) to nvarchar with a length)."
+  },
+  {
+    "rule": "MC0005",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; from=nvarchar(max); message=83f22fe9; table=existing; to=nvarchar(450)",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured this change on SQL Server 2022 as a rewrite of the table under Sch-M, where reads and writes wait; the examples change existing tables and do not use an online operation (nvarchar(max) to nvarchar with a length)."
+  }
+]

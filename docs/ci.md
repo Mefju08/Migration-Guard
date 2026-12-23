@@ -1,7 +1,7 @@
 # Reports for CI
 
 `migration-check` can print its findings as annotations and write several reports in one run. `--report` and the formats
-`github`, `azure` and `markdown` are newer than version 0.6.0.
+`github`, `azure` and `markdown` need version 0.8.0 or later.
 
 | Option | What it does |
 |---|---|

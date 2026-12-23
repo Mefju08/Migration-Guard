@@ -1,0 +1,137 @@
+[
+  {
+    "rule": "MC0004",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AlterColumnOperation; check=no; message=31a76ae4; table=existing; type=changed",
+    "first": "True",
+    "second": "True",
+    "reason": "The migration makes an existing nullable text column required and changes it from a long text type to a limited one in one statement. The lock matrix measured this on MySQL 8.4 as a table copy that lets others read but blocks writes."
+  },
+  {
+    "rule": "MC0004",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "AlterColumnOperation; check=no; message=81ec2643; table=existing; type=same",
+    "first": "True",
+    "second": "True",
+    "reason": "Read all migrations of both projects: the columns exist, are nullable before and required after, and type, character set and collation stay the same. The lock matrix measured this on MySQL 8.4 as an in-place rebuild with reads and writes running."
+  },
+  {
+    "rule": "MC0004",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "AlterColumnOperation; check=no; message=fee0573a; table=existing; type=same",
+    "first": "True",
+    "second": "True",
+    "reason": "Every example sets NOT NULL on a column of an existing table with no validated check before it; the matrix shows ACCESS EXCLUSIVE and every row read. About twenty examples repeat a change of an earlier migration, but they carry a default, and the matrix measured for PostgreSQL 15 and 16 that the provider's backfill then still reads every row under ACCESS EXCLUSIVE."
+  },
+  {
+    "rule": "MC0004",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; check=no; message=4f2806fb; table=existing; type=changed",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured Sch-M, waiting reads and writes, and work that grows with the table for this operation on SQL Server 2022 in both editions. The column is added to an existing table, filled for the old rows and then made not nullable, so all existing rows are checked. In fact its type stays the same."
+  },
+  {
+    "rule": "MC0004",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; check=no; message=4f2806fb; table=existing; type=not named",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured Sch-M, waiting reads and writes, and work that grows with the table for this operation on SQL Server 2022 in both editions. I read all migrations of this shape: every column belongs to a table that existed before and that the migration does not empty; that the type is not named does not matter for the check of the rows."
+  },
+  {
+    "rule": "MC0004",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; check=no; message=4f2806fb; table=existing; type=same",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured Sch-M, waiting reads and writes, and work that grows with the table for this operation on SQL Server 2022 in both editions. The examples from four projects change nullable columns of existing tables, and none of them empties the table first or uses an online operation."
+  },
+  {
+    "rule": "MC0004",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; check=other-1d11ff07858d; message=4f2806fb; table=existing; type=same",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured Sch-M, waiting reads and writes, and work that grows with the table for this operation on SQL Server 2022 in both editions. The earlier script has a not-null condition only in a filter of its data changes, not as a constraint, and the changed tables exist and keep their rows."
+  },
+  {
+    "rule": "MC0004",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; check=other-4c700f75b014; message=4f2806fb; table=existing; type=same",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured Sch-M, waiting reads and writes, and work that grows with the table for this operation on SQL Server 2022 in both editions. The earlier condition is only a filter of a data copy, not a constraint, so nothing saves the check of every row of the existing table."
+  },
+  {
+    "rule": "MC0004",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "AlterColumnOperation; check=other-dfb4e871d672; message=4f2806fb; table=existing; type=same",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured Sch-M, waiting reads and writes, and work that grows with the table for this operation on SQL Server 2022 in both editions. The new columns are added to an existing table and filled from another one before the change; the earlier condition is only a filter in that script, so all rows are still checked."
+  },
+  {
+    "rule": "MC0004",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; check=no; message=65a5deea; table=existing; type=changed",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured Sch-M, waiting reads and writes, and work that grows with the table for this operation on SQL Server 2022 in both editions. The column is added to an existing table, filled for the old rows and then made not nullable, so all existing rows are checked. In fact its type stays the same."
+  },
+  {
+    "rule": "MC0004",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; check=no; message=65a5deea; table=existing; type=not named",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured Sch-M, waiting reads and writes, and work that grows with the table for this operation on SQL Server 2022 in both editions. I read all migrations of this shape: every column belongs to a table that existed before and that the migration does not empty; that the type is not named does not matter for the check of the rows."
+  },
+  {
+    "rule": "MC0004",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; check=no; message=65a5deea; table=existing; type=same",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured Sch-M, waiting reads and writes, and work that grows with the table for this operation on SQL Server 2022 in both editions. The examples from four projects change nullable columns of existing tables, and none of them empties the table first or uses an online operation."
+  },
+  {
+    "rule": "MC0004",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; check=other-1d11ff07858d; message=65a5deea; table=existing; type=same",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured Sch-M, waiting reads and writes, and work that grows with the table for this operation on SQL Server 2022 in both editions. The earlier script has a not-null condition only in a filter of its data changes, not as a constraint, and the changed tables exist and keep their rows."
+  },
+  {
+    "rule": "MC0004",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; check=other-4c700f75b014; message=65a5deea; table=existing; type=same",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured Sch-M, waiting reads and writes, and work that grows with the table for this operation on SQL Server 2022 in both editions. The earlier condition is only a filter of a data copy, not a constraint, so nothing saves the check of every row of the existing table."
+  },
+  {
+    "rule": "MC0004",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "AlterColumnOperation; check=other-dfb4e871d672; message=65a5deea; table=existing; type=same",
+    "first": "True",
+    "second": "True",
+    "reason": "The lock matrix measured Sch-M, waiting reads and writes, and work that grows with the table for this operation on SQL Server 2022 in both editions. The new columns are added to an existing table and filled from another one before the change; the earlier condition is only a filter in that script, so all rows are still checked."
+  }
+]

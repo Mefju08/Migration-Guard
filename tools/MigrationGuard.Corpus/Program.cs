@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace MigrationGuard.Corpus;
@@ -15,6 +16,8 @@ internal static class Program
           analyzed <manifest.json> <directory with results> <project>    exit code 0 when every DbContext was analyzed
           report <manifest.json> <directory with results> <directory with verdicts>
                                                                          prints Markdown when every shape has a verdict
+          sample <manifest.json> <directory with results> <directory with verdicts> <size> <seed>
+                                                                         prints random verdicts for a person to check
         """;
 
     private static int Main(string[] args)
@@ -44,6 +47,12 @@ internal static class Program
 
                 case ["report", var manifest, var directory, var verdicts]:
                     Console.Write(CorpusReport.Render(Manifest.Load(manifest), directory, Verdicts.Load(verdicts)));
+                    return 0;
+
+                case ["sample", var manifest, var directory, var verdicts, var size, var seed]
+                    when int.TryParse(size, NumberStyles.None, CultureInfo.InvariantCulture, out int count)
+                    && int.TryParse(seed, NumberStyles.None, CultureInfo.InvariantCulture, out int number):
+                    Console.Write(CorpusReport.RenderSample(Manifest.Load(manifest), directory, Verdicts.Load(verdicts), count, number));
                     return 0;
 
                 default:

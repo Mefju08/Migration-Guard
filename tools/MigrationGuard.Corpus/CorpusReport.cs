@@ -15,6 +15,48 @@ internal static class CorpusReport
 
     public static string Render(Manifest manifest, string resultsDirectory, Verdicts verdicts)
     {
+        var (contexts, findings) = Read(manifest, resultsDirectory, verdicts);
+        var page = new StringBuilder();
+        Introduction(page, contexts.DistinctBy(c => c.Project).Count());
+        Rules(page, findings, verdicts);
+        AllDatabases(page, findings);
+        Projects(page, contexts, findings, verdicts);
+        RawSql(page, contexts);
+        ForeignKeysOfNewTables(page, contexts);
+        Shapes(page, findings, verdicts);
+        return page.ToString();
+    }
+
+    /// <summary>Verdicts drawn at random, for a person to check. The order is the one of the hashes and not of
+    /// <see cref="Random"/>, whose numbers for a seed can change with the version of .NET.</summary>
+    public static string RenderSample(Manifest manifest, string resultsDirectory, Verdicts verdicts, int size, int seed)
+    {
+        // The readers saw a shape once for all editions, so editions with the same verdict are one question.
+        var rows = Read(manifest, resultsDirectory, verdicts).Findings.GroupByShape()
+            .Select(shape => (Finding: shape.First(), Verdict: verdicts.Find(shape.First())!))
+            .GroupBy(shape => shape.Verdict with { Edition = null })
+            .Select(editions => (editions.First().Finding, Verdict: editions.Key, Editions: string.Join(", ", editions.Select(e => e.Verdict.Edition ?? "-"))))
+            .ToList();
+        var page = new StringBuilder();
+        page.Append("# Sample of the verdicts\n\n");
+        page.Append($"{Math.Min(size, rows.Count)} of the {rows.Count} verdicts of the [corpus report](corpus-report.md), drawn with the seed {seed}. A person checks them, ");
+        page.Append("because both readings behind a verdict were made by a language model. ");
+        page.Append("[corpus/README.md](../../corpus/README.md) says what a verdict means. Editions with the same verdict are one row.\n\n");
+        page.Append("| No. | Rule | Database | Edition | Shape | Verdict | Reason | Example | Correct? |\n|---|---|---|---|---|---|---|---|---|\n");
+        var sample = rows.OrderBy(row => OperationShape.Digest(
+            $"{seed} {row.Verdict.Rule} {row.Verdict.Engine} {row.Editions} {row.Verdict.Shape}", 64), StringComparer.Ordinal);
+        foreach (var (index, (finding, verdict, editions)) in sample.Take(size).Index())
+        {
+            Row(page, Number(index + 1), verdict.Rule, verdict.Engine, editions, Code(verdict.Shape),
+                verdict.Result.ToString(), Text(verdict.Reason), $"[source]({Address(finding)})", "");
+        }
+
+        return page.ToString();
+    }
+
+    private static (IReadOnlyList<(CorpusProject Project, ContextResult Result)> Contexts, IReadOnlyList<CountedFinding> Findings) Read(
+        Manifest manifest, string resultsDirectory, Verdicts verdicts)
+    {
         (CorpusProject Project, IReadOnlyList<ContextResult> Contexts)[] projects =
         [
             .. manifest.Projects.Where(project => project.Status == "included")
@@ -28,15 +70,7 @@ internal static class CorpusReport
             [.. projects.SelectMany(p => p.Contexts.Select(context => (p.Project, context)))];
         IReadOnlyList<CountedFinding> findings = CountedFinding.Of(contexts);
         RequireVerdicts(findings, verdicts);
-
-        var page = new StringBuilder();
-        Introduction(page, projects.Length);
-        Rules(page, findings, verdicts);
-        AllDatabases(page, findings);
-        Projects(page, contexts, findings, verdicts);
-        RawSql(page, contexts);
-        Shapes(page, findings, verdicts);
-        return page.ToString();
+        return (contexts, findings);
     }
 
     private static void RequireVerdicts(IReadOnlyList<CountedFinding> findings, Verdicts verdicts)
@@ -61,7 +95,14 @@ internal static class CorpusReport
         page.Append("random, so the numbers describe them and not all EF Core projects. Both readings behind every verdict were made by a ");
         page.Append("language model; no person has checked them.\n\n");
         page.Append("Generated from the results of `corpus.yml` and from `corpus/verdicts/`; do not edit it. ");
-        page.Append("[corpus/README.md](../../corpus/README.md) says what a verdict means and how to run the corpus.\n");
+        page.Append("[corpus/README.md](../../corpus/README.md) says what a verdict means and how to run the corpus.\n\n");
+        page.Append("Some shapes were split after the first readings, because both readers said that one shape covered true and false findings. ");
+        page.Append("The new shapes were read again by others. The split alone, with the same rules and findings, changed the share of findings that are not true: ");
+        page.Append("MC0004 on PostgreSQL 0% to 100%; MC0005 on SQL Server 41.7% to 38.9%; ");
+        page.Append("MC0007 on PostgreSQL 43.1% to 9.5% and on SQL Server 46.6% to 6.8% (MySQL stayed at 36.2%); ");
+        page.Append("MC0008 on MySQL 14.2% to 3.5%, on PostgreSQL 27.2% to 18.4% and on SQL Server 22.7% to 18.1%; ");
+        page.Append("MC0009 on MySQL 43.8% to 31.3%, on PostgreSQL 53.7% to 51.2% and on SQL Server 42.9% to 38.1%. ");
+        page.Append("After that the rules themselves were corrected and no shape was split again, so the numbers below show both.\n");
     }
 
     private static void Rules(StringBuilder page, IReadOnlyList<CountedFinding> findings, Verdicts verdicts)
@@ -123,7 +164,7 @@ internal static class CorpusReport
 
     private static void RawSql(StringBuilder page, IReadOnlyList<(CorpusProject Project, ContextResult Result)> contexts)
     {
-        page.Append("\n## Raw SQL\n\nThe rules look for a few statements in raw SQL and do not understand it. \"Not analyzed\" is what MC0010 reports; the rest consists of statements that the tool itself recommends.\n\n");
+        page.Append("\n## Raw SQL\n\nThe rules look for a few statements in raw SQL and do not understand it. \"Not analyzed\" is what MC0010 reports; the rest consists of statements that the tool itself recommends. An online statement for SQL Server is recognized only for an edition that has it; the numbers are for Enterprise.\n\n");
         page.Append("| Project | DbContext | Database | Migrations | With raw SQL | Operations | Raw SQL | Recognized | Not analyzed |\n|---|---|---|---|---|---|---|---|---|\n");
         foreach ((CorpusProject project, ContextResult context) in contexts)
             Add([Code(project.Name), Code(context.Context), context.Engine], context.Migrations);
@@ -139,6 +180,19 @@ internal static class CorpusReport
                 .. names, Number(migrations.Count), Share(migrations.Count(migration => migration.Operations.Any(IsSql)), migrations.Count),
                 Number(operations), Share(sql, operations), Share(sql - unanalyzed, operations), Share(unanalyzed, operations),
             ]);
+        }
+    }
+
+    private static void ForeignKeysOfNewTables(StringBuilder page, IReadOnlyList<(CorpusProject Project, ContextResult Result)> contexts)
+    {
+        page.Append("\n## Foreign keys of new tables\n\nA foreign key from a table of the same migration locks the existing table it points to, but only for a moment, and no database has a lighter way. MC0006 does not report it; this is how often that happens.\n\n");
+        page.Append("| Database | Projects | Migrations | With such a key | Keys |\n|---|---|---|---|---|\n");
+        foreach (var engine in contexts.GroupBy(c => c.Result.Engine).OrderBy(group => group.Key, StringComparer.Ordinal))
+        {
+            var migrations = engine.SelectMany(c => c.Result.Migrations.Select(migration => (c.Project, Migration: migration))).ToArray();
+            var withKey = migrations.Where(m => m.Migration.ForeignKeysOfNewTables > 0).ToArray();
+            Row(page, engine.Key, Number(withKey.Select(m => m.Project).Distinct().Count()), Number(migrations.Length),
+                Share(withKey.Length, migrations.Length), Number(withKey.Sum(m => m.Migration.ForeignKeysOfNewTables)));
         }
     }
 

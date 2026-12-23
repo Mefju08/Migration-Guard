@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
+using MigrationGuard.Core.Release;
 
 namespace MigrationGuard.Core;
 
@@ -65,8 +66,8 @@ public static class MigrationLoader
 
     /// <summary>
     /// The migration id of a type, read from its <c>[Migration]</c> attribute (falling back to the type
-    /// name) — WITHOUT instantiating it. Lets callers check the baseline before deciding whether to
-    /// instantiate, so a baselined migration whose dependencies cannot be resolved is never read.
+    /// name) — WITHOUT instantiating it. Lets callers check the baseline first, so a baselined migration whose
+    /// dependencies cannot be resolved never fails the run.
     /// </summary>
     public static string MigrationIdOf(Type migrationType)
     {
@@ -75,13 +76,18 @@ public static class MigrationLoader
     }
 
     /// <summary>Instantiates one migration and reads its operation model via <paramref name="activeProvider"/>.</summary>
-    public static MigrationInfo Read(Type migrationType, string activeProvider)
+    public static MigrationInfo Read(Type migrationType, string activeProvider) =>
+        Read(migrationType, activeProvider, MigrationModelReader.Read);
+
+    /// <param name="readModel">Reads the model of a migration with the EF Core it was scaffolded with. Called only when a
+    /// rule needs what the operations do not say.</param>
+    internal static MigrationInfo Read(
+        Type migrationType, string activeProvider, Func<Type, IReadOnlyList<ModelTable>> readModel)
     {
         ArgumentNullException.ThrowIfNull(migrationType);
         ArgumentNullException.ThrowIfNull(activeProvider);
 
-        var migration = (Migration)Activator.CreateInstance(migrationType)!;
-        migration.ActiveProvider = activeProvider;
+        Migration migration = Instantiate(migrationType, activeProvider);
         (IReadOnlyList<MigrationOperation> upOperations, IReadOnlyDictionary<MigrationOperation, SourceLocation> locations) =
             UpMethod.Run(migration);
 
@@ -95,7 +101,51 @@ public static class MigrationLoader
             ReferencedVersion(references, activeProvider),
             UpMethod.FirstLine(migrationType),
             locations,
-            ReferencedVersion(references, "Microsoft.EntityFrameworkCore.Relational"));
+            EfCoreVersionOf(references))
+        {
+            ReadTargetModel = () => readModel(migrationType),
+        };
+    }
+
+    /// <summary>
+    /// Reads a migration that is not judged, only for what it says about the columns that a later one changes. One that
+    /// cannot be read has no operations, which makes the history before it unknown: skipping a migration never fails
+    /// the run (ADR-002).
+    /// </summary>
+    public static MigrationInfo ReadSkipped(Type migrationType, string activeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(migrationType);
+        ArgumentNullException.ThrowIfNull(activeProvider);
+
+        try
+        {
+            return ReadHistory(migrationType, activeProvider, MigrationModelReader.Read);
+        }
+        catch (Exception)
+        {
+            return new MigrationInfo(MigrationIdOf(migrationType), [], []);
+        }
+    }
+
+    /// <summary>Only what <c>Up</c> does. Throws when the migration cannot be read.</summary>
+    /// <param name="readModel">As for <see cref="Read(Type, string, Func{Type, IReadOnlyList{ModelTable}})"/>.</param>
+    internal static MigrationInfo ReadHistory(
+        Type migrationType, string activeProvider, Func<Type, IReadOnlyList<ModelTable>> readModel) =>
+        new(
+            MigrationIdOf(migrationType),
+            Instantiate(migrationType, activeProvider).UpOperations,
+            [],
+            // One that the release does not have can share the transaction of a judged one.
+            efCoreVersion: EfCoreVersionOf(migrationType.Assembly.GetReferencedAssemblies()))
+        {
+            ReadTargetModel = () => readModel(migrationType),
+        };
+
+    private static Migration Instantiate(Type migrationType, string activeProvider)
+    {
+        var migration = (Migration)Activator.CreateInstance(migrationType)!;
+        migration.ActiveProvider = activeProvider;
+        return migration;
     }
 
     /// <summary>
@@ -123,6 +173,9 @@ public static class MigrationLoader
     private static bool IsThrownBy(Migration migration, Exception ex) =>
         ex is not (TypeLoadException or MissingMemberException or IOException or BadImageFormatException or TypeInitializationException)
         && ex.TargetSite?.Module.Assembly == migration.GetType().Assembly;
+
+    private static Version? EfCoreVersionOf(AssemblyName[] references) =>
+        ReferencedVersion(references, "Microsoft.EntityFrameworkCore.Relational");
 
     private static Version? ReferencedVersion(AssemblyName[] references, string name) =>
         references

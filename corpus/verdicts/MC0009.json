@@ -1,0 +1,929 @@
+[
+  {
+    "rule": "MC0009",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-040a1adb2f71; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up copies the sweep dates from an old journal table into a new column and then drops that table. Down recreates the journal table empty and drops the column without copying anything back, so the dates are gone after a rollback."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-2a5a2e558abc; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up fills a new column from two older columns, and Down only drops that column. The filled values are discarded with nothing copied back; the older columns stay, so only a second run of Up could rebuild them (this is the case the rule page describes)."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-4e9fc7ba1716; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up sets a new mode column for the rows that match a condition on an existing count, and Down only drops that column. The filled values are discarded; the count they came from stays in the table."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-a96298ee9e62; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up writes one constant into a new column for every existing row, and Down only drops that column, so the filled values are discarded. The value is a constant, so little information is lost, but the statement of the message holds."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-b6b5f50c3335; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The reported update sets a new flag from an existing mode column, and Down drops that flag column without copying anything back. The mode column stays, so the values could only come back by running Up again."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-dc077dd328f4; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The reported update marks all existing rows in a new flag column, and Down drops that column in the same table without keeping the values. After a rollback the mark that separated old rows from newer ones is gone."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-e81bf0cfd56e; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up fills a new sort column from an existing text number, and Down only drops the new column. The filled values are discarded; the source column stays."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-ed558dc17d3a; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up copies a scheduled date into a new notification date column, and Down only drops the new column. The filled values are discarded; the scheduled date stays."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-f81cb6e4d2e9; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up fills a new mode column from an existing flag, and Down only drops the new column. The filled values are discarded; the old flag stays in the table."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "UpdateDataOperation; down=other-064839b50a92; message=9301a77f; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "Up writes meaningful property names into a column it has just added, for 38 existing rows, and Down drops that column without saving them. Down restores only the other changed columns."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "UpdateDataOperation; down=other-65aa24ccf0f3; message=9301a77f; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "Up adds two columns to existing tables and writes values other than the default into them for several rows. Down drops both columns and copies nothing back, so the values are lost on a rollback; only running Up again recreates them."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-049689be143a; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up computes a reminder date for existing rows into a new column, and Down drops that column without keeping the values. The period and trial dates it was computed from stay."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-04b89d6b3d20; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The reported update fills a new visibility flag from an existing flag, and Down drops the new column without copying it back. The source flag stays, but the filled values are discarded."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-0f2db976a373; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up adds a status column to an existing table and then sets one agreement to the inactive status with raw SQL. Down drops that column without copying the value anywhere. It does revert the other update, but not this one."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-1cb733fb5ae0; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up fills a new type column with one constant for all existing rows, and Down drops that column. The filled values are discarded, although a constant is easy to write again; the audit columns set by the same update stay."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-242c68be241b; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up copies the sweep dates from an old journal table into a new column and then drops that table. Down recreates the journal table empty and drops the column without copying anything back, so the dates are gone after a rollback."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-2791d4ddc1ca; message=fc205ac1",
+    "first": "True",
+    "second": "True",
+    "reason": "Up copies account and role data into new tables and columns. Down copies most of it back, but leaves out the last editor of the user roles before it drops the new role table, and its update of the service accounts does not match the rows to their own source, so values get lost."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-378fcfdf3241; message=fc205ac1",
+    "first": "False",
+    "second": "False",
+    "reason": "The two updates in Up only renumber the type of process steps. Down inserts the old types again and maps both numbers back before it deletes the new types, so the updated rows survive. The other things Down drops were not filled by the updates."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-37d647ef95f8; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The reported update targets a new owner column, and Down drops that column without saving it. The reported statement itself matches no rows, because the new type column still has its default, but a later update in Up fills the same owner column and also a type column, and those values are discarded."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-38e7b8780fad; message=fc205ac1",
+    "first": "False",
+    "second": "False",
+    "reason": "The only data change of Up fills the owner in an existing column of the identity providers. Down does not touch that table; it drops views, functions, a new audit table and two new columns that Up never filled. Nothing that Up wrote is lost."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-48a5c3fe0ad4; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up copies the party of each dialog into a new column of the search table, and Down drops that column. The copied values are discarded; the original stays in the dialog table, so they could be copied again."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-597b2ea1b76e; message=fc205ac1",
+    "first": "False",
+    "second": "True",
+    "reason": "The readings differ. False: Up moves the link between applications and process steps into new columns, and the service types into a new table. Down recreates both old tables and copies the links back before it drops the new ones. Apart from generated keys and a derived flag, it removes only step rows and lookup rows that Up itself had added. True: Up fills new process columns with generated identifiers, adds process rows and extra steps. Down copies the link between applications and steps back, but then drops the identifiers and the process table and deletes the step type that Up added; those values cannot be produced again."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-642905d47489; message=fc205ac1",
+    "first": "False",
+    "second": "False",
+    "reason": "Up replaces a label by the id of the matching option. Down adds the label column again and fills it from the option that the id points to, and only then drops the id column. So Down already preserves what Up wrote."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-76e68cbdf104; message=9301a77f",
+    "first": "False",
+    "second": "False",
+    "reason": "Up marks the filters that have a total option with a constant label. Down recreates the old marker and sets it on the options with that same label before it drops the new column, so the backfilled information is rebuilt."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-771d985431a8; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up writes one constant kind into a new column for all existing rows, and Down drops that column and its lookup table. The filled values are discarded, although a constant is easy to write again."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-7fed5e397e30; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up derives a media type for every document from its file name or document type into a new column, and Down drops that column and the lookup table. The filled values are discarded; the file names stay."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-84b27bea2c87; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up copies the last update time into a new content time column, and Down only drops the new column. The source column stays, but it changes with later updates, so the filled values cannot be rebuilt reliably."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-8c16d9fbebcd; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up copies the creation time into a new activation column, and Down only drops the new column. The filled values are discarded; the creation time stays."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-905463266dcf; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up copies a scheduled date into a new notification date column, and Down only drops the new column. The filled values are discarded; the scheduled date stays."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-ab3641c970ca; message=fc205ac1",
+    "first": "False",
+    "second": "False",
+    "reason": "The updates in Up only renumber the types of process steps and checklist entries. Down applies the same mapping in reverse, in a safe order. What it deletes first are checklist entries of two types that are new after Up, and the only dropped column was never filled by Up."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-bccf759ec79c; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up moves actor identifiers and names into a new table, links them and drops the source columns. Down drops the new table and the link and adds the old columns empty, so the names are lost for good."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-bf6748a97526; message=fc205ac1",
+    "first": "True",
+    "second": "True",
+    "reason": "Up adds creation and expiry times to two tables with raw SQL and fills them for the existing rows. Down drops all four columns and saves nothing, so what Up wrote is lost on a rollback."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-c0caf9eac94d; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up fills a new activation time from activation records and then deletes those records. Down only restores a yes or no flag before it drops the column, so the times are gone for good. The counter of sent mails that Up fills is dropped, too."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-c923d60684be; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up adds a flag to the notifications and sets it to false for four notification types, while the others stay empty. Down drops the column and saves nothing, so the backfilled values are lost."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-ca51dd3af0f6; message=fc205ac1",
+    "first": "False",
+    "second": "False",
+    "reason": "Up fills a new JSON column from an old flag and keeps the flag as it was. Down also carries matching entries back into the flag before it drops the new column. What Up wrote is therefore still there; the loss named in the source comment concerns only entries written later by the application."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-d31d627106e9; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up counts the transmissions of each dialog into two new columns, and Down drops both. The filled counts are discarded; the transmissions they were counted from stay."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-d8669a5283fc; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up copies the last active time of each user into a new column of the members table, and Down drops that column. The source column stays, but it changes with activity, so the filled values cannot be rebuilt reliably."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-da5d59e12847; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up copies the connection time into a new column, and Down drops that column without copying it back. The filled values are discarded; the connection time stays."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-dae77c45e1d5; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The reported update generates a random identifier for every existing row in a new column, and Down drops that column. The generated identifiers cannot be produced again."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; down=other-f7e2eb359f7c; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up computes the size of every document into a new column, and Down drops that column. The filled sizes are discarded; the document content they were computed from stays."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "UpdateDataOperation; down=other-e5fd35009d5f; message=9301a77f; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "Up adds a flag with the default false and sets it to true for 25 existing rows. Down drops the column, so the marks that the updates made are lost."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-049135fd6d86; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills the new column of the existing rows from two link tables, and Down drops that column without copying it anywhere. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-057f3a788f0b; message=9301a77f",
+    "first": "False",
+    "second": "True",
+    "reason": "The readings differ. False: Up fills a new column and then gives it an index and a foreign key, but Down only drops the column and removes neither first. SQL Server refuses to drop a column that an index or a foreign key uses (ALTER TABLE documentation), and the EF Core generator only removes the default constraint, so Down fails and destroys nothing. True: The script file fills the new column from a version table, and Down only drops that column. The rule page treats a dropped derived column as lost data even when its sources remain."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-075f77147825; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills the new column of the existing rows from a joined table; Down removes the foreign key and the index and then drops the column without saving it. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-0e42c688140d; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up adds a column and sets it to a fixed strategy on every existing row; Down only drops that column, so the filled values are gone."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-1f1b8b22f32d; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up copies a date from the parent table into the new column of every row, and Down only drops that column. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-1f39c812612b; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up sets the new column to a fixed version marker for one kind of rows, and Down only drops that column."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-2217d166366a; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up gives existing rows newly generated random identifiers and a version number; Down drops both columns. Running Up again would generate different identifiers, so the loss is irreversible."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-25aec16d0058; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up copies a date from another column of the same table into the new column, and Down only drops the new column. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-25af9d7851a3; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up translates an existing numeric status into the new text column with five updates, and Down only drops the new column. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-35e297852b2e; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up marks all rows that exist at that moment in a new flag column, and Down drops the flag. Which rows existed before the migration cannot be told from the flag any more."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-3cac37a539d9; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills both new columns from the latest approved status record, and Down drops both columns. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-3db70b58b92e; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file sets the new flag for the rows where it can be proven, and Down only drops that column. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-46b4265ace0c; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up writes an empty list into the new column for one kind of rows, and Down only drops that column. The value is a constant, but it is the backfilled data and Down removes it."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-4f6f1eea507c; message=fc205ac1",
+    "first": "False",
+    "second": "True",
+    "reason": "The readings differ. False: The raw SQL updates the labels of boundary levels 1 to 13 and inserts levels 14 to 20 with their shapes. Down deletes only levels 14 to 20, which are reference rows shipped in the script files, so it just undoes the insert. The updated rows are not deleted. True: The SQL files relabel 13 boundary levels and insert seven new levels with their geometry. Down deletes exactly those seven levels and all their geometry, so rows that Up wrote are lost; the new labels stay."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-51e54771aebc; message=fc205ac1",
+    "first": "False",
+    "second": "False",
+    "reason": "Up renames the old key column and copies its values into a new column with the old name. Down drops the renamed column but keeps the one that Up filled, and makes it the key again. The values that Up wrote stay."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-5f82cf57caa6; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up fills the new column of every row through a join with the parent table; Down removes the foreign key and the index and then drops the column. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-618a59f5dae3; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills two new columns for completed rows and Down drops both. The first one equals a renamed column that Down keeps, but the second one, the last processed position, is not kept or restored by Down."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-7d24cd897a34; message=fc205ac1",
+    "first": "False",
+    "second": "False",
+    "reason": "Up translates the id of a release type into its name. Down creates the id column and the lookup table again, fills the id from the name for all five types, and only then drops the name column. So the data is preserved."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-81c071b5ea35; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills four new columns of the existing users (active flag, role, creation date and creator), and Down drops all four without saving them. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-86845d077857; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file sets individual creation dates on the existing rows in the new column, and Down only drops that column."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-9261bc6ce369; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up fills eight new columns in four link tables through joins, and Down drops all eight columns. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-9d6342ffeb22; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills the new column of the existing rows from a link table; Down removes the foreign key and the index and then drops the column. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-a0b7f07a3bfa; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up moves titles and slugs into new columns and drops the old ones. Down drops the new columns and adds the old ones back with an empty text, so the values are lost for good."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-ad919ee33fc6; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up marks the rows of past years in a new flag column, based on the current date, and Down only drops that column."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-dd3a46966fff; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills four new columns from the latest version record of each row, and Down drops all four columns. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-e6ceff89dc49; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up sets the new flag for all rows that are not of one kind, and Down only drops that column."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-ea638b91fdb5; message=fc205ac1",
+    "first": "False",
+    "second": "False",
+    "reason": "Up copies the data set id and version from the files to the release files. Down adds both columns to the files again and copies the values back before it drops the new columns, so it already preserves what Up wrote."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-f1f22e2c5a82; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills the new date column in two tables with a marker value, for some rows depending on role and approval, and Down drops both columns. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; down=other-f58f463c5dc2; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills two new columns, one with the slug of the owning publication and one with a differing slug, and Down drops both columns. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "UpdateDataOperation; down=other-064839b50a92; message=9301a77f; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "Up writes meaningful property names into a column it has just added, for 38 existing rows, and Down drops that column without saving them. Down restores only the other changed columns."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "UpdateDataOperation; down=other-65aa24ccf0f3; message=9301a77f; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "Up adds two columns to existing tables and writes values other than the default into them for several rows. Down drops both columns and copies nothing back, so the values are lost on a rollback; only running Up again recreates them."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-049135fd6d86; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills the new column of the existing rows from two link tables, and Down drops that column without copying it anywhere. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-057f3a788f0b; message=9301a77f",
+    "first": "False",
+    "second": "True",
+    "reason": "The readings differ. False: Up fills a new column and then gives it an index and a foreign key, but Down only drops the column and removes neither first. SQL Server refuses to drop a column that an index or a foreign key uses (ALTER TABLE documentation), and the EF Core generator only removes the default constraint, so Down fails and destroys nothing. True: The script file fills the new column from a version table, and Down only drops that column. The rule page treats a dropped derived column as lost data even when its sources remain."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-075f77147825; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills the new column of the existing rows from a joined table; Down removes the foreign key and the index and then drops the column without saving it. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-0e42c688140d; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up adds a column and sets it to a fixed strategy on every existing row; Down only drops that column, so the filled values are gone."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-1f1b8b22f32d; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up copies a date from the parent table into the new column of every row, and Down only drops that column. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-1f39c812612b; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up sets the new column to a fixed version marker for one kind of rows, and Down only drops that column."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-2217d166366a; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up gives existing rows newly generated random identifiers and a version number; Down drops both columns. Running Up again would generate different identifiers, so the loss is irreversible."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-25aec16d0058; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up copies a date from another column of the same table into the new column, and Down only drops the new column. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-25af9d7851a3; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up translates an existing numeric status into the new text column with five updates, and Down only drops the new column. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-35e297852b2e; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up marks all rows that exist at that moment in a new flag column, and Down drops the flag. Which rows existed before the migration cannot be told from the flag any more."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-3cac37a539d9; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills both new columns from the latest approved status record, and Down drops both columns. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-3db70b58b92e; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file sets the new flag for the rows where it can be proven, and Down only drops that column. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-46b4265ace0c; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up writes an empty list into the new column for one kind of rows, and Down only drops that column. The value is a constant, but it is the backfilled data and Down removes it."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-4f6f1eea507c; message=fc205ac1",
+    "first": "False",
+    "second": "True",
+    "reason": "The readings differ. False: The raw SQL updates the labels of boundary levels 1 to 13 and inserts levels 14 to 20 with their shapes. Down deletes only levels 14 to 20, which are reference rows shipped in the script files, so it just undoes the insert. The updated rows are not deleted. True: The SQL files relabel 13 boundary levels and insert seven new levels with their geometry. Down deletes exactly those seven levels and all their geometry, so rows that Up wrote are lost; the new labels stay."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-51e54771aebc; message=fc205ac1",
+    "first": "False",
+    "second": "False",
+    "reason": "Up renames the old key column and copies its values into a new column with the old name. Down drops the renamed column but keeps the one that Up filled, and makes it the key again. The values that Up wrote stay."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-5f82cf57caa6; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up fills the new column of every row through a join with the parent table; Down removes the foreign key and the index and then drops the column. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-618a59f5dae3; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills two new columns for completed rows and Down drops both. The first one equals a renamed column that Down keeps, but the second one, the last processed position, is not kept or restored by Down."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-7d24cd897a34; message=fc205ac1",
+    "first": "False",
+    "second": "False",
+    "reason": "Up translates the id of a release type into its name. Down creates the id column and the lookup table again, fills the id from the name for all five types, and only then drops the name column. So the data is preserved."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-81c071b5ea35; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills four new columns of the existing users (active flag, role, creation date and creator), and Down drops all four without saving them. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-86845d077857; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file sets individual creation dates on the existing rows in the new column, and Down only drops that column."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-9261bc6ce369; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up fills eight new columns in four link tables through joins, and Down drops all eight columns. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-9d6342ffeb22; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills the new column of the existing rows from a link table; Down removes the foreign key and the index and then drops the column. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-a0b7f07a3bfa; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up moves titles and slugs into new columns and drops the old ones. Down drops the new columns and adds the old ones back with an empty text, so the values are lost for good."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-ad919ee33fc6; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up marks the rows of past years in a new flag column, based on the current date, and Down only drops that column."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-dd3a46966fff; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills four new columns from the latest version record of each row, and Down drops all four columns. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-e6ceff89dc49; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "Up sets the new flag for all rows that are not of one kind, and Down only drops that column."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-ea638b91fdb5; message=fc205ac1",
+    "first": "False",
+    "second": "False",
+    "reason": "Up copies the data set id and version from the files to the release files. Down adds both columns to the files again and copies the values back before it drops the new columns, so it already preserves what Up wrote."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-f1f22e2c5a82; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills the new date column in two tables with a marker value, for some rows depending on role and approval, and Down drops both columns. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; down=other-f58f463c5dc2; message=9301a77f",
+    "first": "True",
+    "second": "True",
+    "reason": "The script file fills two new columns, one with the slug of the owning publication and one with a differing slug, and Down drops both columns. The values could be derived again while their source survives, but the rule page treats exactly this case as the loss it describes."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "UpdateDataOperation; down=other-064839b50a92; message=9301a77f; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "Up writes meaningful property names into a column it has just added, for 38 existing rows, and Down drops that column without saving them. Down restores only the other changed columns."
+  },
+  {
+    "rule": "MC0009",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "UpdateDataOperation; down=other-65aa24ccf0f3; message=9301a77f; table=existing",
+    "first": "True",
+    "second": "True",
+    "reason": "Up adds two columns to existing tables and writes values other than the default into them for several rows. Down drops both columns and copies nothing back, so the values are lost on a rollback; only running Up again recreates them."
+  }
+]

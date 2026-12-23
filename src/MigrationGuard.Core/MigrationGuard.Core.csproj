@@ -19,6 +19,8 @@
     <InternalsVisibleTo Include="MigrationGuard.Tool" />
     <InternalsVisibleTo Include="MigrationGuard.Testing" />
     <InternalsVisibleTo Include="MigrationGuard.Tool.Tests" />
+    <!-- Runs the rules on copies of what the tool read, and counts what no rule reports. -->
+    <InternalsVisibleTo Include="MigrationGuard.Corpus" />
     <!-- Compares the list of measured type changes with the measurements. -->
     <InternalsVisibleTo Include="MigrationGuard.Evidence.Tests" />
   </ItemGroup>

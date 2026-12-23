@@ -1,0 +1,65 @@
+[
+  {
+    "rule": "MC0003",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "CreateIndexOperation; build=plain; message=bfdb2b05; table=existing; transaction=alone",
+    "first": "True",
+    "second": "True",
+    "reason": "The index is a plain build on an existing table and the only operation of the migration. The lock matrix measured a SHARE lock where writes wait while every row is read."
+  },
+  {
+    "rule": "MC0003",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "CreateIndexOperation; build=plain; message=bfdb2b05; table=existing; transaction=shared",
+    "first": "True",
+    "second": "True",
+    "reason": "The examples are plain builds on tables that existed before, without the concurrent annotation. The lock matrix measured a SHARE lock where writes wait while every row is read; the other operations in the transaction do not weaken it."
+  },
+  {
+    "rule": "MC0003",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "CreateIndexOperation; build=plain; message=49a0c244; table=existing; transaction=shared",
+    "first": "True",
+    "second": "True",
+    "reason": "Both examples build a plain index on an existing table without the online annotation. The lock matrix measured a shared table lock where writes wait while every row is read, and the lock stays until the transaction ends."
+  },
+  {
+    "rule": "MC0003",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "CreateIndexOperation; build=plain; message=b60b6e13; table=existing; transaction=alone",
+    "first": "True",
+    "second": "True",
+    "reason": "The only example is a plain index build on an existing table, alone in its migration and without the online annotation. The lock matrix measured a shared table lock where writes wait while every row is read, on both editions."
+  },
+  {
+    "rule": "MC0003",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "CreateIndexOperation; build=plain; message=b60b6e13; table=existing; transaction=shared",
+    "first": "True",
+    "second": "True",
+    "reason": "The examples are offline builds on tables that existed before the migration, without the online annotation. The lock matrix measured a shared table lock where writes wait while every row is read, on both editions."
+  },
+  {
+    "rule": "MC0003",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "CreateIndexOperation; build=plain; message=78e4d829; table=existing; transaction=alone",
+    "first": "True",
+    "second": "True",
+    "reason": "The only example is a plain index build on an existing table, alone in its migration and without the online annotation. The lock matrix measured a shared table lock where writes wait while every row is read, on both editions."
+  },
+  {
+    "rule": "MC0003",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "CreateIndexOperation; build=plain; message=78e4d829; table=existing; transaction=shared",
+    "first": "True",
+    "second": "True",
+    "reason": "The examples are offline builds on tables that existed before the migration, without the online annotation. The lock matrix measured a shared table lock where writes wait while every row is read, on both editions."
+  }
+]
