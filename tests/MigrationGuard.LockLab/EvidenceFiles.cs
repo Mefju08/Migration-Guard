@@ -10,6 +10,16 @@ public static class EvidenceFiles
     public static string TransactionsFile(TransactionEngine engine) =>
         Path.Combine(DataDirectory, "transactions", $"{engine.Name}.json");
 
+    public static string DeploymentsFile(string engine) => Path.Combine(DataDirectory, "deployments", $"{engine}.json");
+
+    /// <summary>Without runs when the file does not exist yet.</summary>
+    public static DeploymentEvidence ReadDeployments(string engine) =>
+        File.Exists(DeploymentsFile(engine))
+            ? DeploymentEvidence.FromJson(File.ReadAllText(DeploymentsFile(engine)))
+            : new DeploymentEvidence(engine, []);
+
+    public static string DeploymentsPage => Path.Combine(Root, "docs", "evidence", "rolling-deployment.md");
+
     public static string MatrixPage => Path.Combine(Root, "docs", "evidence", "lock-matrix.md");
 
     public static IReadOnlyList<Evidence> ReadAll() =>

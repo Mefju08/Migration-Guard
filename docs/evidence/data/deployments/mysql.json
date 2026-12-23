@@ -1,0 +1,1253 @@
+{
+  "engine": "mysql",
+  "runs": [
+    {
+      "version": "8.4",
+      "serverVersion": "8.4.13",
+      "efCore": "8.0.34",
+      "provider": "MySql.EntityFrameworkCore",
+      "providerVersion": "8.0.31.0",
+      "scenarios": [
+        {
+          "id": "LeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "error 1364",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "LeftAsItIsWithoutStrictMode",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ServerEnumLeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "MadeNullable",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "SqlNullValueException",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultWithoutLimit",
+          "releases": [],
+          "rejectedMigration": "error 1101"
+        },
+        {
+          "id": "GivenDefaultSqlWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DefaultFromAddColumn",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "AlteredAfterDefault",
+          "releases": [
+            {
+              "newWrites": "error 1364",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexKept",
+          "releases": [
+            {
+              "newWrites": "error 1062",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyKept",
+          "releases": [
+            {
+              "newWrites": "error 1452",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "the new rows are missing",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyWithExistingParent",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenEmptyDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenMember",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DroppedAtOnce",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "error 1054",
+              "oldWrites": "error 1054",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "TwoReleases",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            },
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "8.4",
+      "serverVersion": "8.4.13",
+      "efCore": "8.0.34",
+      "provider": "Pomelo.EntityFrameworkCore.MySql",
+      "providerVersion": "8.0.3",
+      "scenarios": [
+        {
+          "id": "LeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "error 1364",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "LeftAsItIsWithoutStrictMode",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ServerEnumLeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "MadeNullable",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "InvalidCastException",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultSqlWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DefaultFromAddColumn",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "AlteredAfterDefault",
+          "releases": [
+            {
+              "newWrites": "error 1364",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexKept",
+          "releases": [
+            {
+              "newWrites": "error 1062",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyKept",
+          "releases": [
+            {
+              "newWrites": "error 1452",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "the new rows are missing",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyWithExistingParent",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenEmptyDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenMember",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DroppedAtOnce",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "error 1054",
+              "oldWrites": "error 1054",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "TwoReleases",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            },
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "8.4",
+      "serverVersion": "8.4.13",
+      "efCore": "11.0.1",
+      "provider": "Microting.EntityFrameworkCore.MySql",
+      "providerVersion": "11.0.1",
+      "scenarios": [
+        {
+          "id": "LeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "error 1364",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "LeftAsItIsWithoutStrictMode",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ServerEnumLeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "MadeNullable",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "InvalidCastException",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultSqlWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DefaultFromAddColumn",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "AlteredAfterDefault",
+          "releases": [
+            {
+              "newWrites": "error 1364",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexKept",
+          "releases": [
+            {
+              "newWrites": "error 1062",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyKept",
+          "releases": [
+            {
+              "newWrites": "error 1452",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "the new rows are missing",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyWithExistingParent",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenEmptyDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenMember",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DroppedAtOnce",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "error 1054",
+              "oldWrites": "error 1054",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "TwoReleases",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            },
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "9.7",
+      "serverVersion": "9.7.4",
+      "efCore": "8.0.34",
+      "provider": "MySql.EntityFrameworkCore",
+      "providerVersion": "8.0.31.0",
+      "scenarios": [
+        {
+          "id": "LeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "error 1364",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "LeftAsItIsWithoutStrictMode",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ServerEnumLeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "MadeNullable",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "SqlNullValueException",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultWithoutLimit",
+          "releases": [],
+          "rejectedMigration": "error 1101"
+        },
+        {
+          "id": "GivenDefaultSqlWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DefaultFromAddColumn",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "AlteredAfterDefault",
+          "releases": [
+            {
+              "newWrites": "error 1364",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexKept",
+          "releases": [
+            {
+              "newWrites": "error 1062",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyKept",
+          "releases": [
+            {
+              "newWrites": "error 1452",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "the new rows are missing",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyWithExistingParent",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenEmptyDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenMember",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DroppedAtOnce",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "error 1054",
+              "oldWrites": "error 1054",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "TwoReleases",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            },
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "9.7",
+      "serverVersion": "9.7.4",
+      "efCore": "8.0.34",
+      "provider": "Pomelo.EntityFrameworkCore.MySql",
+      "providerVersion": "8.0.3",
+      "scenarios": [
+        {
+          "id": "LeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "error 1364",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "LeftAsItIsWithoutStrictMode",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ServerEnumLeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "MadeNullable",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "InvalidCastException",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultSqlWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DefaultFromAddColumn",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "AlteredAfterDefault",
+          "releases": [
+            {
+              "newWrites": "error 1364",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexKept",
+          "releases": [
+            {
+              "newWrites": "error 1062",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyKept",
+          "releases": [
+            {
+              "newWrites": "error 1452",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "the new rows are missing",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyWithExistingParent",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenEmptyDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenMember",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DroppedAtOnce",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "error 1054",
+              "oldWrites": "error 1054",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "TwoReleases",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            },
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "9.7",
+      "serverVersion": "9.7.4",
+      "efCore": "11.0.1",
+      "provider": "Microting.EntityFrameworkCore.MySql",
+      "providerVersion": "11.0.1",
+      "scenarios": [
+        {
+          "id": "LeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "error 1364",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "LeftAsItIsWithoutStrictMode",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ServerEnumLeftAsItIs",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "MadeNullable",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "InvalidCastException",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "GivenDefaultSqlWithoutLimit",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DefaultFromAddColumn",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "AlteredAfterDefault",
+          "releases": [
+            {
+              "newWrites": "error 1364",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexKept",
+          "releases": [
+            {
+              "newWrites": "error 1062",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "UniqueIndexDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyKept",
+          "releases": [
+            {
+              "newWrites": "error 1452",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyDropped",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "the new rows are missing",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "ForeignKeyWithExistingParent",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenEmptyDefault",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "EnumGivenMember",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "DroppedAtOnce",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "error 1054",
+              "oldWrites": "error 1054",
+              "newReads": "works"
+            }
+          ]
+        },
+        {
+          "id": "TwoReleases",
+          "releases": [
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            },
+            {
+              "newWrites": "works",
+              "oldReads": "works",
+              "oldWrites": "works",
+              "newReads": "works"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -56,6 +56,7 @@ public static class LockMatrix
         ("MC0010", "Points at raw SQL that was not analyzed."),
         ("MC0016", "Prefers `jsonb` to `json`. A choice of type, not a lock."),
         ("MC0017", "Points at an index with many columns. A question of design, not a lock."),
+        ("MC0019", "What two versions of an application can do with one table is measured apart: [two versions on one table](rolling-deployment.md)."),
     ];
 
     public static string Render(IReadOnlyList<Evidence> evidence, IReadOnlyList<TransactionEvidence> transactions)
