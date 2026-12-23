@@ -196,6 +196,14 @@ not apply to the configured provider stays silent.
 - **MC0002** (Error) `RenameColumnOperation` / `RenameTableOperation` — a rename is
   drop+add from the perspective of the running old version. Safe path: add new column,
   dual-write, backfill, switch reads, drop old (separate release).
+- **MC0019** (Error; on MySQL a Warning when inserts fail, because that depends on strict mode; Warning on an unknown provider) — a
+  migration takes a required column out of the model and leaves it in the database. As `NOT NULL` without a default it rejects every
+  `INSERT` of the new version; made nullable, it stops the old version from reading the new rows. Safe path: `AlterColumn` with a
+  default. The rule compares the model before a migration with the ones after it and with the model snapshot, and goes back through the
+  operations, baseline included, to the last definition of the column. Silent when the snapshot still maps the column, when a later
+  migration drops it, when its table is not mapped any more, and when the database fills it. A model or a migration that cannot be read, and
+  raw SQL or an unknown operation that may have changed the column, are a note and not a finding. The CLI and `MigrationCheck` read the
+  models; `MigrationAnalyzer` alone has only operations and never reports the rule.
 
 ### Locking
 - **MC0003** (Error) `CreateIndexOperation`:
@@ -272,7 +280,7 @@ public abstract class ProviderProfile
     // ... grow as rules need
 }
 // Implementations: PostgreSqlProfile(version), SqlServerProfile(version)
-// Unknown provider => run only provider-agnostic rules (MC0001, MC0002, MC0007, MC0009, MC0010)
+// Unknown provider => run only provider-agnostic rules (MC0001, MC0002, MC0007, MC0009, MC0010, MC0017, MC0019)
 ```
 
 ## 7. Phases — work strictly in this order
