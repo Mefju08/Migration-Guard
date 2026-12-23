@@ -15,6 +15,47 @@ internal static class CorpusReport
 
     public static string Render(Manifest manifest, string resultsDirectory, Verdicts verdicts)
     {
+        var (contexts, findings) = Read(manifest, resultsDirectory, verdicts);
+        var page = new StringBuilder();
+        Introduction(page, contexts.DistinctBy(c => c.Project).Count());
+        Rules(page, findings, verdicts);
+        AllDatabases(page, findings);
+        Projects(page, contexts, findings, verdicts);
+        RawSql(page, contexts);
+        Shapes(page, findings, verdicts);
+        return page.ToString();
+    }
+
+    /// <summary>Verdicts drawn at random, for a person to check. The order is the one of the hashes and not of
+    /// <see cref="Random"/>, whose numbers for a seed can change with the version of .NET.</summary>
+    public static string RenderSample(Manifest manifest, string resultsDirectory, Verdicts verdicts, int size, int seed)
+    {
+        // The readers saw a shape once for all editions, so editions with the same verdict are one question.
+        var rows = Read(manifest, resultsDirectory, verdicts).Findings.GroupByShape()
+            .Select(shape => (Finding: shape.First(), Verdict: verdicts.Find(shape.First())!))
+            .GroupBy(shape => shape.Verdict with { Edition = null })
+            .Select(editions => (editions.First().Finding, Verdict: editions.Key, Editions: string.Join(", ", editions.Select(e => e.Verdict.Edition ?? "-"))))
+            .ToList();
+        var page = new StringBuilder();
+        page.Append("# Sample of the verdicts\n\n");
+        page.Append($"{Math.Min(size, rows.Count)} of the {rows.Count} verdicts of the [corpus report](corpus-report.md), drawn with the seed {seed}. A person checks them, ");
+        page.Append("because both readings behind a verdict were made by a language model. ");
+        page.Append("[corpus/README.md](../../corpus/README.md) says what a verdict means. Editions with the same verdict are one row.\n\n");
+        page.Append("| No. | Rule | Database | Edition | Shape | Verdict | Reason | Example | Correct? |\n|---|---|---|---|---|---|---|---|---|\n");
+        var sample = rows.OrderBy(row => OperationShape.Digest(
+            $"{seed} {row.Verdict.Rule} {row.Verdict.Engine} {row.Editions} {row.Verdict.Shape}", 64), StringComparer.Ordinal);
+        foreach (var (index, (finding, verdict, editions)) in sample.Take(size).Index())
+        {
+            Row(page, Number(index + 1), verdict.Rule, verdict.Engine, editions, Code(verdict.Shape),
+                verdict.Result.ToString(), Text(verdict.Reason), $"[source]({Address(finding)})", "");
+        }
+
+        return page.ToString();
+    }
+
+    private static (IReadOnlyList<(CorpusProject Project, ContextResult Result)> Contexts, IReadOnlyList<CountedFinding> Findings) Read(
+        Manifest manifest, string resultsDirectory, Verdicts verdicts)
+    {
         (CorpusProject Project, IReadOnlyList<ContextResult> Contexts)[] projects =
         [
             .. manifest.Projects.Where(project => project.Status == "included")
@@ -28,15 +69,7 @@ internal static class CorpusReport
             [.. projects.SelectMany(p => p.Contexts.Select(context => (p.Project, context)))];
         IReadOnlyList<CountedFinding> findings = CountedFinding.Of(contexts);
         RequireVerdicts(findings, verdicts);
-
-        var page = new StringBuilder();
-        Introduction(page, projects.Length);
-        Rules(page, findings, verdicts);
-        AllDatabases(page, findings);
-        Projects(page, contexts, findings, verdicts);
-        RawSql(page, contexts);
-        Shapes(page, findings, verdicts);
-        return page.ToString();
+        return (contexts, findings);
     }
 
     private static void RequireVerdicts(IReadOnlyList<CountedFinding> findings, Verdicts verdicts)
@@ -123,7 +156,7 @@ internal static class CorpusReport
 
     private static void RawSql(StringBuilder page, IReadOnlyList<(CorpusProject Project, ContextResult Result)> contexts)
     {
-        page.Append("\n## Raw SQL\n\nThe rules look for a few statements in raw SQL and do not understand it. \"Not analyzed\" is what MC0010 reports; the rest consists of statements that the tool itself recommends.\n\n");
+        page.Append("\n## Raw SQL\n\nThe rules look for a few statements in raw SQL and do not understand it. \"Not analyzed\" is what MC0010 reports; the rest consists of statements that the tool itself recommends. An online statement for SQL Server is recognized only for an edition that has it; the numbers are for Enterprise.\n\n");
         page.Append("| Project | DbContext | Database | Migrations | With raw SQL | Operations | Raw SQL | Recognized | Not analyzed |\n|---|---|---|---|---|---|---|---|---|\n");
         foreach ((CorpusProject project, ContextResult context) in contexts)
             Add([Code(project.Name), Code(context.Context), context.Engine], context.Migrations);

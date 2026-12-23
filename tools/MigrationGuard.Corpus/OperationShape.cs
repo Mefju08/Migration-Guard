@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -58,23 +59,30 @@ internal static partial class OperationShape
                 };
                 break;
             case (RuleIds.MC0003 or RuleIds.MC0018, _):
-                features["build"] = subject.FindAnnotation(context.Provider.NonBlockingIndexAnnotation ?? "")?.Value is true
-                    ? "non-blocking" : "plain";
+                bool nonBlocking = subject.FindAnnotation(context.Provider.NonBlockingIndexAnnotation ?? "")?.Value is true;
+                features["build"] = nonBlocking ? "non-blocking" : "plain";
+                if (nonBlocking && rule == RuleIds.MC0003)
+                    features["before"] = LockBefore(migration, subject, context);
                 features["transaction"] = context.TransactionOf(migration, subject).Count == 1 ? "alone" : "shared";
                 break;
             case (RuleIds.MC0004, _):
                 features["check"] = NotNullCheckBefore(migration, index);
+                if (subject is AlterColumnOperation notNull)
+                    features["type"] = TypeChange(notNull, context.Provider);
                 break;
             case (RuleIds.MC0005, AlterColumnOperation alter):
                 features["from"] = Type(alter.OldColumn, context.Provider);
                 features["to"] = Type(alter, context.Provider);
+                // Only the model of the project knows the type then, so somebody has to look it up for every column.
+                if (StoreTypeOf(alter, context.Provider) is null)
+                    features["column"] = Hash($"{alter.Schema} {alter.Table} {alter.Name}");
                 break;
             case (RuleIds.MC0006, AddForeignKeyOperation key):
                 features["column"] = key.Columns.All(column => names.StateOf(key, column) == Names.New) ? Names.New : Names.Existing;
                 features["principal"] = names.StateOf((key.PrincipalSchema, key.PrincipalTable));
                 break;
             case (RuleIds.MC0007, _):
-                features["schema-change"] = context.TransactionOf(migration, subject).Any(o => IsSchemaChange(o.Operation)) ? "yes" : "no";
+                features["schema-change"] = SchemaChangeAround(migration, subject, context);
                 // Which table raw SQL changes is not known. Where it can be a new one, somebody has to read it.
                 if (subject is SqlOperation sql)
                 {
@@ -88,6 +96,8 @@ internal static partial class OperationShape
                 features["schema-change"] = migration.UpOperations.Where((op, i) =>
                     IsSchemaChange(op) && NamesBefore(migration, i).StateOf(op) != Names.New).Any()
                     ? "existing tables" : "no";
+                if (features["schema-change"] == "no" && features.GetValueOrDefault("table") == Names.New)
+                    AddWhatElseIsTouched(features, migration);
                 break;
             case (RuleIds.MC0009, _):
                 features["down"] = Down(migration, subject);
@@ -108,6 +118,81 @@ internal static partial class OperationShape
         return features;
     }
 
+    /// <summary>Whether the lock of a schema change is held while the data changes: it is when the schema change comes first.</summary>
+    private static string SchemaChangeAround(MigrationInfo migration, MigrationOperation dataChange, AnalysisContext context)
+    {
+        IReadOnlyList<TransactionOperation> transaction = context.TransactionOf(migration, dataChange);
+        if (!transaction.Any(o => IsSchemaChange(o.Operation)))
+            return "no";
+
+        TransactionOperation[] later = [.. transaction.SkipWhile(o => !(IsSchemaChange(o.Operation) && IsOnExistingTable(o)))];
+        if (later.Length == 0)
+            return "new tables";
+        if (later.Any(IsDataChange))
+            return "before";
+
+        // Raw SQL can change the schema before the data change, and data after the schema change.
+        IEnumerable<TransactionOperation> earlier = transaction.TakeWhile(o => !IsDataChange(o));
+        string[] sql = [.. earlier.Concat(later).Select(o => o.Operation).OfType<SqlOperation>().Select(operation => operation.Sql)];
+        if (sql.Length > 0)
+            return Hash(string.Join('\n', sql));
+
+        return later.Any(o => o.Operation is UpdateDataOperation or DeleteDataOperation) ? "between data changes" : "after";
+
+        bool IsDataChange(TransactionOperation o) => ReferenceEquals(o.Operation, dataChange);
+    }
+
+    /// <summary>A migration that starts with a new table can still lock one that is in use.</summary>
+    private static void AddWhatElseIsTouched(SortedDictionary<string, string> features, MigrationInfo migration)
+    {
+        if (migration.UpOperations.Where((op, i) => NamesBefore(migration, i).HasExistingParent(op)).Any())
+            features["schema-change"] = "parent of a new table";
+
+        MigrationOperation[] onExisting = [.. migration.UpOperations.Where((op, i) =>
+            op is InsertDataOperation or UpdateDataOperation or DeleteDataOperation && NamesBefore(migration, i).StateOf(op) != Names.New)];
+        string[] sql = [.. migration.UpOperations.OfType<SqlOperation>().Select(op => op.Sql)];
+        if (sql.Length > 0)
+            features["data"] = Hash(string.Join('\n', sql));
+        else if (onExisting.Length > 0)
+            features["data"] = onExisting.All(op => op is InsertDataOperation) ? "inserted" : "changed";
+    }
+
+    /// <summary>The first operation of the transaction that can lock an existing table before an online build starts. What raw
+    /// SQL locks is in its text only, so then somebody has to read it.</summary>
+    private static string LockBefore(MigrationInfo migration, MigrationOperation online, AnalysisContext context)
+    {
+        var texts = new List<string>();
+        foreach (TransactionOperation earlier in context.TransactionOf(migration, online))
+        {
+            if (ReferenceEquals(earlier.Operation, online))
+                break;
+
+            if (earlier.Operation is SqlOperation sql)
+            {
+                texts.Add(sql.Sql);
+            }
+            else if (IsOnExistingTable(earlier))
+            {
+                string kind = earlier.Operation.GetType().Name.Replace("Operation", "", StringComparison.Ordinal).ToLowerInvariant();
+                if (texts.Count == 0)
+                    return kind;
+                texts.Add(kind);
+                break;
+            }
+        }
+
+        return texts.Count == 0 ? "nothing" : Hash(string.Join('\n', texts));
+    }
+
+    private static bool IsOnExistingTable(TransactionOperation earlier)
+    {
+        int index = earlier.Migration.UpOperations.TakeWhile(operation => !ReferenceEquals(operation, earlier.Operation)).Count();
+        Names names = NamesBefore(earlier.Migration, index);
+        return earlier.Operation is not InsertDataOperation // locks its own rows only
+            && TableOf(earlier.Operation) is not null
+            && (names.StateOf(earlier.Operation) != Names.New || names.HasExistingParent(earlier.Operation));
+    }
+
     /// <summary>PostgreSQL needs no scan when a constraint already proves it, which is what the advice says.</summary>
     private static string NotNullCheckBefore(MigrationInfo migration, int index)
     {
@@ -123,14 +208,27 @@ internal static partial class OperationShape
         return checks.Length == 0 ? "no" : Hash(string.Join('\n', checks));
     }
 
-    /// <summary>The rule compares names. Where it cannot, because there is raw SQL or a rename, somebody has to read it.</summary>
+    /// <summary>Whether Down destroys what the backfill wrote depends on names, rows, values and raw SQL, so somebody has to
+    /// read each.</summary>
     private static string Down(MigrationInfo migration, MigrationOperation backfill)
     {
         MigrationOperation[] operations = [.. migration.DownOperations, backfill];
-        bool namesAreEnough = !operations.OfType<SqlOperation>().Any()
-            && !migration.UpOperations.Concat(operations).Any(op => op is RenameColumnOperation or RenameTableOperation);
-        return namesAreEnough ? "same names" : Hash(string.Join('\n', operations.Select(Describe)));
+        IEnumerable<string> parts = operations.Select(Describe);
+        // The text of raw SQL already tells a migration from every other one.
+        if (!operations.OfType<SqlOperation>().Any())
+            parts = parts.Concat(operations.Select(Rows));
+        return Hash(string.Join('\n', parts));
     }
+
+    private static string Rows(MigrationOperation operation) => operation switch
+    {
+        UpdateDataOperation update => $"{Text(update.KeyValues)}: {Text(update.Values)}",
+        DeleteDataOperation delete => Text(delete.KeyValues),
+        _ => "",
+    };
+
+    private static string Text(object?[,] values) => string.Join(' ', values.Cast<object?>()
+        .Select(value => value is null ? "null" : Convert.ToString(value, CultureInfo.InvariantCulture)));
 
     private static string Describe(MigrationOperation operation) => operation switch
     {
@@ -153,13 +251,23 @@ internal static partial class OperationShape
         _ => null,
     };
 
+    private static string TypeChange(AlterColumnOperation alter, ProviderProfile provider) =>
+        (StoreTypeOf(alter.OldColumn, provider), StoreTypeOf(alter, provider)) switch
+        {
+            (null, null) => alter.OldColumn.ClrType == alter.ClrType ? "same" : "changed",
+            (null, _) or (_, null) => "not named",
+            ({ } before, { } after) => Normalize(before) == Normalize(after) ? "same" : "changed",
+        };
+
+    /// <summary>Null when only the model of the project knows it.</summary>
+    private static string? StoreTypeOf(ColumnOperation column, ProviderProfile provider) =>
+        column.ColumnType is { Length: > 0 } named ? named : provider.DefaultColumnType(column);
+
     /// <summary>The type of the column, or the one the provider gives a column whose type the migration does not name.</summary>
     private static string Type(ColumnOperation column, ProviderProfile provider)
     {
-        if (column.ColumnType is { Length: > 0 } named)
-            return TypeName(named);
-        if (provider.DefaultColumnType(column) is { } type)
-            return $"{TypeName(type)} by default";
+        if (StoreTypeOf(column, provider) is { } type)
+            return TypeName(type) + (column.ColumnType is { Length: > 0 } ? "" : " by default");
 
         // Null only in an operation that the migration made without the MigrationBuilder.
         Type? clrType = column.ClrType is { } declared ? Nullable.GetUnderlyingType(declared) ?? declared : null;
@@ -209,7 +317,7 @@ internal static partial class OperationShape
     /// <summary>Tells two texts apart without showing them.</summary>
     private static string Hash(string? text) => $"other-{Digest(Spaces().Replace((text ?? "").Trim(), " "), 12)}";
 
-    private static string Digest(string text, int length) =>
+    public static string Digest(string text, int length) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..length];
 
     private static Names NamesBefore(MigrationInfo migration, int index) => new(migration.UpOperations.Take(index));
@@ -264,6 +372,14 @@ internal static partial class OperationShape
             : !_created.Contains(table) ? Existing
             : _gone.Contains(table) ? "replaced"
             : New;
+
+        public bool HasExistingParent(MigrationOperation operation) => operation switch
+        {
+            CreateTableOperation create => create.ForeignKeys.Any(key =>
+                (key.PrincipalSchema, key.PrincipalTable) != (create.Schema, create.Name) && HasExistingParent(key)),
+            AddForeignKeyOperation key => StateOf((key.PrincipalSchema, key.PrincipalTable)) != New,
+            _ => false,
+        };
 
         public string StateOf(ITableMigrationOperation operation, string column) =>
             StateOf((operation.Schema, operation.Table)) == New || _columns.Contains((operation.Schema, operation.Table, column))

@@ -1,0 +1,11 @@
+[
+  {
+    "rule": "MC0018",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "DropIndexOperation; build=plain; message=cd820448; table=existing; transaction=shared",
+    "first": "True",
+    "second": "Uncertain",
+    "reason": "The readings differ. True: The examples drop an index of an existing table with the plain statement, inside the transaction of the migration. The lock matrix measured an ACCESS EXCLUSIVE lock where reads and writes wait, with constant work, as the message says. Uncertain: ACCESS EXCLUSIVE and the waiting queries are true for all (lock matrix). But the message says that the lock is short, and PostgreSQL holds it until the transaction ends: in six of eight examples the same transaction then builds an index on that table or rewrites it, so the lock lasts for that work. In the other two it is short."
+  }
+]

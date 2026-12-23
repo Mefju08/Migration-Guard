@@ -1,0 +1,92 @@
+[
+  {
+    "rule": "MC0010",
+    "engine": "mysql",
+    "edition": null,
+    "shape": "SqlOperation; creates-index=no; message=0f78ca74",
+    "first": "True",
+    "second": "True",
+    "reason": "All examples have raw SQL, updates or an insert, that is not one of the forms the tool recognizes. The tool does not parse it, so the migration was not fully checked, as the message says."
+  },
+  {
+    "rule": "MC0010",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; creates-index=no; message=0f78ca74",
+    "first": "True",
+    "second": "True",
+    "reason": "All examples have raw SQL, for example updates, inserts and table settings loaded from script files, that is not one of the forms the tool recognizes. The migration was not fully checked, as the message says."
+  },
+  {
+    "rule": "MC0010",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; creates-index=yes; message=0f78ca74",
+    "first": "True",
+    "second": "True",
+    "reason": "All six migrations have a procedural block that looks up and renames an invalid index, next to the concurrent index statements. The tool cannot analyze that block, so the message is true, and it gives no wrong hint about the index."
+  },
+  {
+    "rule": "MC0010",
+    "engine": "postgresql",
+    "edition": null,
+    "shape": "SqlOperation; creates-index=yes; message=ec485df1",
+    "first": "True",
+    "second": "True",
+    "reason": "I read eight examples with their script files: in each the raw SQL creates at least one index without the concurrent option, on an existing or on a new table. Both the notice and the hint are true."
+  },
+  {
+    "rule": "MC0010",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; creates-index=no; message=0f78ca74",
+    "first": "True",
+    "second": "True",
+    "reason": "All examples have raw SQL, updates, deletes or inserts from the code, helper methods or script files, that the tool does not parse. The migration was not fully checked, as the message says."
+  },
+  {
+    "rule": "MC0010",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; creates-index=yes; message=0f78ca74",
+    "first": "True",
+    "second": "True",
+    "reason": "Both migrations have only one raw script, an online index build inside a condition. That is not one of the forms the tool recognizes, so it was not analyzed, as the message says."
+  },
+  {
+    "rule": "MC0010",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; creates-index=yes; message=ec485df1",
+    "first": "False",
+    "second": "False",
+    "reason": "The raw SQL was indeed not analyzed, but the hint is wrong here. The only text that matches is an index on a temporary table inside a stored procedure that the migration defines and does not run; the real index is built online, and SQL Server has no concurrent option."
+  },
+  {
+    "rule": "MC0010",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; creates-index=no; message=0f78ca74",
+    "first": "True",
+    "second": "True",
+    "reason": "All examples have raw SQL, updates, deletes or inserts from the code, helper methods or script files, that the tool does not parse. The migration was not fully checked, as the message says."
+  },
+  {
+    "rule": "MC0010",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; creates-index=yes; message=0f78ca74",
+    "first": "True",
+    "second": "True",
+    "reason": "Both migrations have only one raw script, an online index build inside a condition. That is not one of the forms the tool recognizes, so it was not analyzed, as the message says."
+  },
+  {
+    "rule": "MC0010",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; creates-index=yes; message=ec485df1",
+    "first": "False",
+    "second": "False",
+    "reason": "The raw SQL was indeed not analyzed, but the hint is wrong here. The only text that matches is an index on a temporary table inside a stored procedure that the migration defines and does not run; the real index is built online, and SQL Server has no concurrent option."
+  }
+]
