@@ -74,7 +74,7 @@ internal static partial class OperationShape
                 features["from"] = Type(alter.OldColumn, context.Provider);
                 features["to"] = Type(alter, context.Provider);
                 // Only the model of the project knows the type then, so somebody has to look it up for every column.
-                if (features["to"].StartsWith(NotNamed, StringComparison.Ordinal))
+                if (StoreTypeOf(alter, context.Provider) is null)
                     features["column"] = Hash($"{alter.Schema} {alter.Table} {alter.Name}");
                 break;
             case (RuleIds.MC0006, AddForeignKeyOperation key):
@@ -124,22 +124,22 @@ internal static partial class OperationShape
         IReadOnlyList<TransactionOperation> transaction = context.TransactionOf(migration, dataChange);
         if (!transaction.Any(o => IsSchemaChange(o.Operation)))
             return "no";
-        if (!transaction.Any(IsSchemaChangeOfExistingTable))
-            return "new tables";
 
-        TransactionOperation[] earlier = [.. transaction.TakeWhile(o => !ReferenceEquals(o.Operation, dataChange))];
-        if (earlier.Any(IsSchemaChangeOfExistingTable))
+        TransactionOperation[] later = [.. transaction.SkipWhile(o => !(IsSchemaChange(o.Operation) && IsOnExistingTable(o)))];
+        if (later.Length == 0)
+            return "new tables";
+        if (later.Any(IsDataChange))
             return "before";
 
         // Raw SQL can change the schema before the data change, and data after the schema change.
-        TransactionOperation[] later = [.. transaction.SkipWhile(o => !IsSchemaChangeOfExistingTable(o))];
+        IEnumerable<TransactionOperation> earlier = transaction.TakeWhile(o => !IsDataChange(o));
         string[] sql = [.. earlier.Concat(later).Select(o => o.Operation).OfType<SqlOperation>().Select(operation => operation.Sql)];
         if (sql.Length > 0)
             return Hash(string.Join('\n', sql));
 
         return later.Any(o => o.Operation is UpdateDataOperation or DeleteDataOperation) ? "between data changes" : "after";
 
-        static bool IsSchemaChangeOfExistingTable(TransactionOperation o) => IsSchemaChange(o.Operation) && IsOnExistingTable(o);
+        bool IsDataChange(TransactionOperation o) => ReferenceEquals(o.Operation, dataChange);
     }
 
     /// <summary>A migration that starts with a new table can still lock one that is in use.</summary>
@@ -188,13 +188,9 @@ internal static partial class OperationShape
     {
         int index = earlier.Migration.UpOperations.TakeWhile(operation => !ReferenceEquals(operation, earlier.Operation)).Count();
         Names names = NamesBefore(earlier.Migration, index);
-        return earlier.Operation switch
-        {
-            InsertDataOperation => false, // locks its own rows only
-            CreateTableOperation create => names.HasExistingParent(create),
-            AddForeignKeyOperation key when names.HasExistingParent(key) => true,
-            _ => TableOf(earlier.Operation) is { } table && names.StateOf(table) != Names.New,
-        };
+        return earlier.Operation is not InsertDataOperation // locks its own rows only
+            && TableOf(earlier.Operation) is not null
+            && (names.StateOf(earlier.Operation) != Names.New || names.HasExistingParent(earlier.Operation));
     }
 
     /// <summary>PostgreSQL needs no scan when a constraint already proves it, which is what the advice says.</summary>
@@ -255,33 +251,27 @@ internal static partial class OperationShape
         _ => null,
     };
 
-    private static string TypeChange(AlterColumnOperation alter, ProviderProfile provider)
-    {
-        string? before = Named(alter.OldColumn);
-        string? after = Named(alter);
-        return before is null && after is null ? (alter.OldColumn.ClrType == alter.ClrType ? "same" : "changed")
-            : before is null || after is null ? "not named"
-            : before == after ? "same"
-            : "changed";
+    private static string TypeChange(AlterColumnOperation alter, ProviderProfile provider) =>
+        (StoreTypeOf(alter.OldColumn, provider), StoreTypeOf(alter, provider)) switch
+        {
+            (null, null) => alter.OldColumn.ClrType == alter.ClrType ? "same" : "changed",
+            (null, _) or (_, null) => "not named",
+            ({ } before, { } after) => Normalize(before) == Normalize(after) ? "same" : "changed",
+        };
 
-        string? Named(ColumnOperation column) =>
-            (column.ColumnType is { Length: > 0 } type ? type : provider.DefaultColumnType(column)) is { } known ? Normalize(known) : null;
-    }
-
-    private const string ByDefault = " by default";
-    private const string NotNamed = "not named, ";
+    /// <summary>Null when only the model of the project knows it.</summary>
+    private static string? StoreTypeOf(ColumnOperation column, ProviderProfile provider) =>
+        column.ColumnType is { Length: > 0 } named ? named : provider.DefaultColumnType(column);
 
     /// <summary>The type of the column, or the one the provider gives a column whose type the migration does not name.</summary>
     private static string Type(ColumnOperation column, ProviderProfile provider)
     {
-        if (column.ColumnType is { Length: > 0 } named)
-            return TypeName(named);
-        if (provider.DefaultColumnType(column) is { } type)
-            return TypeName(type) + ByDefault;
+        if (StoreTypeOf(column, provider) is { } type)
+            return TypeName(type) + (column.ColumnType is { Length: > 0 } ? "" : " by default");
 
         // Null only in an operation that the migration made without the MigrationBuilder.
         Type? clrType = column.ClrType is { } declared ? Nullable.GetUnderlyingType(declared) ?? declared : null;
-        return NotNamed + clrType switch
+        return "not named, " + clrType switch
         {
             _ when clrType == typeof(byte[]) => "byte array",
             { Namespace: nameof(System), IsGenericType: false, IsArray: false } => clrType.Name.ToLowerInvariant(),
@@ -327,7 +317,7 @@ internal static partial class OperationShape
     /// <summary>Tells two texts apart without showing them.</summary>
     private static string Hash(string? text) => $"other-{Digest(Spaces().Replace((text ?? "").Trim(), " "), 12)}";
 
-    private static string Digest(string text, int length) =>
+    public static string Digest(string text, int length) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..length];
 
     private static Names NamesBefore(MigrationInfo migration, int index) => new(migration.UpOperations.Take(index));

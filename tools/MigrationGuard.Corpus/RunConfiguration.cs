@@ -10,14 +10,14 @@ internal sealed record RunConfiguration(string Engine, string? Edition, bool Lar
     /// <summary>The repository of a project does not say which edition it is deployed to, so each one is a run of its
     /// own. A database without a value here runs once, without an edition. The raw SQL of the report is counted for the first
     /// edition, and the report names it.</summary>
-    private static readonly Dictionary<string, string[]> Editions = new()
+    private static readonly Dictionary<string, string?[]> Editions = new()
     {
         ["sqlserver"] = ["enterprise", "standard"],
     };
 
     public static IReadOnlyList<RunConfiguration> Of(string engine)
     {
-        string?[] editions = Editions.GetValueOrDefault(engine) is { Length: > 0 } values ? values : new string?[] { null };
+        string?[] editions = Editions.GetValueOrDefault(engine) ?? [null];
         return
         [
             .. editions.SelectMany(edition => new[] { false, true }.Select(large => new RunConfiguration(engine, edition, large))),

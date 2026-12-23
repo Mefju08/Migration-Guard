@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 using static MigrationGuard.Corpus.Markdown;
 
@@ -38,7 +37,7 @@ internal static class CorpusReport
         page.Append("because both readings behind a verdict were made by a language model. ");
         page.Append("[corpus/README.md](../../corpus/README.md) says what a verdict means.\n\n");
         page.Append("| No. | Rule | Database | Edition | Shape | Verdict | Reason | Example | Correct? |\n|---|---|---|---|---|---|---|---|---|\n");
-        var sample = shapes.OrderBy(shape => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{seed} {shape.Key}"))), StringComparer.Ordinal);
+        var sample = shapes.OrderBy(shape => OperationShape.Digest($"{seed} {shape.Key}", 64), StringComparer.Ordinal);
         foreach (var (shape, index) in sample.Take(size).Select((shape, index) => (shape, index)))
         {
             Verdict verdict = verdicts.Find(shape.First())!;
