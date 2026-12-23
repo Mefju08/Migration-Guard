@@ -162,6 +162,33 @@ public sealed class CorpusReportTests : IDisposable
         static string[] Rows(string page) => [.. page.Split('\n').Where(line => line.Contains("| MC0001 |"))];
     }
 
+    /// <summary>The same reading for both editions is one question for the person who checks it.</summary>
+    [Fact]
+    public void ASample_HasOneRow_ForEditionsWithTheSameVerdict()
+    {
+        var (migration, findings) = Drops("20260101000000_First", Drop, DropNew);
+        Save("owner/a", Context("AppDb", "sqlserver", [migration],
+            [.. new[] { "enterprise", "standard" }.SelectMany(edition => new[] { new RunResult(edition, false, findings), new RunResult(edition, true, findings) })]));
+        Verdict same = True("MC0001", Drop) with { Engine = "sqlserver" };
+        Verdict differs = True("MC0001", DropNew) with { Engine = "sqlserver" };
+
+        CorpusProject project = ResultCheckTests.NewProject("owner/a") with
+        {
+            Targets = [new CorpusTarget("src/Data/Data.csproj", "net10.0", [new CorpusContext("AppDb", "sqlserver")])],
+        };
+
+        string page = CorpusReport.RenderSample(new Manifest(new Dictionary<string, string>(), [project]), _directory, new Verdicts(
+        [
+            same with { Edition = "enterprise" }, same with { Edition = "standard" },
+            differs with { Edition = "enterprise" }, differs with { Edition = "standard", First = Reading.False, Second = Reading.False },
+        ]), size: 30, seed: 1);
+
+        Assert.Contains("3 of the 3 verdicts", page);
+        Assert.Contains($"| MC0001 | sqlserver | enterprise, standard | `{Drop}` | True |", page);
+        Assert.Contains($"| MC0001 | sqlserver | enterprise | `{DropNew}` | True |", page);
+        Assert.Contains($"| MC0001 | sqlserver | standard | `{DropNew}` | False |", page);
+    }
+
     [Fact]
     public void Verdicts_AreReadFromEveryFile()
     {

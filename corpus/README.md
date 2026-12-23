@@ -76,7 +76,8 @@ A shape is the kind of the operation with the features that decide the verdict, 
 a hash, so that it is told apart but not shown.
 [`OperationShape.cs`](../tools/MigrationGuard.Corpus/OperationShape.cs) has the features of every rule. A rule that
 depends on something new needs a new feature there. The same holds when both readers say that findings of one shape differ:
-the feature is added, and new readers read the shapes that changed. When only the two readings differ, nobody reads again. `message` is a hash of what the rule says, without the names in it:
+the feature is added, and new readers read the shapes that changed. When only the two readings differ, the verdict stays
+uncertain and nobody reads again. `message` is a hash of what the rule says, without the names in it:
 when the text of a rule changes, its old verdicts do not fit any more and have to be given again.
 
 One migration that renames sixty columns says as much about a rule as one that renames a single column. So
@@ -105,4 +106,4 @@ shape has no verdict, and then lists the missing shapes, each with a link to an 
 `first` and `second` are the two readings: `True`, `False` or `Uncertain`. When they differ, the verdict is uncertain.
 
 `sample` instead of `report`, with a size and a seed at the end, prints random verdicts for a person to check:
-[`docs/evidence/verdict-sample.md`](../docs/evidence/verdict-sample.md). The same seed always draws the same ones.
+[`docs/evidence/verdict-sample.md`](../docs/evidence/verdict-sample.md). The same seed always draws the same ones. Editions with the same verdict are one row.

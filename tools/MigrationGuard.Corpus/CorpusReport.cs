@@ -30,19 +30,24 @@ internal static class CorpusReport
     /// <see cref="Random"/>, whose numbers for a seed can change with the version of .NET.</summary>
     public static string RenderSample(Manifest manifest, string resultsDirectory, Verdicts verdicts, int size, int seed)
     {
-        var shapes = Read(manifest, resultsDirectory, verdicts).Findings.GroupByShape().ToList();
+        // The readers saw a shape once for all editions, so editions with the same verdict are one question.
+        var rows = Read(manifest, resultsDirectory, verdicts).Findings.GroupByShape()
+            .Select(shape => (Finding: shape.First(), Verdict: verdicts.Find(shape.First())!))
+            .GroupBy(shape => shape.Verdict with { Edition = null })
+            .Select(editions => (editions.First().Finding, Verdict: editions.Key, Editions: string.Join(", ", editions.Select(e => e.Verdict.Edition ?? "-"))))
+            .ToList();
         var page = new StringBuilder();
         page.Append("# Sample of the verdicts\n\n");
-        page.Append($"{Math.Min(size, shapes.Count)} of the {shapes.Count} verdicts of the [corpus report](corpus-report.md), drawn with the seed {seed}. A person checks them, ");
+        page.Append($"{Math.Min(size, rows.Count)} of the {rows.Count} verdicts of the [corpus report](corpus-report.md), drawn with the seed {seed}. A person checks them, ");
         page.Append("because both readings behind a verdict were made by a language model. ");
-        page.Append("[corpus/README.md](../../corpus/README.md) says what a verdict means.\n\n");
+        page.Append("[corpus/README.md](../../corpus/README.md) says what a verdict means. Editions with the same verdict are one row.\n\n");
         page.Append("| No. | Rule | Database | Edition | Shape | Verdict | Reason | Example | Correct? |\n|---|---|---|---|---|---|---|---|---|\n");
-        var sample = shapes.OrderBy(shape => OperationShape.Digest($"{seed} {shape.Key}", 64), StringComparer.Ordinal);
-        foreach (var (shape, index) in sample.Take(size).Select((shape, index) => (shape, index)))
+        var sample = rows.OrderBy(row => OperationShape.Digest(
+            $"{seed} {row.Verdict.Rule} {row.Verdict.Engine} {row.Editions} {row.Verdict.Shape}", 64), StringComparer.Ordinal);
+        foreach (var (index, (finding, verdict, editions)) in sample.Take(size).Index())
         {
-            Verdict verdict = verdicts.Find(shape.First())!;
-            Row(page, Number(index + 1), shape.Key.Rule, shape.Key.Engine, shape.Key.Edition ?? "-", Code(shape.Key.Shape),
-                verdict.Result.ToString(), Text(verdict.Reason), $"[source]({Address(shape.First())})", "");
+            Row(page, Number(index + 1), verdict.Rule, verdict.Engine, editions, Code(verdict.Shape),
+                verdict.Result.ToString(), Text(verdict.Reason), $"[source]({Address(finding)})", "");
         }
 
         return page.ToString();
