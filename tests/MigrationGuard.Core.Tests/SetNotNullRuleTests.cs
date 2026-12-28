@@ -28,14 +28,14 @@ public class SetNotNullRuleTests
     }
 
     [Fact]
-    public void Analyze_OnSqlServer_ReportsWarningWithSchMLockAndOnlineAdvice()
+    public void Analyze_OnSqlServer_ReportsErrorWithSchMLockAndOnlineAdvice()
     {
         // Verified: "ALTER TABLE acquires a schema modify (Sch-M) lock"; ONLINE = ON exists from 2016.
         MigrationInfo migration = Build.Migration("003_NotNull", [Build.SetNotNull("Users", "Email")]);
 
         Diagnostic diagnostic = Assert.Single(_rule.Analyze(migration, Build.SqlServer(2022)));
 
-        Assert.Equal(Severity.Warning, diagnostic.Severity);
+        Assert.Equal(Severity.Error, diagnostic.Severity);
         Assert.Contains("Sch-M", diagnostic.Message);
         Assert.Contains("ONLINE = ON", diagnostic.SafeAlternative);
     }

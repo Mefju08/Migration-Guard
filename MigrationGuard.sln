@@ -65,6 +65,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MigrationGuard.Corpus", "to
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MigrationGuard.Corpus.Tests", "tools\MigrationGuard.Corpus.Tests\MigrationGuard.Corpus.Tests.csproj", "{7EE21636-EB4A-4359-B90A-806E1D0B2BC5}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MigrationGuard.FixturesHistory", "tests\MigrationGuard.FixturesHistory\MigrationGuard.FixturesHistory.csproj", "{AA893B5E-779A-4DAB-AFF2-2B57A39784B6}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -411,6 +413,18 @@ Global
 		{7EE21636-EB4A-4359-B90A-806E1D0B2BC5}.Release|x64.Build.0 = Release|Any CPU
 		{7EE21636-EB4A-4359-B90A-806E1D0B2BC5}.Release|x86.ActiveCfg = Release|Any CPU
 		{7EE21636-EB4A-4359-B90A-806E1D0B2BC5}.Release|x86.Build.0 = Release|Any CPU
+		{AA893B5E-779A-4DAB-AFF2-2B57A39784B6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AA893B5E-779A-4DAB-AFF2-2B57A39784B6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AA893B5E-779A-4DAB-AFF2-2B57A39784B6}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{AA893B5E-779A-4DAB-AFF2-2B57A39784B6}.Debug|x64.Build.0 = Debug|Any CPU
+		{AA893B5E-779A-4DAB-AFF2-2B57A39784B6}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{AA893B5E-779A-4DAB-AFF2-2B57A39784B6}.Debug|x86.Build.0 = Debug|Any CPU
+		{AA893B5E-779A-4DAB-AFF2-2B57A39784B6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AA893B5E-779A-4DAB-AFF2-2B57A39784B6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AA893B5E-779A-4DAB-AFF2-2B57A39784B6}.Release|x64.ActiveCfg = Release|Any CPU
+		{AA893B5E-779A-4DAB-AFF2-2B57A39784B6}.Release|x64.Build.0 = Release|Any CPU
+		{AA893B5E-779A-4DAB-AFF2-2B57A39784B6}.Release|x86.ActiveCfg = Release|Any CPU
+		{AA893B5E-779A-4DAB-AFF2-2B57A39784B6}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -444,5 +458,6 @@ Global
 		{F8EF3B29-4099-47D7-B099-88F8546E8E0D} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 		{6EBF376A-4093-4609-9C77-1C59D7A10788} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 		{7EE21636-EB4A-4359-B90A-806E1D0B2BC5} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
+		{AA893B5E-779A-4DAB-AFF2-2B57A39784B6} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

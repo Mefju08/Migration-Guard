@@ -13,17 +13,7 @@ public sealed class SourceLocationEndToEndTests : IDisposable
 
     private readonly string _temp = Directory.CreateTempSubdirectory("mg-location-").FullName;
 
-    public void Dispose()
-    {
-        // The tool's load context keeps the copied assemblies mapped until the process ends.
-        try
-        {
-            Directory.Delete(_temp, recursive: true);
-        }
-        catch (UnauthorizedAccessException)
-        {
-        }
-    }
+    public void Dispose() => ToolDirectory.Delete(_temp);
 
     private static string RepositoryRoot() => Path.GetFullPath(Path.Combine(TempGitRepository.TestsDirectory(), ".."));
 

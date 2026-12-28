@@ -54,6 +54,15 @@ public sealed class VerdictsTests
     }
 
     [Fact]
+    public void A_foreign_key_without_a_lighter_way_is_a_risk_only_when_the_time_grows()
+    {
+        LabCase labCase = Operation("mc0006-x", "x", _ => { }) with { HasNoLighterWay = true };
+
+        Assert.Equal(Outcome.CorrectSilence, Verdicts.Of(labCase, [new(labCase.Id, null, [ShortLock])], null).Outcome);
+        Assert.Equal(Outcome.MissedRisk, Verdicts.Of(labCase, [new(labCase.Id, null, [Scan])], null).Outcome);
+    }
+
+    [Fact]
     public void Dropping_and_renaming_are_judged_by_the_running_version_not_by_the_lock()
     {
         Assert.Equal(new Verdict(Outcome.Confirmed, Severity.Error), Judge("mc0001-x", Severity.Error, Step(breaks: true)));

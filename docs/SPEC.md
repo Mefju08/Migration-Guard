@@ -123,7 +123,7 @@ public partial class AddUserIndex : Migration { }
 The reason is mandatory: with a blank one the attribute suppresses nothing and the report names it.
 
 Baseline file: JSON list of migration IDs that existed before the tool was adopted —
-they are skipped entirely.
+they are not judged, only read as the history of the columns that later ones change (ADR-002).
 
 Config file `migrationguard.json`:
 
@@ -180,25 +180,26 @@ not apply to the configured provider stays silent.
     also on a new table: the migration fails with error 1712. MC0004, MC0005 and MC0015 choose their advice in the same way.
   - Silent when the operation carries the configured provider's own annotation for a non-blocking build
     set to `true` (`Npgsql:CreatedConcurrently`, `SqlServer:Online`). On SQL Server that index is still reported when an
-    earlier operation of its transaction locks an existing table, because the lock is held for the whole build.
+    earlier operation of its transaction locks an existing table, because the lock is held for the whole build (Warning).
   - Silent, like every rule about locks (MC0003–MC0006, MC0011–MC0015, MC0018), for a table created in the same
-    migration. MC0006 is silent only when the principal table is new as well.
-- **MC0004** (Error, PostgreSQL) `AlterColumnOperation` making a column `NOT NULL`:
+    migration. Its foreign key to an existing table locks that one for a moment, and MC0008 covers it.
+- **MC0004** (Error on PostgreSQL and SQL Server, Warning on MySQL) `AlterColumnOperation` making a column `NOT NULL`:
   full table scan under `ACCESS EXCLUSIVE`. Safe path: `ADD CONSTRAINT ... CHECK (col IS NOT NULL) NOT VALID`
   → `VALIDATE CONSTRAINT` in the next migration (weaker lock) → in the one after it, `SET NOT NULL` (PG 12+ uses the
-  valid check to skip the scan) and drop the check.
+  valid check to skip the scan) and drop the check. Silent when an earlier migration already made the column `NOT NULL`.
 - **MC0005** (Error) `AlterColumnOperation` changing the column type — table rewrite,
   except binary-compatible changes (e.g. widening `varchar` length on PostgreSQL is safe;
   `int` → `bigint` is a rewrite). Encode the known-safe list per provider conservatively. Warning when the rewrite
   depends on something the migration does not say (PostgreSQL `timestamp` ↔ `timestamptz`: the session's time zone).
-  A type the migration does not name is the provider's default, where all measured packages agree on it.
+  A type the migration does not name comes from its target model, or else it is the provider's default, where all measured
+  packages agree on it.
   SQL Server documents no list of free changes, so a class of changes (both types and the direction of length, precision and
   scale) is an Error only when the lab measured it, and a Warning otherwise.
-- **MC0006** (Warning, PostgreSQL) `AddForeignKeyOperation` — validation of existing
+- **MC0006** (Error) `AddForeignKeyOperation` — validation of existing
   rows under lock. Safe path: `NOT VALID`, then `VALIDATE CONSTRAINT` in the next migration.
   An advice that needs its own transaction (PostgreSQL: MC0004, MC0006, MC0012; SQL Server: MC0003, MC0004, MC0005, MC0015) also names `suppressTransaction: true` when the
   migrations were compiled against EF Core 9, which runs all pending ones in one transaction, or the version is unknown.
-- **MC0011** (Warning) `AddColumnOperation` with `NOT NULL` + default on a large table —
+- **MC0011** (Warning; Error on SQL Server without the features of Enterprise) `AddColumnOperation` with `NOT NULL` + default on a large table —
   safe on PostgreSQL 11+ (non-volatile default, metadata-only), a rewrite before that. Default expressions are
   compared as a whole with two closed lists, evaluated once and volatile; anything else "may rewrite".
   On SQL Server it depends on the edition: silent only for `enterprise` from 2012, a runtime constant (closed list) and a type of
@@ -209,18 +210,19 @@ not apply to the configured provider stays silent.
   containing `UPDATE`/`DELETE` mixed with schema changes in one migration — long
   transaction holding schema locks. Safe path: separate, batched, out-of-band data migration.
   "One migration" means one transaction: a statement outside of it splits the migration, and on EF Core 9 with
-  `--baseline-ref` it spans the pending migrations, which the message then names.
+  `--baseline-ref` it spans the pending migrations, which the message then names. Only a schema change that comes before the
+  data change counts. MySQL commits at every schema change, so there the message is about a migration that fails half-way.
 - **MC0008** (Info) No `lock_timeout` set in a migration touching a large table
   (PostgreSQL: recommend `SET lock_timeout = '5s'` as first op; document the SQL Server
   equivalent `SET LOCK_TIMEOUT`).
 
 ### Reversibility & analyzability
-- **MC0009** (Warning) `Down()` destroys data relative to `Up()` (e.g. Up adds a column,
+- **MC0009** (Warning; Info when it depends on raw SQL) `Down()` destroys data relative to `Up()` (e.g. Up adds a column,
   Down drops it — acceptable but flag when Up ran a data backfill of that column or table).
 - **MC0010** (Info) Raw `SqlOperation` the tool cannot analyze — emit a notice so the
   human knows this migration was not fully checked. Do NOT attempt SQL parsing;
-  a case-insensitive scan for `CREATE INDEX` without `CONCURRENTLY` inside SqlOperation
-  text is allowed as a best-effort hint (Info only).
+  a case-insensitive scan for `CREATE INDEX` without `CONCURRENTLY` (PostgreSQL) or `ONLINE = ON` (SQL Server) inside
+  SqlOperation text is allowed as a best-effort hint (Info only).
 
 ### Rule facts policy — IMPORTANT
 A fact about a database may be encoded when official documentation states it **or** the lock lab measured it

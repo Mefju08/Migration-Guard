@@ -39,6 +39,41 @@ public class RawSqlRuleTests
         Assert.Contains("CONCURRENTLY", diagnostic.Message);
     }
 
+    [Theory]
+    [InlineData("CREATE INDEX ix ON dbo.t (c)", " Hint: the SQL appears to CREATE INDEX without ONLINE = ON.")]
+    [InlineData("CREATE UNIQUE  NONCLUSTERED INDEX ix ON dbo.t (c)", " Hint: the SQL appears to CREATE INDEX without ONLINE = ON.")]
+    [InlineData("CREATE CLUSTERED INDEX ix ON dbo.t (c)", " Hint: the SQL appears to CREATE INDEX without ONLINE = ON.")]
+    [InlineData("CREATE INDEX ix ON dbo.t (c) WITH (FILLFACTOR = 80, ONLINE=ON)", "")]
+    [InlineData("CREATE PROCEDURE p AS BEGIN CREATE TABLE #t (c int); CREATE INDEX ix ON #t (c) END", "")]
+    public void Analyze_CreateIndexOnSqlServer_NamesItsOwnOption(string sql, string hint)
+    {
+        // CONCURRENTLY is a word of PostgreSQL. SQL Server has ONLINE = ON, and Standard edition does not even have that.
+        MigrationInfo migration = Build.Migration("013_Sql", [Build.Sql(sql)]);
+
+        Assert.EndsWith("was not fully checked." + hint, Assert.Single(_rule.Analyze(migration, Build.SqlServer())).Message);
+    }
+
+    [Fact]
+    public void Analyze_CreateIndexOnStandardEdition_OffersNoOption()
+    {
+        var context = new AnalysisContext(DbProvider.SqlServer(2022, SqlServerEdition.Standard));
+        MigrationInfo migration = Build.Migration("014_Sql", [Build.Sql("CREATE INDEX ix ON dbo.t (c)")]);
+
+        Assert.EndsWith(
+            " Hint: the SQL appears to CREATE INDEX, which blocks writes until the index is built.",
+            Assert.Single(_rule.Analyze(migration, context)).Message);
+    }
+
+    [Fact]
+    public void Analyze_CreateIndexOnMySql_HasNoHint()
+    {
+        // MySQL builds it in place and lets others write (MC0003 is silent there, too).
+        MigrationInfo migration = Build.Migration("015_Sql", [Build.Sql("CREATE INDEX ix ON t (c)")]);
+
+        Assert.DoesNotContain("Hint", Assert.Single(_rule.Analyze(migration, Build.MySql())).Message);
+        Assert.DoesNotContain("Hint", Assert.Single(_rule.Analyze(migration, Build.UnknownProvider())).Message);
+    }
+
     [Fact]
     public void Analyze_ConcurrentIndexInsideATransaction_ReportsWithoutHint()
     {

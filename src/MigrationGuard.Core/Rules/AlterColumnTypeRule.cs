@@ -22,7 +22,7 @@ internal sealed class AlterColumnTypeRule : IMigrationRule
             if (op is not AlterColumnOperation alter || alter.OldColumn is null)
                 continue;
 
-            (RewriteRisk rewrites, string reason) = Assess(alter, alter.OldColumn, ctx.Provider);
+            (RewriteRisk rewrites, string reason) = Assess(alter, migration, ctx);
             if (rewrites == RewriteRisk.None)
                 continue;
 
@@ -37,14 +37,21 @@ internal sealed class AlterColumnTypeRule : IMigrationRule
         }
     }
 
-    private static (RewriteRisk Rewrites, string Reason) Assess(
-        AlterColumnOperation alter, ColumnOperation old, ProviderProfile provider)
+    /// <summary>What the operation does to the type of the column, and to the table because of it.</summary>
+    public static (RewriteRisk Rewrites, string Reason) Assess(AlterColumnOperation alter, MigrationInfo migration, AnalysisContext ctx)
     {
-        string? oldType = old.ColumnType ?? provider.DefaultColumnType(old);
-        string? newType = alter.ColumnType ?? provider.DefaultColumnType(alter);
-        bool oneIsNamed = (old.ColumnType is null) != (alter.ColumnType is null);
+        ProviderProfile provider = ctx.Provider;
+        ColumnDefinition? before = ctx.ColumnBefore(migration, alter);
+        ColumnOperation old = before?.Column ?? alter.OldColumn;
+        string? oldNamed = before is null ? old.ColumnType : ColumnHistory.NamedTypeOf(before);
+        if (oldNamed is null && provider.DefaultColumnType(old) is null)
+            oldNamed = alter.OldColumn.ColumnType; // the earlier migrations do not tell
+        string? newNamed = ColumnHistory.NamedTypeOf(new ColumnDefinition(alter, migration));
+        string? oldType = oldNamed ?? provider.DefaultColumnType(old);
+        string? newType = newNamed ?? provider.DefaultColumnType(alter);
+        bool oneIsNamed = (oldNamed is null) != (newNamed is null);
         bool known = oldType is not null && newType is not null
-            && !(oneIsNamed && NamesCharacterSet(old.ColumnType ?? alter.ColumnType));
+            && !(oneIsNamed && NamesCharacterSet(oldNamed ?? newNamed));
 
         // With both types the CLR type does not matter: an int that becomes an enum stays an int column.
         bool sameType = known

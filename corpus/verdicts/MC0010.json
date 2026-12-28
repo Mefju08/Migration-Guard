@@ -42,7 +42,16 @@
     "shape": "SqlOperation; creates-index=no; message=0f78ca74",
     "first": "True",
     "second": "True",
-    "reason": "All examples have raw SQL, updates, deletes or inserts from the code, helper methods or script files, that the tool does not parse. The migration was not fully checked, as the message says."
+    "reason": "The sources of all four projects run real raw SQL: updates, inserts, grants, procedures and whole script files. None is only a lock timeout or a single online statement, so the migration was not fully checked and needs a manual review, as the message says."
+  },
+  {
+    "rule": "MC0010",
+    "engine": "sqlserver",
+    "edition": "enterprise",
+    "shape": "SqlOperation; creates-index=no; message=eb8e7929",
+    "first": "True",
+    "second": "True",
+    "reason": "The script files create views and then a unique clustered index on each view, without the online option. So the hint is right and the SQL was not analyzed. The Microsoft guidelines say that this first index of a view cannot be built online, but the message does not claim it could."
   },
   {
     "rule": "MC0010",
@@ -51,16 +60,7 @@
     "shape": "SqlOperation; creates-index=yes; message=0f78ca74",
     "first": "True",
     "second": "True",
-    "reason": "Both migrations have only one raw script, an online index build inside a condition. That is not one of the forms the tool recognizes, so it was not analyzed, as the message says."
-  },
-  {
-    "rule": "MC0010",
-    "engine": "sqlserver",
-    "edition": "enterprise",
-    "shape": "SqlOperation; creates-index=yes; message=ec485df1",
-    "first": "False",
-    "second": "False",
-    "reason": "The raw SQL was indeed not analyzed, but the hint is wrong here. The only text that matches is an index on a temporary table inside a stored procedure that the migration defines and does not run; the real index is built online, and SQL Server has no concurrent option."
+    "reason": "All three migrations consist of raw SQL that is no plain online index statement: two build an index inside a condition with more options, and one runs many script files with procedures and data. The message only says that this was not checked, which is right."
   },
   {
     "rule": "MC0010",
@@ -69,7 +69,16 @@
     "shape": "SqlOperation; creates-index=no; message=0f78ca74",
     "first": "True",
     "second": "True",
-    "reason": "All examples have raw SQL, updates, deletes or inserts from the code, helper methods or script files, that the tool does not parse. The migration was not fully checked, as the message says."
+    "reason": "The sources of all four projects run real raw SQL: updates, inserts, grants, procedures and whole script files. None is only a lock timeout or a single online statement, so the migration was not fully checked and needs a manual review, as the message says."
+  },
+  {
+    "rule": "MC0010",
+    "engine": "sqlserver",
+    "edition": "standard",
+    "shape": "SqlOperation; creates-index=no; message=fb60564a",
+    "first": "True",
+    "second": "True",
+    "reason": "The script files create a unique clustered index on views over existing tables. A published test (Brent Ozar, indexed views and locks) saw a shared lock on the base table during the build, which conflicts with writes, so the hint fits. The raw SQL was not analyzed either."
   },
   {
     "rule": "MC0010",
@@ -78,15 +87,6 @@
     "shape": "SqlOperation; creates-index=yes; message=0f78ca74",
     "first": "True",
     "second": "True",
-    "reason": "Both migrations have only one raw script, an online index build inside a condition. That is not one of the forms the tool recognizes, so it was not analyzed, as the message says."
-  },
-  {
-    "rule": "MC0010",
-    "engine": "sqlserver",
-    "edition": "standard",
-    "shape": "SqlOperation; creates-index=yes; message=ec485df1",
-    "first": "False",
-    "second": "False",
-    "reason": "The raw SQL was indeed not analyzed, but the hint is wrong here. The only text that matches is an index on a temporary table inside a stored procedure that the migration defines and does not run; the real index is built online, and SQL Server has no concurrent option."
+    "reason": "All three migrations consist of raw SQL that is no plain online index statement: two build an index inside a condition with more options, and one runs many script files with procedures and data. The message only says that this was not checked, which is right."
   }
 ]

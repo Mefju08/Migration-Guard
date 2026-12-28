@@ -32,8 +32,8 @@ public enum AdviceKind
 
 /// <summary>One migration of a case. The provider's own SQL generator turns it into SQL.</summary>
 /// <param name="Up">The operations.</param>
-/// <param name="Measured">False for work the user does outside migrations, e.g. a backfill: it is executed so
-/// that the next migration finds the right data, but not measured.</param>
+/// <param name="Measured">False for work the user does outside migrations, e.g. a backfill, and for an earlier migration:
+/// it is executed so that the next migration finds the right data and schema, but not measured.</param>
 /// <param name="TargetModel">The model after the migration, like in its designer file, for the rare case where
 /// the provider's SQL depends on it.</param>
 public sealed record LabMigration(
@@ -106,6 +106,16 @@ public sealed record LabCase(string Id, string Title, CaseRole Role, params LabM
 
     internal static void SetNotNull(MigrationBuilder b, string table, string column, string type) =>
         b.AlterColumn<string>(column, table, type, nullable: false, oldClrType: typeof(string), oldType: type, oldNullable: true);
+
+    /// <summary>The same with the <c>defaultValue</c> that <c>migrations add</c> writes: EF Core first updates the rows
+    /// that have no value.</summary>
+    internal static void SetNotNullWithDefault(MigrationBuilder b, string table, string column, string type) =>
+        b.AlterColumn<string>(column, table, type, nullable: false, defaultValue: "",
+            oldClrType: typeof(string), oldType: type, oldNullable: true);
+
+    /// <summary>A migration that does what an earlier one did, which happens after a merge of two branches.</summary>
+    internal static LabCase Repeated(string id, string title, Action<MigrationBuilder> up) =>
+        new(id, title, CaseRole.Operation, new LabMigration(up, Measured: false), new LabMigration(up));
 
     internal static void AddForeignKey(MigrationBuilder b, string table, string column) =>
         b.AddForeignKey($"fk_{table}_customers", table, column, "customers", principalColumn: "id");

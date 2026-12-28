@@ -61,5 +61,5 @@ public abstract class BaselineRefTestBase : IDisposable
     internal static string Net8AssemblyPath(string project) => Path.Combine(
         TempGitRepository.TestsDirectory(), project, "bin",
         Directory.GetParent(Path.GetDirectoryName(typeof(BaselineRefTestBase).Assembly.Location)!)!.Name, // Debug / Release
-        "net8.0", $"{project}.dll");
+        "net8.0", $"{project.Replace('/', '.')}.dll");
 }

@@ -22,9 +22,8 @@ public class Category
 
 /// <summary>
 /// A second real context, on SQL Server, so the SqlServerProfile gets end-to-end coverage — in
-/// particular the deliberate differences from PostgreSQL: index creation is Warning (not Error),
-/// the PostgreSQL-specific rules (MC0004/MC0005/MC0006) stay silent, and MC0011 stays conservative
-/// even for a constant default. Design-time connection string only; no database is contacted.
+/// particular the deliberate differences from PostgreSQL: the PostgreSQL-specific rules stay silent,
+/// and MC0011 stays conservative even for a constant default. Design-time connection string only; no database is contacted.
 /// </summary>
 public class SqlServerFixturesContext : DbContext
 {

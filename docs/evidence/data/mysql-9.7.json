@@ -168,6 +168,55 @@
       ]
     },
     {
+      "id": "mc0004-type-change",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` MODIFY COLUMN `note` varchar(60) NOT NULL"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=COPY, LOCK=SHARED",
+              "blocksReads": false,
+              "blocksWrites": true
+            }
+          ],
+          "rewritesTable": true,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0004-repeated",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` MODIFY COLUMN `note` varchar(100) NOT NULL DEFAULT ''"
+            }
+          ],
+          "preparation": [
+            {
+              "text": "ALTER TABLE `orders` MODIFY COLUMN `note` varchar(100) NOT NULL DEFAULT ''"
+            }
+          ],
+          "locks": [
+            {
+              "table": "orders",
+              "mode": "ALGORITHM=INSTANT",
+              "blocksReads": false,
+              "blocksWrites": false
+            }
+          ],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        }
+      ]
+    },
+    {
       "id": "mc0004-new-table",
       "steps": [
         {
@@ -508,6 +557,49 @@
       ]
     },
     {
+      "id": "mc0006-new-child-filled",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "CREATE TABLE `order_notes` ( `id` int NOT NULL, `order_id` int NOT NULL, `body` varchar(100) NULL )"
+            }
+          ],
+          "locks": [],
+          "rewritesTable": false,
+          "workGrowsWithTable": false
+        },
+        {
+          "sql": [
+            {
+              "text": "INSERT INTO order_notes (id, order_id) SELECT id, customer_id FROM orders",
+              "handWritten": true
+            }
+          ],
+          "locks": [],
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        },
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `order_notes` ADD CONSTRAINT `fk_order_notes_customers` FOREIGN KEY (`order_id`) REFERENCES `customers` (`id`)"
+            }
+          ],
+          "locks": [
+            {
+              "table": "customers",
+              "mode": "SHARED_READ_ONLY metadata lock",
+              "blocksReads": false,
+              "blocksWrites": true
+            }
+          ],
+          "rewritesTable": false,
+          "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
       "id": "mc0006-new-tables",
       "steps": [
         {
@@ -641,6 +733,20 @@
           ],
           "rewritesTable": true,
           "workGrowsWithTable": true
+        }
+      ]
+    },
+    {
+      "id": "mc0012-violated",
+      "steps": [
+        {
+          "sql": [
+            {
+              "text": "ALTER TABLE `orders` ADD CONSTRAINT `ck_orders_quantity` CHECK (quantity < 0)"
+            }
+          ],
+          "error": "3819: Check constraint 'ck_orders_quantity' is violated.",
+          "locks": []
         }
       ]
     },

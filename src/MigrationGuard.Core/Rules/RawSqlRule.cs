@@ -6,7 +6,7 @@ namespace MigrationGuard.Core;
 /// MC0010 — raw <see cref="SqlOperation"/>s MigrationGuard cannot analyze; surfaced once per migration so
 /// a human knows it was not fully checked. Operations made only of statements the tool itself recommends
 /// (<see cref="Ops.IsUnanalyzedSql"/>) do not count. As a best-effort hint only, it scans the SQL text for a
-/// CREATE INDEX without CONCURRENTLY. No SQL parsing (SPEC §8). Provider-agnostic. Severity: Info.
+/// CREATE INDEX that blocks writes. No SQL parsing (SPEC §8). Provider-agnostic. Severity: Info.
 /// </summary>
 internal sealed class RawSqlRule : IMigrationRule
 {
@@ -24,8 +24,8 @@ internal sealed class RawSqlRule : IMigrationRule
         string message =
             $"Raw SQL that MigrationGuard cannot analyze ({unrecognized.Length} operation(s)) — review it manually; " +
             "this migration was not fully checked.";
-        if (unrecognized.Any(sql => Ops.LooksLikeCreateIndexWithoutConcurrently(sql.Sql)))
-            message += " Hint: the SQL appears to CREATE INDEX without CONCURRENTLY.";
+        if (unrecognized.Select(sql => ctx.Provider.RawIndexHint(Ops.ExecutedSql(sql, ctx.Provider))).FirstOrDefault(hint => hint is not null) is { } hint)
+            message += $" Hint: {hint}";
 
         yield return new Diagnostic(
             Id,

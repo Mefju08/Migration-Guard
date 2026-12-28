@@ -63,7 +63,7 @@ MigrationGuard found 23 issues in 17 of 25 migrations:
 
 …
 
-Summary: 15 error(s), 6 warning(s), 2 info, 2 acknowledged.
+Summary: 16 error(s), 5 warning(s), 2 info, 2 acknowledged.
 Coverage: rules ran on 32 of 33 operations; 1 raw SQL operation(s) were not analyzed.
 …
 note: a reviewed-and-accepted operation can be acknowledged with [SafeToRun("MC0003", "why it is safe here")] on the migration class.
@@ -154,8 +154,9 @@ non-throwing `MigrationCheck.Analyze<AppDbContext>()`, which returns the `Analys
 ## Adopting on an existing project
 
 A repo with existing migrations will light up on the first run — those migrations already shipped, and
-rewriting history helps nobody. Baseline them: list their ids in a JSON file and MigrationGuard skips
-them entirely, so the tool only judges what you write from now on.
+rewriting history helps nobody. Baseline them: list their ids in a JSON file and MigrationGuard
+only judges what you write from now on. It still reads the old migrations, for what they say about the columns that a new
+one changes; one that cannot be read does not fail the run.
 
 ```json
 ["20240101120000_InitialCreate", "20240115090000_AddOrders"]
@@ -266,7 +267,7 @@ acknowledged by [SafeToRun] (2):
   MC0003 20260716160326_CreateOrderTotalIndexSafe — Orders is small in this fixture; a blocking index build is acceptable here.
   …
 
-Summary: 15 error(s), 6 warning(s), 2 info, 0 not analyzed, 2 acknowledged.
+Summary: 16 error(s), 5 warning(s), 2 info, 0 not analyzed, 2 acknowledged.
 Coverage: rules ran on 32 of 33 operations; 1 raw SQL operation(s) were not analyzed.
 note: [SafeToRun] for MC0001 on 20261221224140_DropOrderPayloadBlankReason has no reason, so it suppresses nothing — say why the operation is safe, or remove the attribute.
 …
@@ -452,27 +453,27 @@ small table their operations are harmless: MC0011 (adding a NOT NULL column with
 |------|------------------|-----------------|
 | [MC0001](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0001.md) | Error | Dropping a column/table (breaks old instances during rolling deploy) |
 | [MC0002](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0002.md) | Error | Renaming a column/table (drop+add for the running old version) |
-| [MC0003](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0003.md) | Error (PG) / Warning (SQL Server) | Creating an index (blocking build); Error for an online index when the SQL Server edition is `standard`, because the migration fails |
-| [MC0004](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0004.md) | Error (PG) / Warning (SQL Server, MySQL) | Making a column NOT NULL (blocking scan / Sch-M lock / in-place rebuild) |
+| [MC0003](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0003.md) | Error (PG, SQL Server) | Creating an index (blocking build); Warning for an online index that an earlier operation makes blocking |
+| [MC0004](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0004.md) | Error (PG, SQL Server) / Warning (MySQL) | Making a column NOT NULL (blocking scan / Sch-M lock / in-place rebuild) |
 | [MC0005](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0005.md) | Error (PG, SQL Server, MySQL) | Changing a column type (table rewrite); Warning when the effect of the change is not certain |
-| [MC0006](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0006.md) | Warning | Adding a foreign key (validation under lock) |
+| [MC0006](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0006.md) | Error (PG, SQL Server, MySQL) | Adding a foreign key to an existing table (validation under lock) |
 | [MC0007](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0007.md) | Warning | Data change (UPDATE/DELETE) inside a migration |
 | [MC0008](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0008.md) | Info | No `lock_timeout` on a large table |
-| [MC0009](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0009.md) | Warning | `Down` would destroy data that `Up` backfilled |
+| [MC0009](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0009.md) | Warning | `Down` would destroy data that `Up` backfilled; Info when that depends on raw SQL |
 | [MC0010](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0010.md) | Info | Raw SQL that cannot be analyzed |
-| [MC0011](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0011.md) | Warning (PG, SQL Server) | Adding a NOT NULL column with a default to a large table |
+| [MC0011](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0011.md) | Warning (PG, SQL Server) | Adding a NOT NULL column with a default to a large table; Error when the SQL Server edition is `standard` |
 | [MC0012](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0012.md) | Error (PG, SQL Server, MySQL) | Adding a check constraint (validation under lock; on MySQL a copy of the table) |
 | [MC0013](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0013.md) | Error (PG, SQL Server, MySQL) | Adding a stored generated column (table rewrite) |
 | [MC0014](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0014.md) | Error (PG, SQL Server, MySQL) | Adding an identity/auto-incrementing column (table rewrite) |
 | [MC0015](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0015.md) | Error (PG, SQL Server) | Adding a unique constraint (index build under the strongest lock) |
 | [MC0016](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0016.md) | Warning (PG) | Adding a `json` column (docs recommend `jsonb`) |
 | [MC0017](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0017.md) | Info | Non-unique index over more than three columns |
-| [MC0018](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0018.md) | Warning (PG) | Dropping an index (a short ACCESS EXCLUSIVE lock that has to wait for running queries; also fires on the implicit drop when EF replaces an index) |
+| [MC0018](https://github.com/Mefju08/Migration-Guard/blob/master/docs/rules/MC0018.md) | Warning (PG) | Dropping an index (an ACCESS EXCLUSIVE lock that has to wait for running queries and lasts until the transaction ends; also fires on the implicit drop when EF replaces an index) |
 
 The databases in brackets are the ones a rule covers; a rule without them runs on all three, and MC0001, MC0002, MC0007,
 MC0009, MC0010 and MC0017 also without a provider. Rules about locks and rewrites are silent for a table created in the same
-migration, because nobody uses it yet; only a foreign key to an existing table and an online index that the edition rejects
-are still reported.
+migration, because nobody uses it yet. Still reported are an online index that the edition rejects, and a foreign key to an
+existing table when raw SQL may have filled the new one before.
 
 Each rule's page states what EF generates, why it hurts, the safe alternative with code, and where the facts come from:
 the official documentation or our own measurement.

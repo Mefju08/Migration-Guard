@@ -17,20 +17,20 @@ public class SqlServerEditionTests
 
     [Theory]
     [MemberData(nameof(Configurations))]
-    public void PlainIndex_IsAWarningWithTheAdviceOfTheEdition(string configuration)
+    public void PlainIndex_IsAnErrorWithTheAdviceOfTheEdition(string configuration)
     {
         MigrationOperation index = Build.CreateIndex("Orders", "IX_Orders_Note");
 
         Diagnostic enterprise = Assert.Single(Analyze(RuleIds.MC0003, configuration, Enterprise, index));
-        Assert.Equal(Severity.Warning, enterprise.Severity);
+        Assert.Equal(Severity.Error, enterprise.Severity);
         AssertOnlineOnly(enterprise.SafeAlternative!, "IsCreatedOnline()");
 
         Diagnostic standard = Assert.Single(Analyze(RuleIds.MC0003, configuration, Standard, index));
-        Assert.Equal(Severity.Warning, standard.Severity);
+        Assert.Equal(Severity.Error, standard.Severity);
         AssertWindowOnly(standard.SafeAlternative!, "WITH (ONLINE = ON)");
 
         Diagnostic unknown = Assert.Single(Analyze(RuleIds.MC0003, configuration, edition: null, index));
-        Assert.Equal(Severity.Warning, unknown.Severity);
+        Assert.Equal(Severity.Error, unknown.Severity);
         AssertBoth(unknown.SafeAlternative!, "IsCreatedOnline()");
     }
 
@@ -75,11 +75,11 @@ public class SqlServerEditionTests
     [Theory]
     [InlineData("SqlServer:Online", false)]
     [InlineData("Npgsql:CreatedConcurrently", true)]
-    public void IndexTheProviderBuildsOffline_DoesNotFail(string annotation, bool value)
+    public void IndexTheProviderBuildsOffline_IsAPlainOne(string annotation, bool value)
     {
         MigrationOperation index = Build.Annotated(Build.CreateIndex("Orders", "IX_a"), annotation, value);
 
-        Assert.Equal(Severity.Warning, Assert.Single(Analyze(RuleIds.MC0003, "code", Standard, index)).Severity);
+        Assert.Equal(Severity.Error, Assert.Single(Analyze(RuleIds.MC0003, "code", Standard, index)).Severity);
     }
 
     [Theory]
@@ -93,7 +93,7 @@ public class SqlServerEditionTests
         Diagnostic standard = Assert.Single(Analyze(RuleIds.MC0004, configuration, Standard, change));
         Diagnostic unknown = Assert.Single(Analyze(RuleIds.MC0004, configuration, edition: null, change));
 
-        Assert.All([enterprise, standard, unknown], d => Assert.Equal(Severity.Warning, d.Severity));
+        Assert.All([enterprise, standard, unknown], d => Assert.Equal(Severity.Error, d.Severity));
         AssertOnlineOnly(enterprise.SafeAlternative!, Statement);
         Assert.Contains("error 5074", enterprise.SafeAlternative);
         AssertWindowOnly(standard.SafeAlternative!, Statement);
@@ -184,7 +184,7 @@ public class SqlServerEditionTests
         Assert.Empty(Analyze(RuleIds.MC0011, configuration, Enterprise, column));
 
         Diagnostic standard = Assert.Single(Analyze(RuleIds.MC0011, configuration, Standard, column));
-        Assert.Equal(Severity.Warning, standard.Severity);
+        Assert.Equal(Severity.Error, standard.Severity);
         Assert.Contains("this rewrites the entire table", standard.Message);
         Assert.DoesNotContain("Enterprise", standard.SafeAlternative);
 

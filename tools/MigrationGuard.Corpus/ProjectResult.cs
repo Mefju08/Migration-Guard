@@ -10,7 +10,7 @@ namespace MigrationGuard.Corpus;
 /// </summary>
 internal sealed record ProjectResult(int Version, IReadOnlyList<ContextResult> Contexts)
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 }
 
 /// <summary>One DbContext, analyzed for one database.</summary>
@@ -37,7 +37,10 @@ internal sealed record RunResult(string? Edition, bool LargeTables, IReadOnlyLis
 /// <param name="File">Relative to the root of the project's repository, or null when the symbols do not say.</param>
 /// <param name="Operations">The kinds of the <c>Up</c> operations, in order.</param>
 /// <param name="UnanalyzedSql">How many of the operations are raw SQL that MC0010 reports.</param>
-internal sealed record MigrationResult(string Id, string? File, IReadOnlyList<string> Operations, int UnanalyzedSql);
+/// <param name="ForeignKeysOfNewTables">How many foreign keys connect a new table with one that existed. They lock the
+/// existing table for a moment, and MC0006 is silent about them.</param>
+internal sealed record MigrationResult(
+    string Id, string? File, IReadOnlyList<string> Operations, int UnanalyzedSql, int ForeignKeysOfNewTables);
 
 /// <param name="Operation">The index in <see cref="MigrationResult.Operations"/>, or null when the rule does not
 /// point at an operation.</param>

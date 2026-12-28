@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MigrationGuard.Core;
 using MigrationGuard.Fixtures;
+using MigrationGuard.FixturesHistory;
 
 namespace MigrationGuard.Testing.Tests;
 
@@ -64,6 +65,59 @@ public class AdoptionAndGuardTests
         Assert.DoesNotContain(result.Notes, n => n.Contains("auto-detected", StringComparison.Ordinal));
         Assert.DoesNotContain(result.Diagnostics, d => d.RuleId == RuleIds.MC0003); // provider-specific -> silent
         Assert.Contains(result.Diagnostics, d => d.RuleId == RuleIds.MC0001);       // provider-agnostic -> fires
+    }
+
+    [Theory]
+    [InlineData("MergedBranchContext", 0)] // the column is NOT NULL already
+    [InlineData("UnreadableHistoryContext", 1)] // a migration in between cannot be read, so nobody knows
+    public void Analyze_EarlierMigrationsAreInTheBaseline_TheyStillCountAsHistory(string context, int findings)
+    {
+        AnalysisResult result = context == nameof(MergedBranchContext)
+            ? AnalyzeWithout<MergedBranchContext>(DbProvider.PostgreSql(16), skipped: 3)
+            : AnalyzeWithout<UnreadableHistoryContext>(DbProvider.PostgreSql(16), skipped: 3);
+
+        Assert.Equal(findings, result.Diagnostics.Count(d => d.RuleId == RuleIds.MC0004));
+        Assert.Equal((1, 3), (result.AnalyzedMigrationCount, result.BaselinedMigrationCount));
+    }
+
+    /// <summary>No rule is an exception: here every migration counts as a deployment of its own.</summary>
+    [Fact]
+    public void Analyze_EarlierMigrationsAreInTheBaseline_FindsTheSameInTheOthers()
+    {
+        AssertSameFindings<FixturesContext>(DbProvider.PostgreSql(16));
+        AssertSameFindings<SqlServerFixturesContext>(DbProvider.SqlServer(2022));
+        AssertSameFindings<MySqlFixturesContext>(DbProvider.MySql(8));
+        AssertSameFindings<UntypedFixturesContext>(DbProvider.SqlServer(2022));
+        AssertSameFindings<MergedBranchContext>(DbProvider.PostgreSql(16));
+
+        static void AssertSameFindings<TContext>(ProviderProfile provider) where TContext : DbContext
+        {
+            IReadOnlyList<string> ids = MigrationLoader.DiscoverMigrationIds(typeof(TContext).Assembly, typeof(TContext));
+            IReadOnlyList<Diagnostic> full = AnalyzeWithout<TContext>(provider, skipped: 0).Diagnostics;
+            for (int skipped = 1; skipped < ids.Count; skipped++)
+                Assert.Equal(
+                    full.Where(d => ids.Skip(skipped).Contains(d.MigrationId)),
+                    AnalyzeWithout<TContext>(provider, skipped).Diagnostics);
+        }
+    }
+
+    private static AnalysisResult AnalyzeWithout<TContext>(ProviderProfile provider, int skipped) where TContext : DbContext
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"mg-baseline-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, BaselineWriter.Render(
+            [.. MigrationLoader.DiscoverMigrationIds(typeof(TContext).Assembly, typeof(TContext)).Take(skipped)]));
+        try
+        {
+            return MigrationCheck.Analyze<TContext>(o =>
+            {
+                o.Provider = provider;
+                o.Baseline = path;
+            });
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]

@@ -58,6 +58,8 @@ public static class LockMatrix
         ("MC0017", "Points at an index with many columns. A question of design, not a lock."),
     ];
 
+    internal static IEnumerable<string> RulesWithoutACase => NotInTheLab.Select(row => row.Rules);
+
     public static string Render(IReadOnlyList<Evidence> evidence, IReadOnlyList<TransactionEvidence> transactions)
     {
         var page = new StringBuilder(Intro);

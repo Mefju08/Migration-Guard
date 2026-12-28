@@ -4,7 +4,7 @@ namespace MigrationGuard.Core;
 
 /// <summary>
 /// Loads a baseline file — a JSON array of migration ids that existed before the tool was adopted
-/// and are skipped entirely (SPEC §4).
+/// and are not judged (SPEC §4).
 /// </summary>
 public static class BaselineLoader
 {

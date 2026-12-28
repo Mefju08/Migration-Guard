@@ -24,6 +24,13 @@ public sealed class AnalysisContext
 
     private IReadOnlyList<MigrationInfo> DeployedTogether { get; init; } = [];
 
+    /// <summary>The columns before the changes of the run, or null outside of one.</summary>
+    private Lazy<IReadOnlyDictionary<MigrationOperation, ColumnDefinition>>? Columns { get; init; }
+
+    /// <summary>What the operations before <paramref name="alter"/> say about its column, or null when they do not tell.</summary>
+    internal ColumnDefinition? ColumnBefore(MigrationInfo migration, AlterColumnOperation alter) =>
+        (Columns?.Value ?? ColumnHistory.Read([migration])).GetValueOrDefault(alter);
+
     /// <summary>
     /// The operations that run in the same transaction as <paramref name="operation"/> (an <c>Up</c> operation of
     /// <paramref name="migration"/>), in order and including it. A statement that runs outside of the transaction ends
@@ -48,7 +55,16 @@ public sealed class AnalysisContext
 
     /// <summary>The same context for a run whose migrations are deployed by one command.</summary>
     internal AnalysisContext ForDeploymentOf(IReadOnlyList<MigrationInfo> migrations) =>
-        new(Provider, LargeTables) { DeployedTogether = migrations };
+        new(Provider, LargeTables) { DeployedTogether = migrations, Columns = Columns };
+
+    /// <summary>The same context for a run that knows what happened before.</summary>
+    /// <param name="migrations">All of them, in the order they are deployed.</param>
+    internal AnalysisContext WithHistory(IReadOnlyList<MigrationInfo> migrations) =>
+        new(Provider, LargeTables)
+        {
+            DeployedTogether = DeployedTogether,
+            Columns = new Lazy<IReadOnlyDictionary<MigrationOperation, ColumnDefinition>>(() => ColumnHistory.Read(migrations)),
+        };
 
     public bool IsLargeTable(string? table) => table is not null && LargeTables.Contains(table);
 }

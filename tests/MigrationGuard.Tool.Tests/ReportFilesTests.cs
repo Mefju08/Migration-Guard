@@ -13,17 +13,7 @@ public sealed class ReportFilesTests : IDisposable
 
     private readonly string _directory = Directory.CreateTempSubdirectory("mg-reports-").FullName;
 
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(_directory, recursive: true);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // On Windows an assembly that was loaded from here stays locked until the process ends.
-        }
-    }
+    public void Dispose() => ToolDirectory.Delete(_directory);
 
     private string InDirectory(string name) => Path.Combine(_directory, name);
 

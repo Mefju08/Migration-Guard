@@ -99,7 +99,7 @@ public sealed class CorpusReportTests : IDisposable
     {
         MigrationResult[] migrations =
         [
-            new("20260101000000_First", null, ["SqlOperation", "SqlOperation", "AddColumnOperation", "AddColumnOperation"], UnanalyzedSql: 1),
+            new("20260101000000_First", null, ["SqlOperation", "SqlOperation", "AddColumnOperation", "AddColumnOperation"], UnanalyzedSql: 1, ForeignKeysOfNewTables: 0),
             Migration("20260102000000_Second", "AddColumnOperation"),
         ];
         Save("owner/a", Context("AppDb", "postgresql", migrations, new RunResult(null, false, []), new RunResult(null, true, [])));
@@ -108,6 +108,20 @@ public sealed class CorpusReportTests : IDisposable
 
         Assert.Contains("| `owner/a` | `AppDb` | postgresql | 2 | 50.0% | 5 | 40.0% | 20.0% | 20.0% |", report);
         Assert.Contains("| All |  |  | 2 | 50.0% | 5 | 40.0% | 20.0% | 20.0% |", report);
+    }
+
+    [Fact]
+    public void ForeignKeysOfNewTables_AreCountedByDatabase()
+    {
+        MigrationResult[] migrations =
+        [
+            Migration("20260101000000_First", "CreateTableOperation") with { ForeignKeysOfNewTables = 3 },
+            Migration("20260102000000_Second", "AddColumnOperation"),
+        ];
+        Save("owner/a", Context("AppDb", "postgresql", migrations, new RunResult(null, false, []), new RunResult(null, true, [])));
+        Save("owner/b", Drops("20260101000000_Other", Drop));
+
+        Assert.Contains("| postgresql | 1 | 3 | 33.3% | 3 |", Render(["owner/a", "owner/b"], True("MC0001", Drop)));
     }
 
     [Fact]
@@ -274,7 +288,7 @@ public sealed class CorpusReportTests : IDisposable
     private static Verdict New(string rule, string shape, Reading first, Reading second) =>
         new(rule, "postgresql", null, shape, first, second, "because");
 
-    private static MigrationResult Migration(string id, params string[] operations) => new(id, null, operations, 0);
+    private static MigrationResult Migration(string id, params string[] operations) => new(id, null, operations, 0, 0);
 
     private static Finding Finding(string rule, Severity severity, MigrationResult migration, int operation, string shape) =>
         new(rule, severity, migration.Id, operation, shape, $"src/{migration.Id}.cs", 7);

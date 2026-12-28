@@ -4,7 +4,8 @@ namespace MigrationGuard.Core;
 
 /// <summary>
 /// MC0008 — a migration touches a table declared large but sets no lock_timeout, so a blocked
-/// statement can queue behind it indefinitely. Provider-aware (needs a recommendation snippet).
+/// statement can queue behind it indefinitely. A foreign key touches its parent, too; a table the migration creates has
+/// nobody who waits. Provider-aware (needs a recommendation snippet).
 /// Default severity: Info.
 /// </summary>
 internal sealed class LockTimeoutRule : IMigrationRule
@@ -17,7 +18,9 @@ internal sealed class LockTimeoutRule : IMigrationRule
         if (recommendation is null)
             yield break;
 
-        MigrationOperation? onLargeTable = migration.UpOperations.FirstOrDefault(op => ctx.IsLargeTable(Ops.TableOf(op)));
+        MigrationOperation? onLargeTable = Ops.WithExistingTables(migration.UpOperations)
+            .FirstOrDefault(o => (o.OnExistingTable && ctx.IsLargeTable(Ops.TableOf(o.Operation))) || o.ExistingParents.Any(ctx.IsLargeTable))
+            .Operation;
         if (onLargeTable is null)
             yield break;
 

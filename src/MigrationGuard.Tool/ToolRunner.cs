@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using MigrationGuard.Core;
+using MigrationGuard.Core.Release;
 
 namespace MigrationGuard.Tool;
 
@@ -142,24 +143,24 @@ internal static class ToolRunner
             return Fail(error, ex.Message);
         }
 
-        // Load the baseline BEFORE instantiating migrations: a baselined migration is skipped entirely,
-        // so a baselined one whose dependencies cannot be resolved must never be read (and never force
-        // exit 2). Its id is readable from the attribute without instantiation; it flows to the analyzer
-        // as an empty MigrationInfo so it still counts toward BaselinedMigrationCount.
+        // Load the baseline BEFORE instantiating migrations: a baselined one is only read as history, so that one
+        // whose dependencies cannot be resolved never forces exit 2.
         var migrations = new List<MigrationInfo>();
         var failures = new List<string>();
         string? failureHint = null;
+        var models = new ReleaseModelLoadContext(loadContext);
+        IReadOnlyList<ModelTable> ReadModel(Type migration) => models.Read(migration.FullName!);
         foreach (Type type in migrationTypes)
         {
             if (baseline.Contains(MigrationLoader.MigrationIdOf(type)))
             {
-                migrations.Add(new MigrationInfo(MigrationLoader.MigrationIdOf(type), [], []));
+                migrations.Add(MigrationLoader.ReadSkipped(type, config.Provider.ActiveProvider, ReadModel));
                 continue;
             }
 
             try
             {
-                migrations.Add(MigrationLoader.Read(type, config.Provider.ActiveProvider));
+                migrations.Add(MigrationLoader.Read(type, config.Provider.ActiveProvider, ReadModel));
             }
             catch (Exception ex)
             {

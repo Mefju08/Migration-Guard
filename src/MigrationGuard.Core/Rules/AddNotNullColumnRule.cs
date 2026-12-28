@@ -5,7 +5,8 @@ namespace MigrationGuard.Core;
 /// <summary>
 /// MC0011 — adding a NOT NULL column with a default to a large table. On PostgreSQL 11+ a default that is
 /// evaluated once is metadata-only and safe; a volatile one rewrites the table. Only fires for tables
-/// declared large and only where the provider profile says the operation rewrites. Default severity: Warning.
+/// declared large and only where the provider profile says the operation rewrites. Default severity: Warning, on
+/// SQL Server without the features of Enterprise Error.
 /// </summary>
 internal sealed class AddNotNullColumnRule : IMigrationRule
 {
@@ -30,13 +31,14 @@ internal sealed class AddNotNullColumnRule : IMigrationRule
                 continue;
 
             string? expression = string.IsNullOrEmpty(add.DefaultValueSql) ? null : add.DefaultValueSql;
-            RewriteRisk rewrites = ctx.Provider.AddNotNullColumnWithDefaultRewrites(add.ColumnType, expression);
+            RewriteRisk rewrites = ctx.Provider.AddNotNullColumnWithDefaultRewrites(
+                ColumnHistory.NamedTypeOf(new ColumnDefinition(add, migration)) ?? ctx.Provider.DefaultColumnType(add), expression);
             if (rewrites == RewriteRisk.None)
                 continue;
 
             yield return new Diagnostic(
                 Id,
-                Severity.Warning,
+                ctx.Provider.AddNotNullColumnWithDefaultSeverity,
                 migration.Id,
                 $"Adds NOT NULL column \"{add.Name}\" with a default to large table \"{add.Table}\"; this {(rewrites == RewriteRisk.Certain ? "rewrites" : "may rewrite")} the entire table.",
                 ctx.Provider.AddNotNullColumnWithDefaultSafeAlternative,

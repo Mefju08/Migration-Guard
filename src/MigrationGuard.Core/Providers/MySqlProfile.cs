@@ -38,6 +38,9 @@ public sealed class MySqlProfile : ProviderProfile
 
     public override string ActiveProvider { get; }
 
+    // "Statements That Cause an Implicit Commit": https://dev.mysql.com/doc/refman/8.4/en/implicit-commit.html
+    internal override bool CommitsEverySchemaChange => true;
+
     // Intentionally silent (conservative defaults kept), each for a verified reason:
     //   MC0003 — "The table remains available for read and write operations while the index is being
     //     created." Secondary index creation is in-place and permits concurrent DML.
@@ -56,9 +59,20 @@ public sealed class MySqlProfile : ProviderProfile
         "On MySQL this rebuilds the table in place — data is reorganized substantially, making it an " +
         "expensive operation on large tables — though reads and writes continue during the rebuild.";
 
+    // Measured: one MODIFY COLUMN does both changes, and a new type accepts only ALGORITHM=COPY.
+    public override string? SetNotNullRiskWith(RewriteRisk typeChange) => typeChange switch
+    {
+        RewriteRisk.None => SetNotNullRisk,
+        RewriteRisk.Certain =>
+            "The same statement changes the type of the column, so MySQL copies the table, and writes wait until the copy is done.",
+        _ =>
+            "On MySQL this rebuilds the table, which is expensive on large tables. Reads and writes continue, unless the type of " +
+            "the column changes, too: then MySQL copies the table, and writes wait until the copy is done.",
+    };
+
     public override string? SetNotNullSafeAlternative =>
-        "Backfill any NULLs first, then apply the change in a low-traffic window: the rebuild permits " +
-        "concurrent reads and writes but is expensive on large tables.";
+        "Backfill any NULLs first, then apply the change in a low-traffic window, because rebuilding a large table is " +
+        "expensive. Keep a change of the type in a migration of its own (see MC0005): it copies the table and blocks writes.";
 
     // MC0005 — "Changing the column data type ... is only supported with ALGORITHM=COPY" and does not
     // permit concurrent DML. Error. The one documented no-rewrite change is a VARCHAR size increase that
@@ -165,7 +179,8 @@ public sealed class MySqlProfile : ProviderProfile
     public override bool AddCheckConstraintValidatesUnderLock => Version >= EnforcedCheckVersion;
 
     public override string? AddCheckConstraintRisk =>
-        "MySQL copies the table to check the existing rows, and writes wait until the copy is done.";
+        "MySQL copies the table to check the existing rows, and writes wait until the copy is done. A row that breaks the " +
+        "condition ends it with error 3819.";
 
     public override string? AddCheckConstraintSafeAlternative =>
         "Add the constraint in a low-traffic window. NOT ENFORCED only moves the cost: adding it that way is " +

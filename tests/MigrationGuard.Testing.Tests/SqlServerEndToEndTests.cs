@@ -45,14 +45,14 @@ public class SqlServerEndToEndTests
     }
 
     [Fact]
-    public void SqlServer_IndexCreation_IsWarningNotError()
+    public void SqlServer_IndexCreation_IsAnError()
     {
         AnalysisResult result = AnalyzeSqlServer();
 
         Diagnostic[] indexDiagnostics = result.Diagnostics.Where(d => d.RuleId == RuleIds.MC0003).ToArray();
 
         Assert.NotEmpty(indexDiagnostics);
-        Assert.All(indexDiagnostics, d => Assert.Equal(Severity.Warning, d.Severity));
+        Assert.All(indexDiagnostics, d => Assert.Equal(Severity.Error, d.Severity));
         Assert.Contains("ONLINE = ON", indexDiagnostics[0].SafeAlternative);
     }
 
@@ -78,15 +78,14 @@ public class SqlServerEndToEndTests
     }
 
     [Fact]
-    public void SqlServer_SetNotNull_IsWarningNotError()
+    public void SqlServer_SetNotNull_IsAnError()
     {
         AnalysisResult result = AnalyzeSqlServer();
 
         Diagnostic diagnostic = Assert.Single(result.Diagnostics, d => d.RuleId == RuleIds.MC0004);
 
-        // Measured: it reads every row under Sch-M, as on PostgreSQL. It stays a Warning until numbers from real
-        // projects support an Error (ADR-006).
-        Assert.Equal(Severity.Warning, diagnostic.Severity);
+        // Measured: it reads every row under Sch-M, as on PostgreSQL (ADR-006, "Raised severities").
+        Assert.Equal(Severity.Error, diagnostic.Severity);
     }
 
     [Fact]

@@ -42,6 +42,11 @@ public static class MySqlCases
 
         // MC0004
         Operation("mc0004-set-not-null", "Make a column NOT NULL", b => SetNotNull(b, "orders", "note", "varchar(100)")),
+        Operation("mc0004-type-change", "Make a column NOT NULL and change its type",
+            b => b.AlterColumn<string>("note", "orders", "varchar(60)", nullable: false,
+                oldClrType: typeof(string), oldType: "varchar(100)", oldNullable: true)),
+        Repeated("mc0004-repeated", "Make a column NOT NULL that already is, with the `defaultValue` that `migrations add` writes",
+            b => SetNotNullWithDefault(b, "orders", "note", "varchar(100)")),
         Operation("mc0004-new-table", "Make a column of a table from the same migration NOT NULL", b =>
         {
             CreateOrderNotes(b);
@@ -75,6 +80,12 @@ public static class MySqlCases
         {
             CreateOrderNotes(b);
             AddForeignKey(b, "order_notes", "order_id");
+        }) with { HasNoLighterWay = true },
+        Operation("mc0006-new-child-filled", "Fill a new table from an existing one, then add its foreign key", b =>
+        {
+            CreateOrderNotes(b);
+            b.Sql("INSERT INTO order_notes (id, order_id) SELECT id, customer_id FROM orders");
+            AddForeignKey(b, "order_notes", "order_id");
         }),
         Operation("mc0006-new-tables", "Add a foreign key between two tables from the same migration", b =>
         {
@@ -84,7 +95,7 @@ public static class MySqlCases
             b.AddForeignKey("fk_order_notes_note_kinds", "order_notes", "order_id", "note_kinds", principalColumn: "id");
         }),
         Operation("mc0006-inline", "Create a table with a foreign key to an existing one",
-            b => CreateOrderNotes(b, t => t.ForeignKey("fk_order_notes_customers", x => x.order_id, "customers", "id"))),
+            b => CreateOrderNotes(b, t => t.ForeignKey("fk_order_notes_customers", x => x.order_id, "customers", "id"))) with { HasNoLighterWay = true },
         Organizational("mc0006-advice", "A low-traffic window", "low-traffic window"),
 
         // MC0011
@@ -96,6 +107,8 @@ public static class MySqlCases
         // MC0012
         Operation("mc0012-add-check", "Add a check constraint",
             b => b.AddCheckConstraint("ck_orders_quantity", "orders", "quantity >= 0")),
+        Operation("mc0012-violated", "Add a check constraint that some rows break",
+            b => b.AddCheckConstraint("ck_orders_quantity", "orders", "quantity < 0")),
         Operation("mc0012-new-table", "Add a check constraint to a table from the same migration", b =>
         {
             CreateOrderNotes(b);
