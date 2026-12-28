@@ -81,7 +81,6 @@ public sealed class SqlServerProfile : ProviderProfile
     };
 
     // MC0003 — an offline index build (ONLINE = OFF, the default) blocks writes until the transaction ends.
-    // Error would be right by the measurement, but a severity is raised only with numbers from real projects (ADR-006).
     // https://learn.microsoft.com/sql/t-sql/statements/create-index-transact-sql
     public override bool IndexCreationBlocksWrites => true;
 
